@@ -47,6 +47,38 @@
 - **판별:** main 대비 조작 요소·배선·문구 키·로직 동결·검사 diff·배치 측정·끝까지 해 보기를 기계로 대조한다.
   이 판별 도구는 헤드리스 브라우저를 늘 써도 된다 (`docs/workflow.md` §2). 실기기 확인은 머지 전에 코드 소유자가 한다.
 
+#### 목업의 모양과 실제 부품
+
+화면 적용이 읽는 대응표다. 왼쪽은 `mockups/looks.ts`의 상수와 `styles/utilities.css`의 목업 유틸리티이고, 오른쪽이
+입힐 자리다. **look은 부품이 되지 문자열 상수로 남지 않는다** — 화면마다 복사하면 갈린다.
+
+| 목업의 모양 | 입힐 자리 |
+|---|---|
+| `pageTitle` | `components/StepHeader.vue`의 제목(지금은 `text-lg`)과 첫 화면 |
+| `cardTitle`·`cardHead`·`card-head` | `AppCard`·`AppDialog`의 머리와 카드 머리줄 |
+| `body`·`note`·`lead` | 본문·보조 설명, 첫 화면 소개문. 따로 부품을 만들지 않고 클래스로 쓴다 |
+| `panel`·`panelPad`·`inkTrim`·`ink-trim` | `AppCard`(안쪽 여백과 간격)와 손으로 그린 작업판 |
+| `fact`·`factValue`·`factList`·`fact-trim` | 새 숫자 칸 부품. 지금의 `*Context.vue`·`ProjectSummary`의 `<dl>`이 쓴다 |
+| `choice`·`choiceList`·`on`·`off` | `AppChoices`와 모델 고르는 카드 |
+| `empty`·`drop`·`dashedIdle` | `AppEmpty`와 끌어 놓는 점선 상자(`ImagePanel`·`TabularPanel`·`BatchPredict`·`InspectView` 등) |
+| `dialogBox` | `AppDialog` |
+| `inner`·`innerList` | 카드 안 가라앉은 상자(`SketchDialog`·`BatchPredict` 등) |
+| `answerCard`·`answerGrid` | `views/predict/AnswerList.vue` |
+| `chosenGrid` | `views/train/ChosenModels.vue` |
+| `thumb` | 사진·그림 칸(`ImageGrid` 등) |
+| `th-left` | `AppTable`의 `data-table` — `table-align.spec.ts`를 함께 고친다 |
+| `belowTrim`·`below-trim` | 할 일 카드와 단추 줄의 잠김 이유·진행 줄 |
+| `thumb-bar`·`thumb-actions`·`stick-above-thumb` | `StepActionBar`의 `lg` 미만 모양. `--thumb-bar-h`는 바가 재서 내놓는다 |
+| `MockStepFrame`의 할 일 카드 | `StepChecklist`와 `StepActionBar` — 카드가 있는 화면은 단추가 카드 안에 선다 |
+| `stick-under-task`(`glass.css`) | 예측 입력과 `portfolio/SectionIndex.vue`(`stick-under-step-bar`를 대신한다) |
+| `prep-groups` | `views/preprocess/TabularPrepPanel.vue` |
+| `grid-label-value`·`grid-importance` | `dl` 두 칸 줄, `PermutationImportancePanel` |
+| `showToasts` | 목업 전용. 입히지 않는다 |
+
+- **유리 토큰(`mockups/glass.css`)** 은 `styles/`로 옮겨 `dark.css` 뒤에 싣는다. `<html data-glass>`를 늘 켜고,
+  `tests/fixtures/glass.ts`가 읽는 경로를 함께 옮긴다. 옮기면 `useChartTokens`의 `surface`가 반투명 `rgb()`가 된다.
+- **목업에만 있는 것은 옮기지 않는다** — `layout-probe.ts`, 견본 데이터, `MockupHub`.
+
 ### 117. 수치형 스케일링도 열마다 지정할 수 있어야 하는가 — 필요 시점: 공통 스케일링으로는 결과가 분명히 나빠지는 데이터가 교실에서 보고될 때 (#45)
 **[미정]** **지금은 만들지 않는다 (코드 소유자).** 경위: `docs/cases/open-decisions.md`의 같은 제목. 범주형 인코딩(116)과
 달리 공통값 하나가 거의 언제나 맞다 — 거리를 쓰는 모델이 원하는 것은 모든 열이 비슷한 크기인 것이고, 열마다 방법을
