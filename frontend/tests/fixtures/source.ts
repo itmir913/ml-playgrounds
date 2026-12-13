@@ -99,6 +99,8 @@ export function isMarkup(source: string): boolean {
  */
 export function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
+    // 개발 전용 목업(#52, `/mockup` 경로)은 학생 화면이 아니다 — 코드 소유자 결정으로 화면 규칙 밖에 둔다.
+    if (entry === 'mockups') return []
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) return sourceFiles(path)
     return /\.(ts|vue)$/.test(entry) ? [path] : []

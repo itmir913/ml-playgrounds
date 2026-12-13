@@ -761,6 +761,7 @@ function panelProps(source: string): string[] {
 
 function vueFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
+    if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) return vueFiles(path)
     return entry.endsWith('.vue') ? [path] : []
@@ -798,6 +799,7 @@ function hasDomGuard(source: string): boolean {
 
 function codeFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
+    if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) return codeFiles(path)
     return /\.(?:ts|vue)$/.test(entry) ? [path] : []
@@ -3162,6 +3164,7 @@ describe('화면은 예상을 실행 방법과 함께 낸다', () => {
 
   function viewSources(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {
+      if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
       const path = join(directory, entry)
       if (statSync(path).isDirectory()) return viewSources(path)
       return entry.endsWith('.vue') || entry.endsWith('.ts') ? [path] : []
@@ -3281,6 +3284,7 @@ describe('객체 URL은 한 곳에서만 만든다', () => {
 
   function sourcesUnder(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {
+      if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
       const path = join(directory, entry)
       if (statSync(path).isDirectory()) return sourcesUnder(path)
       return entry.endsWith('.vue') || entry.endsWith('.ts') ? [path] : []
@@ -4057,6 +4061,7 @@ describe('잠금 낱말은 기본 부품에만 있다', () => {
 
   function allSrcFiles(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {
+      if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
       const path = join(directory, entry)
       return statSync(path).isDirectory() ? allSrcFiles(path) : [path]
     })

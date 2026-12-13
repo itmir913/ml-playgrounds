@@ -76,6 +76,16 @@ const routes: RouteRecordRaw[] = [
     name: step,
     component: STEP_VIEWS[step],
   })),
+  // 목업 (#52) — 개발 서버에서만 선다. 리디자인 브랜치 밖으로 나가지 않는다.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/project/:projectId/mockup',
+          name: 'mockup',
+          component: () => import('@/mockups/MockupHub.vue'),
+        },
+      ]
+    : []),
   // 없는 주소는 목록으로 보낸다. 학생에게 404 화면을 보여줄 이유가 없다.
   //
   // **`params: {}`가 필요하다.** 안 주면 vue-router가 이 패턴이 잡은 `pathMatch`를
