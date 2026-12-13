@@ -1,0 +1,9 @@
+# Allowed tests-diff failures (#52, decision 123). One failure message per line, then `  # reason`.
+# The mockup exemptions (358544e) keep the dev-only /mockup screens out of the screen rules; removed with the mockups before merge.
+exemption added in frontend/tests/fixtures/source.ts: if (entry === 'mockups') return []  # mockup exemption (358544e), removed before merge
+exemption added in frontend/tests/middle-dot.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption (358544e), removed before merge
+exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 1/5 (358544e), removed before merge
+exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 2/5 (358544e), removed before merge
+exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 3/5 (358544e), removed before merge
+exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 4/5 (358544e), removed before merge
+exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 5/5 (358544e), removed before merge
