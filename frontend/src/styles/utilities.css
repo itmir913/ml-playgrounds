@@ -950,6 +950,12 @@
   bottom: calc(var(--shell-bottom) + var(--thumb-bar-h, 0px) + 1rem);
 }
 
+/* 잠긴 단추의 점선(`AppButton`). 선 모양 변수까지 바꿔 `border`와의 순서에 안 걸린다. */
+@utility lock-outline {
+  --tw-border-style: dashed;
+  border-style: dashed;
+}
+
 /* 이름표와 값 두 칸(dl): 이름표는 내용 폭, 값은 남는 폭. */
 @utility grid-label-value {
   grid-template-columns: auto minmax(0, 1fr);
