@@ -21,13 +21,33 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { contrast, mixSrgb, token } from './fixtures/contrast'
+import {
+  composite,
+  contrast,
+  mixRgba,
+  mixSrgb,
+  parseColor,
+  token,
+  type Rgba,
+} from './fixtures/contrast'
+import { glassSolidTokens } from './fixtures/glass'
 
 const CSS = readFileSync(join(process.cwd(), 'src', 'styles', 'utilities.css'), 'utf-8')
 /** 흐름도 색 블록. 시작 주석부터 파일 끝까지다. */
 const FLOW_BLOCK = CSS.slice(CSS.indexOf('프로젝트 흐름도의 색'))
 
-const THEMES = ['theme.css', 'dark.css'] as const
+/**
+ * 유리 배색(`mockups/glass.css`)에서도 흐름도는 대화상자 안이라 **불투명한 층**의 토큰을 쓴다.
+ */
+const THEMES = ['theme.css', 'dark.css', 'glass light', 'glass dark'] as const
+
+/** 배색 하나의 토큰. CSS 표기 그대로다(유리의 것은 반투명일 수 있다). */
+function tokenOf(file: string, name: string): string {
+  if (!file.startsWith('glass ')) return token(file, name)
+  const value = glassSolidTokens(file === 'glass dark' ? 'dark' : 'light')[name]
+  if (!value) throw new Error(`token not found: ${file} ${name}`)
+  return value
+}
 
 /** `@utility <이름> { … }`의 몸통. */
 function utility(name: string): string {
@@ -70,17 +90,17 @@ function splitTop(text: string): string[] {
 }
 
 /**
- * 색 식을 hex로 계산한다. 아는 것은 `var(--flow)`, `var(--color-…)`, `color-mix(in srgb, A p%, B)`와
+ * 색 식을 알파까지 계산한다. 아는 것은 `var(--flow)`, `var(--color-…)`, `color-mix(in srgb, A p%, B)`와
  * `transparent`뿐이다 — **모르는 식은 던진다**(조용히 넘기면 못 잰 색이 초록이 된다).
  */
-function evaluate(expression: string, context: Context): string {
+function evaluateRgba(expression: string, context: Context): Rgba {
   const text = expression.trim()
   const variable = /^var\(--([\w-]+)\)$/.exec(text)
   if (variable?.[1]) {
     const name = variable[1] === 'flow' ? context.flow : variable[1]
-    return token(context.file, name.replace(/^color-/, ''))
+    return parseColor(tokenOf(context.file, name.replace(/^color-/, '')))
   }
-  if (text === 'transparent') return context.under
+  if (text === 'transparent') return parseColor('transparent')
   const mix = /^color-mix\((.*)\)$/s.exec(text)
   if (mix?.[1]) {
     const [space, first, second] = splitTop(mix[1])
@@ -89,10 +109,14 @@ function evaluate(expression: string, context: Context): string {
     }
     const share = /^(.*)\s+(\d+(?:\.\d+)?)%$/s.exec(first)
     if (!share?.[1] || !share[2]) throw new Error(`mix needs a percentage: ${first}`)
-    // 투명한 쪽은 바탕 위에 얹힌 값이므로 같은 식이다: 색 p + 바탕 (1 - p).
-    return mixSrgb(evaluate(share[1], context), Number(share[2]), evaluate(second, context))
+    return mixRgba(evaluateRgba(share[1], context), Number(share[2]), evaluateRgba(second, context))
   }
   throw new Error(`cannot measure: ${text}`)
+}
+
+/** 화면에 나오는 색(hex). 남은 알파는 `under` 위에 얹는다. */
+function evaluate(expression: string, context: Context): string {
+  return composite(evaluateRgba(expression, context), context.under)
 }
 
 const FLOWS = {
@@ -176,8 +200,8 @@ describe('색 블록의 규칙', () => {
 })
 
 describe.each(THEMES)('%s에서의 대비', (file) => {
-  const surface = token(file, 'surface')
-  const sunken = token(file, 'surface-sunken')
+  const surface = tokenOf(file, 'surface')
+  const sunken = tokenOf(file, 'surface-sunken')
   const under = (ground: string, flow: string): Context => ({ file, flow, under: ground })
 
   it('원 안 글자가 원의 바탕 두 끝에서 4.5 이상이다', () => {
@@ -270,6 +294,8 @@ describe.each(THEMES)('%s에서의 대비', (file) => {
   const KNOWN_96: Readonly<Record<string, readonly (keyof typeof FLOWS)[]>> = {
     'theme.css': ['file', 'new'],
     'dark.css': [],
+    'glass light': ['file', 'new'],
+    'glass dark': [],
   }
 
   it('선과 화살촉의 색이 그림 바탕 위에서 3 이상이다 (96 예외는 이름으로)', () => {
