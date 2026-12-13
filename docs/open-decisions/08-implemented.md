@@ -298,7 +298,7 @@ pandas 관행대로 칸을 그대로 싣는다(`data/serialize.ts`의 `toCanonic
 **[결정]** 경위: `docs/cases/open-decisions.md`의 같은 제목.
 
 ### 59. 휴대폰에서 동작 바를 붙박이로 둘 것인가 — **`md` 아래에서 풀고 학습 게이지만 붙인다 (2026-09-26, 코드 소유자)**
-**[결정]** 경위: `docs/cases/open-decisions.md`의 같은 제목.
+**[결정]** 결정문 123의 리디자인에서 개정한다(구현이 남았다) — `lg` 미만은 주 단추 엄지 바, `lg`부터는 할 일 카드나 단추 줄이 붙는다. 제목의 `md` 규칙은 구현 전 화면의 것이다. 경위: `docs/cases/open-decisions.md`의 같은 제목.
 
 ### 58. 결과 화면의 두 열을 xl로 더 올릴 것인가 — **`lg` 유지 (2026-09-26, 코드 소유자)**
 **[결정]** 경위: `docs/cases/open-decisions.md`의 같은 제목.
