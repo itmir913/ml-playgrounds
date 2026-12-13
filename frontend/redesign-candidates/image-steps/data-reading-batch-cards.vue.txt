@@ -1,0 +1,19 @@
+      <!-- ② 읽는 중 — 읽은 묶음을 범주별 칩으로. 실제처럼 격자를 대신하지 않고 그 위에 선다. -->
+      <section v-if="state === 'reading'" data-kind="panel" :class="panel">
+        <div class="-my-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="font-bold">{{ t('data.image.readTitle', 12) }}</span>
+          <span class="text-ink-soft">{{ t('data.image.readWaiting', 30) }}</span>
+        </div>
+        <ul class="grid sm:grid-cols-3" :class="innerList">
+          <li v-for="(one, i) in batch" :key="i" data-kind="inner" :class="inner">
+           <div class="flex items-center gap-3">
+            <span class="grid grid-cols-3 gap-0.5" aria-hidden="true">
+              <span v-for="n in Math.min(one.count, 6)" :key="n" class="size-4 rounded-sm" :class="one.category ? categories.find((c) => c.name === one.category)?.soft : 'bg-surface-sunken'" />
+            </span>
+            <span class="min-w-0 truncate font-bold text-ink-soft">{{ one.category || t('meta.image.unlabeled') }}</span>
+            <span class="ml-auto tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
+           </div>
+          </li>
+        </ul>
+        <p class="tabular-nums text-ink-soft" role="status">{{ t('meta.image.preparing', { done: 7, total: 12 }) }}</p>
+      </section>

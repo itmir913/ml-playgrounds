@@ -1,0 +1,72 @@
+/** 학습이 도는 동안(준비 포함) 모델 목록·유형·추가를 잠근다 — 실제 `AppLockZone`(workingLock). */
+const working = computed(() => trainState.value === 'running' || trainState.value === 'preparing')
+/** 모델 카드별 상태 — 실제 ChosenModels의 `STATUS_TONE`. 안 도는 목록에는 상태를 지어내지 않는다(null). */
+type ModelStatus = 'waiting' | 'downloading' | 'starting' | 'running' | 'done' | 'failed'
+const STATUS_TONE: Record<ModelStatus, { accent: string; badge: string; key: string }> = {
+  waiting: { accent: 'border-l-line-strong', badge: 'bg-surface-sunken text-ink-soft', key: 'train.modelWaiting' },
+  downloading: { accent: 'border-l-brand', badge: 'bg-brand text-ink-invert', key: 'train.modelDownloading' },
+  starting: { accent: 'border-l-brand', badge: 'bg-brand text-ink-invert', key: 'train.modelStarting' },
+  running: { accent: 'border-l-brand', badge: 'bg-brand text-ink-invert', key: 'train.modelRunning' },
+  done: { accent: 'border-l-positive', badge: 'bg-positive text-ink-invert', key: 'train.modelDone' },
+  failed: { accent: 'border-l-danger', badge: 'bg-danger text-ink-invert', key: 'train.modelFailed' },
+}
+const STATUS_BY_STATE: Partial<Record<TrainState, { status: ModelStatus; clock?: { minutes: number; seconds: string }; failure?: string }[]>> = {
+  preparing: [{ status: 'downloading' }, { status: 'waiting' }],
+  running: [{ status: 'done', clock: { minutes: 0, seconds: '01' } }, { status: 'starting' }],
+  done: [{ status: 'done', clock: { minutes: 0, seconds: '01' } }, { status: 'done', clock: { minutes: 0, seconds: '12' } }],
+  failed: [
+    { status: 'done', clock: { minutes: 0, seconds: '01' } },
+    { status: 'failed', failure: 'DATASET_TOO_LARGE_FOR_BROWSER' },
+  ],
+}
+function statusOf(i: number) {
+  return STATUS_BY_STATE[trainState.value]?.[i] ?? null
+}
+
+        <!-- 학습 중: 경과 시간(게이지는 #below) / 마지막 학습 — 작업판 첫 자리에 끼어들지 않게 이 카드 안 고정 자리(측정기 shift) -->
+        <!-- 글줄 span은 반행간을 위아래로 상쇄한다(-my-1, 대칭이라 줄의 세로 가운데는 그대로 — 소유자 결정: 보이는 간격).
+             준비 중에는 자리만 비어 있어(높이 0) gap 둘이 겹친다 — 그때는 -my-2로 자기 몫의 gap을 지운다 -->
+        <div v-if="working" class="flex flex-wrap items-center gap-3" :class="trainState === 'running' ? '' : '-my-2'">
+          <span v-if="trainState === 'running'" class="-my-1 text-ink-soft tabular-nums">{{ t('train.elapsed', { minutes: 0, seconds: '04' }) }}</span>
+        </div>
+        <div v-else-if="trainState !== 'idle'" class="flex flex-wrap items-center gap-3">
+          <span class="-my-1 text-ink-soft">{{ t('train.lastRun', { at: '오후 1:42' }) }}</span>
+          <span v-if="trainState === 'failed'" class="-my-1 font-bold text-danger">⚠ {{ t('train.lastRunFailed', { count: 1 }) }}</span>
+          <!-- 실제 TrainView의 실패 줄: 실제 AppPopover. 사유는 우리 문장, 원문은 따로 -->
+          <AppPopover v-if="trainState === 'failed'" align="right" side="top">
+            <template #trigger>
+              <button type="button" class="min-w-0 rounded-field px-2 py-1 font-bold text-danger underline decoration-dotted underline-offset-4">
+                {{ t(failureLineKey) }}
+              </button>
+            </template>
+            <div class="flex flex-col gap-2">
+              <p class="font-bold">{{ t('client.DATASET_TOO_LARGE_FOR_BROWSER', { limitRows: 5000 }) }}</p>
+              <p class="break-words text-ink-soft">MemoryError: Unable to allocate 1.2 GiB</p>
+            </div>
+          </AppPopover>
+        </div>
+
+        <!-- 카드마다 상태·경과 시간·실패 사유 (실제 ChosenModels). 상태 색은 왼쪽 띠와 배지 -->
+        <div v-if="added.length" data-kind="chosen-grid" :class="chosenGrid">
+        <article
+          v-for="(m, i) in added"
+          :key="m.algorithm + m.runtime"
+          data-kind="inner" class="border-l-4 bg-surface"
+          :class="[inner, statusOf(i) ? STATUS_TONE[statusOf(i)!.status].accent : 'border-l-line']"
+        >
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="-my-1 font-bold">{{ t(`algorithms.${m.algorithm}`) }}</span>
+            <span v-if="statusOf(i)" class="rounded-field px-2 py-0.5 font-bold" :class="STATUS_TONE[statusOf(i)!.status].badge">{{ t(STATUS_TONE[statusOf(i)!.status].key) }}</span>
+            <AppBadge>{{ t(`runtimes.${m.runtime}`) }}</AppBadge>
+            <span class="ml-auto flex items-baseline gap-x-3 text-ink-soft tabular-nums">
+              <span v-if="statusOf(i)?.clock">⏲ {{ t('train.elapsed', statusOf(i)!.clock!) }}</span>
+              <span v-if="!rowReasons(m.algorithm).length && !['done', 'failed'].includes(statusOf(i)?.status ?? '')">⏱ {{ m.time === 'min' ? t('train.estimate.minutes', { value: 3 }) : m.time === 'sec' ? t('train.estimate.seconds', { value: 1 }) : t('train.estimateUnknown') }}</span>
+            </span>
+            <!-- 실제 ChosenModels: 도는 동안(준비 포함, `working`)에는 [빼기]도 손잡이도 감춘다 — 목록은 상태판이다 -->
+            <AppButton v-if="!working" variant="ghost" :label="t('train.removeModel', { name: t(`algorithms.${m.algorithm}`) })" @click="added.splice(i, 1)">{{ t('remove') }}</AppButton>
+          </div>
+          <!-- 줄 안의 잠긴 이유(실제 `lockFor('chosenModel')`) — 유형을 바꿔도 줄은 남고, 왜 이번 학습에 안 드는지 말한다 -->
+          <div v-if="rowReasons(m.algorithm).length || statusOf(i)?.failure">
+            <p v-for="r in rowReasons(m.algorithm)" :key="r" class="text-caution">{{ t(`client.${r}`) }}</p>
+            <p v-if="statusOf(i)?.failure" class="font-bold text-danger">⚠ {{ t(`client.${statusOf(i)!.failure}`, { limitRows: 5000 }) }}</p>
+          </div>

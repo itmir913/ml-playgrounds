@@ -1,0 +1,10 @@
+      <!-- ② 데이터 나누기 — 사용할 양·난수 씨앗·테스트 데이터를 한 그림(막대) 아래 -->
+      <section data-kind="panel" :class="panel">
+        <div class="flex flex-col gap-1" aria-hidden="true">
+          <!-- 글 대신 그림: 훈련·테스트·안 쓰는 행의 비율 막대(값은 위 숫자 칸이 말한다 — 막대 안에 새 문구를 쓰지 않는다) -->
+          <div class="flex h-9 overflow-hidden rounded-field border border-line font-bold">
+            <div class="bg-brand" :style="{ flexGrow: usedRows - testRows }" />
+            <div v-if="testRows" class="bg-chart-1" :style="{ flexGrow: testRows }" />
+            <div v-if="usedRows < 150" class="bg-surface-sunken" :style="{ flexGrow: 150 - usedRows }" />
+          </div>
+        </div>

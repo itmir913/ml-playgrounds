@@ -1,0 +1,26 @@
+      <template v-if="state !== 'empty'" #facts>
+        <div data-kind="fact" :class="fact">
+          <dt class="text-ink-soft">{{ t('meta.image.photos') }}</dt>
+          <dd :class="factValue">{{ t('meta.image.countUnit', totalPhotos) }}</dd>
+        </div>
+        <div data-kind="fact" :class="fact">
+          <dt class="text-ink-soft">{{ t('meta.image.categories') }}</dt>
+          <dd :class="factValue">{{ t('meta.countUnit', categories.length) }}</dd>
+        </div>
+        <div data-kind="fact" :class="fact">
+          <dt class="text-ink-soft">{{ t('meta.image.unlabeled') }}</dt>
+          <dd :class="[factValue, unlabeledCount ? 'text-caution' : '']">{{ t('meta.image.countUnit', unlabeledCount) }}</dd>
+        </div>
+        <!-- 글 대신 그림: 범주별 사진 수 막대. 실제 화면에 이 칸이 없어 따를 상수가 없다 — 범주가 많아도 칸이 늘지 않게 높이를 묶고 굴린다. -->
+        <div data-kind="fact" :class="fact" class="max-h-40 overflow-y-auto" tabindex="0" :aria-label="t('meta.image.photosPerCategory')">
+         <div class="flex flex-col gap-1">
+          <div v-for="c in categories" :key="c.name" class="flex items-center gap-2">
+            <span class="w-14 truncate text-ink-soft">{{ c.name }}</span>
+            <span class="h-3 flex-1 overflow-hidden rounded-full bg-surface">
+              <svg class="block h-full" :style="{ width: `${(c.count / maxCount) * 100}%` }" preserveAspectRatio="none" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" :class="c.color" /></svg>
+            </span>
+            <span class="w-8 text-right tabular-nums">{{ c.count }}</span>
+          </div>
+         </div>
+        </div>
+      </template>

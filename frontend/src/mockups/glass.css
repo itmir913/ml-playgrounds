@@ -36,8 +36,9 @@
 
   /* 글자는 반투명 면 위에서도 4.5:1을 넘도록 한 단계 진하게 */
   --color-ink: #0f172a;
-  --color-ink-soft: #334155;
-  --color-ink-faint: #475569;
+  /* 색 감사: 회색 글씨를 한 단계 진하게(소유자 — 흐린 글씨를 줄인다). */
+  --color-ink-soft: #283548;
+  --color-ink-faint: #334155;
 
   --color-brand-line: rgb(99 102 241 / 0.45);
   --color-brand-soft: rgb(238 242 255 / 0.7);
@@ -50,23 +51,24 @@
 
 :root[data-glass][data-theme='dark'] {
   background:
-    radial-gradient(60rem 40rem at 0% 0%, oklch(0.35 0.12 275 / 0.9), transparent 70%),
-    radial-gradient(50rem 40rem at 100% 10%, oklch(0.33 0.08 220 / 0.85), transparent 70%),
-    radial-gradient(60rem 50rem at 60% 100%, oklch(0.3 0.1 320 / 0.8), transparent 70%),
-    #0b1020;
+    /* 색 감사: 소유자 — 블루가 강해 눈이 아프다. 채도·밝기를 낮추고 바탕을 중성 먹색으로(번짐은 은은히 남긴다). */
+    radial-gradient(60rem 40rem at 0% 0%, oklch(0.28 0.07 280 / 0.8), transparent 70%),
+    radial-gradient(50rem 40rem at 100% 10%, oklch(0.26 0.045 220 / 0.65), transparent 70%),
+    radial-gradient(60rem 50rem at 60% 100%, oklch(0.25 0.06 320 / 0.65), transparent 70%),
+    #0a0b0f;
   background-attachment: fixed;
 
   --color-canvas: transparent;
-  --color-surface: rgb(30 41 59 / 0.55);
-  --color-surface-sunken: rgb(15 23 42 / 0.45);
+  --color-surface: rgb(38 40 48 / 0.58);
+  --color-surface-sunken: rgb(14 15 20 / 0.45);
   /* 소유자: 어두운 쪽에서 카드 선이 흐려 "테두리 없는 카드"처럼 보였다. 밝은 쪽(0.18 남회색)과 같은 무게로. */
   --color-line: rgb(255 255 255 / 0.2);
   --color-line-strong: rgb(255 255 255 / 0.32);
   --color-row-hover: rgb(255 255 255 / 0.06);
 
-  --color-ink: #f1f5f9;
-  --color-ink-soft: #cbd5e1;
-  --color-ink-faint: #a3b0c2;
+  --color-ink: #f2f3f5;
+  --color-ink-soft: #d6d9e0;
+  --color-ink-faint: #b9bdc7;
 
   --color-brand-line: rgb(129 140 248 / 0.5);
   --color-brand-soft: rgb(49 46 129 / 0.5);
@@ -116,15 +118,29 @@
 :root[data-glass][data-theme='dark'] [data-solid],
 :root[data-glass][data-theme='dark'] main .sticky,
 :root[data-glass][data-theme='dark'] main :is(.overflow-auto, .overflow-x-auto, .overflow-y-auto, .overflow-scroll) {
-  --color-surface: #1e293b;
-  --color-surface-sunken: #111a2e;
-  --color-brand-soft: #1e1b4b;
+  --color-surface: #1d1f26;
+  --color-surface-sunken: #14151a;
+  --color-brand-soft: #24224a;
 }
 
 /*
  * 대화상자 뒤는 흐리게 한다. 흐림은 대화상자가 열린 동안 한 번 그리는 것이라
  * 스크롤마다 다시 그리는 카드의 흐림과 비용이 다르다.
  */
+/*
+ * 주 단추(색 감사 안 B, 소유자 위임): 남보라→보라 유리 단추, 두 테마 같은 채움·흰 글자.
+ * AppButton primary(`border-brand bg-brand text-ink-invert`)에만 걸린다 — 다른 brand 면은 그대로.
+ */
+:root[data-glass] .bg-brand.border-brand.text-ink-invert {
+  --color-ink-invert: #ffffff;
+  background-image: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border-color: rgb(255 255 255 / 0.25);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 6px 18px -8px rgb(99 70 229 / 0.7);
+}
+:root[data-glass] .bg-brand.border-brand.text-ink-invert:hover {
+  background-image: linear-gradient(135deg, #4338ca, #6d28d9);
+}
+
 :root[data-glass] dialog::backdrop {
   background: rgb(15 23 42 / 0.35);
   backdrop-filter: blur(6px);
@@ -140,8 +156,8 @@
   box-shadow: 1px 0 0 rgb(71 85 105 / 0.2), 4px 0 16px -8px oklch(0.45 0.12 275 / 0.35);
 }
 :root[data-glass][data-theme='dark'] nav:not(main *) {
-  --color-surface-sunken: #0d1426;
-  background-color: #0d1426;
+  --color-surface-sunken: #101115;
+  background-color: #101115;
   box-shadow: 1px 0 0 rgb(255 255 255 / 0.08), 4px 0 16px -8px rgb(0 0 0 / 0.7);
 }
 @media (width < 48rem) {
@@ -165,4 +181,22 @@
 :root[data-glass],
 :root[data-glass] main:not(main *) {
   scrollbar-gutter: stable;
+}
+
+/* 붙는 할 일 카드 또는 카드 없는 화면의 단추 줄(lg~) 아래에 같이 붙는 판(예측 입력·포트폴리오 목차) — 그 높이(--task-card-h, MockStepFrame이 잼) + 간격 둘만큼 내려 선다. 겹침 금지(소유자). */
+/* 최대 높이는 붙는 기준 상자(md~에서는 툴바 아래 작업 공간)의 보이는 높이에서 잰다 — 100dvh에서 툴바를 빼지 않으면 판 아래가 화면 밖으로 잘린다. */
+@media (width >= 64rem) {
+  .stick-under-task {
+    top: calc(var(--shell-top) + var(--spacing) * 10 + var(--task-card-h, 6rem));
+    max-height: calc(100dvh - var(--spacing-toolbar) - var(--spacing) * 15 - var(--task-card-h, 6rem) - var(--overlay-bottom, 0px));
+    overflow-y: auto;
+  }
+}
+/* 태블릿(md~lg): 할 일 카드는 붙지 않고 판만 위에 붙는다(md:top-4). 아래에는 엄지 바가 붙는다 — 그 높이(--thumb-bar-h, MockStepFrame이 잼)와
+   같은 간격을 빼서 판이 엄지 바 밑으로 들어가지 않는다(겹침 금지, 소유자). */
+@media (48rem <= width < 64rem) {
+  .stick-under-task {
+    max-height: calc(100dvh - var(--spacing-toolbar) - var(--overlay-bottom, 0px) - var(--spacing) * 8 - var(--thumb-bar-h, 0px));
+    overflow-y: auto;
+  }
 }

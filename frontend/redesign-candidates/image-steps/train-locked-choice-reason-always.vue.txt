@@ -1,0 +1,35 @@
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-2 font-bold">{{ t('train.pickModel') }}</legend>
+              <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <button
+                  v-for="m in axes.algorithms"
+                  :key="m.id"
+                  type="button"
+                  :disabled="!!cardReason('algorithms', m)"
+                  data-kind="choice" :class="[choice, 'py-2.5', cardReason('algorithms', m) ? locked : pickedModel === m.id ? on : off]"
+                  :aria-pressed="pickedModel === m.id"
+                  @click="pickedModel = m.id"
+                >
+                  <span class="font-bold break-keep">{{ t(`algorithms.${m.id}`) }}</span>
+                  <span v-if="cardReason('algorithms', m)" class="text-ink-soft">🔒 {{ cardReason('algorithms', m) }}</span>
+                </button>
+              </div>
+            </fieldset>
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-2 font-bold">{{ t('train.pickRuntime') }}</legend>
+              <p class="text-ink-soft">{{ t('train.pickRuntimeHint') }}</p>
+              <div class="grid gap-2 sm:grid-cols-3">
+                <button
+                  v-for="e in axes.runtimes"
+                  :key="e.id"
+                  type="button"
+                  :disabled="!!cardReason('runtimes', e)"
+                  data-kind="choice" :class="[choice, 'py-2.5', cardReason('runtimes', e) ? locked : engine === e.id ? on : off]"
+                  @click="engine = e.id"
+                >
+                  <span class="font-bold">{{ t(`runtimes.${e.id}`) }}</span>
+                  <span v-if="cardReason('runtimes', e)" class="text-ink-soft">🔒 {{ cardReason('runtimes', e) }}</span>
+                </button>
+              </div>
+              <p v-if="preparation" class="text-ink-soft">{{ t('train.engineCost', { size: formatBytes(locale, preparation.bytes), seconds: Math.ceil(preparation.ms / 1000) }) }}</p>
+            </fieldset>

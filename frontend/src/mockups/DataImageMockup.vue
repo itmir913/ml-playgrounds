@@ -7,7 +7,7 @@
  * 문구는 실제 로케일 키, 값과 사진은 지어낸 것이다(사진은 색 칸 + 간단한 SVG).
  * 문법은 `StepsMockup.vue`와 같다 — ① 할 일 카드 ② 숫자 칸 ③ 작업판 ④ 세부.
  */
-import { fact, panel, panelPad, empty, drop, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, cardHead, dialogBox, inner, innerList, thumb } from './looks'
+import { fact, panelPad, empty, drop, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, cardHead, dialogBox, thumb, factValue } from './looks'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -15,13 +15,21 @@ import './glass.css'
 
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppField from '@/components/AppField.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppPlainButton from '@/components/AppPlainButton.vue'
 import AppPopover from '@/components/AppPopover.vue'
-import { IMAGE_GRID_PAGE_SIZE } from '@/limits'
-import { lockFor, turnPage } from '@/locks'
+import { ACTION_ICONS } from '@/icons'
+import { HISTOGRAM_BIN_LIMIT, IMAGE_GRID_PAGE_SIZE } from '@/limits'
+import { useFormat } from '@/composables/useFormat'
+import { chartToolsFor, defaultChartTool, type ChartTool } from '@/data/charts'
+import type { ColumnSummary } from '@/data/columns'
+import { lockFor, lockReasons, turnPage } from '@/locks'
 import { NO_FACTS, stepTasks } from '@/router/steps'
 import MockStepFrame from './MockStepFrame.vue'
 
 const { t } = useI18n()
+const format = useFormat()
 
 
 type State = 'empty' | 'reading' | 'loaded' | 'unsupported'
@@ -49,9 +57,13 @@ const categories = ref<Category[]>([
 ])
 const unlabeledCount = ref(5)
 const totalPhotos = computed(() => categories.value.reduce((s, c) => s + c.count, 0) + unlabeledCount.value)
-const maxCount = computed(() => Math.max(1, ...categories.value.map((c) => c.count), unlabeledCount.value))
+/** 격자에 서는 칸: 범주들 + '범주 없음'(사진이 있을 때만, 맨 아래 전체 폭 — ImagePanel) */
+const cards = computed(() => [
+  ...categories.value,
+  ...(unlabeledCount.value > 0 ? [{ name: t('meta.image.unlabeled'), color: 'fill-ink-faint', soft: 'bg-surface-sunken', shape: 'circle' as Shape, count: unlabeledCount.value, unlabeled: true }] : []),
+])
 
-/** 목업 전용: 범주가 많을 때(숫자 칸의 범주 막대가 판을 밀어내지 않는지) */
+/** 목업 전용: 범주가 많을 때(범주 칸 격자가 어떻게 늘어나는지) */
 const EXTRA = ['햄스터', '앵무새', '거북', '금붕어', '고슴도치', '도마뱀', '오리', '닭', '말', '소', '양', '돼지', '염소', '사슴', '여우', '곰', '판다']
 const manyCategories = ref(false)
 function toggleMany(): void {
@@ -165,26 +177,48 @@ const sketchTotal = computed(() => sheets.value.length)
 
 /* ── 열 시각화 (표 데이터의 ChartDialog) ── */
 const chartOpen = ref(false)
-const chartColumns = [
-  { name: 'sepal_length', kind: 'numeric' },
-  { name: 'species', kind: 'categorical' },
-  { name: 'memo', kind: 'categorical' },
-] as const
+const chartColumns: readonly ColumnSummary[] = [
+  { name: 'sepal_length', kind: 'numeric', missing: 0, unique: 35, samples: ['5.1', '4.9'] },
+  { name: 'species', kind: 'categorical', missing: 0, unique: 3, samples: ['setosa', 'versicolor'] },
+  { name: 'memo', kind: 'categorical', missing: 150, unique: 0, samples: [] },
+]
 const chartColumn = ref<string>('sepal_length')
 const chartKind = computed(() => chartColumns.find((c) => c.name === chartColumn.value)?.kind ?? 'numeric')
-type Tool = 'histogram' | 'box' | 'bar' | 'scatter'
-const tool = ref<Tool>('histogram')
-/** 열 종류에 맞지 않는 차트는 잠그고 이유를 단다 */
-const tools = computed(() => [
-  { id: 'histogram' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
-  { id: 'box' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
-  { id: 'bar' as Tool, block: chartKind.value === 'categorical' ? null : 'needsCategorical' },
-  { id: 'scatter' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
-])
+/** 도구와 그 잠금은 실제 등록부(`data/charts.ts`·`lockFor('chartTool')`)가 낸다 — 열 종류로 갈리는 판정을 목업이 손으로 하지 않는다. */
+const chartTools = chartToolsFor('tabular')
+const chartGate = computed(() => ({ columns: chartColumns, column: chartColumn.value }))
+/** 학생이 고른 도구. 못 그리는 열에서는 이 열의 기본 도구를 그리되 고른 것은 남긴다(ChartDialog `chosenToolId`). */
+const chosenTool = ref('')
+const tool = computed(() => {
+  const chosen = chartTools.find((one) => one.id === chosenTool.value)
+  if (chosen && chosen.blockedBy(chartGate.value).length === 0) return chosen.id
+  return defaultChartTool('tabular', chartGate.value)?.id ?? ''
+})
+function toolLock(one: ChartTool) {
+  return lockFor('chartTool', { tool: one, gate: chartGate.value })
+}
+function toolReasons(one: ChartTool): string[] {
+  return lockReasons(toolLock(one)).map((block) => t(`data.charts.blocked.${block}`))
+}
+/** 잠긴 도구를 누르면 그 이유가 도구 아래 한 줄로 선다(실제 `explained`). */
+const explained = ref<string | null>(null)
+const explanation = computed(() => {
+  const one = chartTools.find((x) => x.id === explained.value)
+  const reasons = one ? toolReasons(one) : []
+  return reasons.length === 0 ? null : format.sentences(reasons)
+})
+function pickTool(id: string): void {
+  explained.value = null
+  chosenTool.value = id
+}
 const chartEmpty = computed(() => chartColumn.value === 'memo')
 const bins = ref(12)
 const binText = ref('12')
-const binBad = computed(() => !/^\d+$/.test(binText.value) || Number(binText.value) < 1 || Number(binText.value) > 50)
+const binBad = computed(() => !/^\d+$/.test(binText.value) || Number(binText.value) < 1 || Number(binText.value) > HISTOGRAM_BIN_LIMIT)
+/** HistogramChart처럼: 자동이면 칸은 읽기 전용(numpy가 고른 수), [적용]은 없다 */
+const binAuto = ref(true)
+const autoLock = computed(() => lockFor('histogramAuto', { auto: binAuto.value }))
+const moveTarget = ref('')
 const logScale = ref(false)
 const histogram = [2, 5, 9, 14, 18, 22, 16, 12, 8, 5, 1, 0.4]
 const groupBy = ref('')
@@ -193,10 +227,9 @@ const yAxis = ref('petal_length')
 const scatter = Array.from({ length: 36 }, (_, i) => ({ x: 8 + ((i * 37) % 84), y: 88 - (((i * 37) % 84) * 0.7 + ((i * 13) % 20)), c: i % 3 }))
 
 /* 공통 모양 — StepsMockup과 같다 */
-const locked = 'cursor-not-allowed border-dashed border-line-strong bg-surface-sunken'
 const input = 'rounded-field border border-line-strong bg-surface px-2 py-1 tabular-nums'
 const seg = 'rounded-field px-3 py-1 font-bold'
-const dialog = `fixed inset-0 z-50 m-auto w-[min(32rem,90vw)] ${dialogBox}`
+const dialog = `fixed inset-0 z-50 m-auto w-11/12 max-w-lg ${dialogBox}`
 
 /* ── 알림 예시 — 실제 화면이 `toasts.push`로 띄우는 인자 그대로, 셸의 진짜 AppToast가 그린다 ── */
 const toastExamples: ToastExample[] = [
@@ -207,6 +240,7 @@ const toastExamples: ToastExample[] = [
 ]
 /* 붓 굵기 이름 (SketchDialog의 WIDTH_KEYS)·빈 그림 거부 (REFUSAL_KEYS) */
 const sketchRefused = ref(false)
+const sketchFailed = ref(false)
 function widthLabel(w: number): string {
   return w === widths[0] ? t('data.image.sketch.widthThin') : w === widths[1] ? t('data.image.sketch.widthMedium') : t('data.image.sketch.widthThick')
 }
@@ -227,6 +261,7 @@ function widthLabel(w: number): string {
       <button type="button" :class="[seg, 'text-ink-soft']" @click="removing = { name: '고양이', test: 3 }">범주 삭제(테스트 사진)</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="sketchRefused = false; sketchOpen = true">그리기</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="sketchRefused = true; sketchOpen = true">그리기: 빈 그림 거부</button>
+      <button type="button" :class="[seg, 'text-ink-soft']" @click="sketchFailed = true; sketchOpen = true">그리기: 추가 실패</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="chartOpen = true">열 시각화(표)</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="showToasts(toastExamples)">알림 예시</button>
       <button type="button" :class="[seg, manyCategories ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="toggleMany">범주 20개</button>
@@ -241,8 +276,10 @@ function widthLabel(w: number): string {
     <div v-if="state === 'unsupported'" class="flex flex-col gap-5 p-4 sm:p-5">
       <div data-kind="empty" :class="[empty, dashedIdle]">
       <svg viewBox="0 0 48 48" class="size-12 text-ink-faint" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="3" /><path d="M18 20l12 12M30 20L18 32" stroke="currentColor" stroke-width="3" /></svg>
-      <p class="font-bold">{{ t('data.unsupportedKind') }}</p>
-      <p class="max-w-prose text-ink-soft">{{ t('data.unsupportedKindNext') }}</p>
+      <div>
+        <p class="font-bold">{{ t('data.unsupportedKind') }}</p>
+        <p class="max-w-prose text-ink-soft">{{ t('data.unsupportedKindNext') }}</p>
+      </div>
     </div>
     </div>
 
@@ -255,7 +292,8 @@ function widthLabel(w: number): string {
       @dragleave="dragging = false"
       @drop.prevent="dragging = false; state = 'reading'"
     >
-      <template #actions>
+      <!-- ImagePanel처럼: 아무것도 없을 때는 동작이 빈 상태 안에만 있다(바·엄지 바 없음) -->
+      <template v-if="state !== 'empty'" #actions>
         <!-- ImagePanel #end 순서 그대로: [취소] 다음 [사용] -->
         <template v-if="state === 'reading'">
           <AppButton variant="secondary" @click="state = 'loaded'">{{ t('common.cancel') }}</AppButton>
@@ -277,78 +315,75 @@ function widthLabel(w: number): string {
       <template v-if="state !== 'empty'" #facts>
         <div data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ t('meta.image.photos') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('meta.image.countUnit', totalPhotos) }}</dd>
+          <dd :class="factValue">{{ t('meta.image.countUnit', totalPhotos) }}</dd>
         </div>
         <div data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ t('meta.image.categories') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('meta.countUnit', categories.length) }}</dd>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('meta.image.unlabeled') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="unlabeledCount ? 'text-caution' : ''">{{ t('meta.image.countUnit', unlabeledCount) }}</dd>
-        </div>
-        <!-- 글 대신 그림: 범주별 사진 수 막대. 실제 화면에 이 칸이 없어 따를 상수가 없다 — 범주가 많아도 칸이 늘지 않게 높이를 묶고 굴린다. -->
-        <div data-kind="fact" :class="fact" class="max-h-40 overflow-y-auto" tabindex="0" :aria-label="t('meta.image.photosPerCategory')">
-         <div class="flex flex-col gap-1">
-          <div v-for="c in categories" :key="c.name" class="flex items-center gap-2">
-            <span class="w-14 truncate text-ink-soft">{{ c.name }}</span>
-            <span class="h-3 flex-1 overflow-hidden rounded-full bg-surface">
-              <svg class="block h-full" :style="{ width: `${(c.count / maxCount) * 100}%` }" preserveAspectRatio="none" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" :class="c.color" /></svg>
-            </span>
-            <span class="w-8 text-right tabular-nums">{{ c.count }}</span>
-          </div>
-         </div>
+          <dd :class="factValue">{{ t('meta.countUnit', categories.length) }}</dd>
         </div>
       </template>
 
-      <!-- ① 사진 없음 — 판 전체가 받는 자리(ImagePanel `dragging`) -->
+      <!--
+        ImagePanel 동작 바의 읽는 중 줄: 읽은 묶음 요약(한 줄 목록)과 굽기 진행. 붙는 자리(#below)에 선다 —
+        스크롤해도 [취소]·[사용] 곁에서 진행이 보인다.
+      -->
+      <template v-if="state === 'reading'" #below>
+        <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="font-bold">{{ t('data.image.readTitle', 12) }}</span>
+          <span class="tabular-nums text-ink-soft" role="status">{{ t('meta.image.preparing', { done: 7, total: 12 }) }}</span>
+        </div>
+      </template>
+
+      <!-- 읽는 중: 대기 문구와 읽은 묶음 요약은 본문에 선다(붙는 자리에는 한 줄만) -->
+      <div v-if="state === 'reading'" class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span class="text-ink-soft">{{ t('data.image.readWaiting', 30) }}</span>
+        <ul class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <li v-for="(one, i) in batch" :key="i" class="flex items-baseline gap-1.5">
+            <span class="max-w-40 truncate font-bold text-ink-soft">{{ one.category || t('meta.image.unlabeled') }}</span>
+            <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- ① 사진 없음 — 판 전체가 받는 자리(ImagePanel `dragging`). 첫 동작은 이 안의 큰 단추 둘(AppEmpty) -->
       <div v-if="state === 'empty'" data-kind="empty" :class="[empty, 'min-h-80 transition-colors', dragging ? 'border-brand bg-brand-soft' : dashedIdle]">
-        <div class="flex flex-col items-center gap-3">
-          <div class="flex gap-2" aria-hidden="true">
-            <svg v-for="c in categories" :key="c.name" viewBox="0 0 40 40" class="size-14 rounded-panel" :class="c.soft">
-              <circle v-if="c.shape === 'circle'" cx="20" cy="20" r="11" :class="c.color" />
-              <path v-else-if="c.shape === 'triangle'" d="M20 8L32 31H8z" :class="c.color" />
-              <rect v-else x="10" y="10" width="20" height="20" rx="3" :class="c.color" />
-            </svg>
+        <div class="flex flex-col items-center gap-4">
+          <div>
+            <p class="font-bold">{{ t('data.image.emptyReason') }}</p>
+            <p class="max-w-prose text-ink-soft">{{ t('data.image.emptyNext') }}</p>
           </div>
-          <p class="font-bold">{{ t('data.image.emptyReason') }}</p>
-          <p class="max-w-prose text-ink-soft">{{ t('data.image.emptyNext') }}</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <AppButton size="lg" @click="nameTried = false; naming = { mode: 'create', value: '' }">{{ t('data.image.newCategory') }}</AppButton>
+            <AppPopover>
+              <template #trigger><AppButton size="lg" variant="secondary">{{ t('data.image.add') }}</AppButton></template>
+              <template #default="{ close }">
+                <div class="flex flex-col gap-2">
+                  <AppButton v-for="s in sources" :key="s.id" :variant="s.variant" @click="close(); chooseSource(s.id)">{{ s.label }}</AppButton>
+                </div>
+              </template>
+            </AppPopover>
+          </div>
         </div>
       </div>
 
-      <!-- ② 읽는 중 — 읽은 묶음을 범주별 칩으로. 실제처럼 격자를 대신하지 않고 그 위에 선다. -->
-      <section v-if="state === 'reading'" data-kind="panel" :class="panel">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span class="font-bold">{{ t('data.image.readTitle', 12) }}</span>
-          <span class="text-ink-soft">{{ t('data.image.readWaiting', 30) }}</span>
-        </div>
-        <ul class="grid sm:grid-cols-3" :class="innerList">
-          <li v-for="(one, i) in batch" :key="i" data-kind="inner" :class="inner">
-           <div class="flex items-center gap-3">
-            <span class="grid grid-cols-3 gap-0.5" aria-hidden="true">
-              <span v-for="n in Math.min(one.count, 6)" :key="n" class="size-4 rounded-sm" :class="one.category ? categories.find((c) => c.name === one.category)?.soft : 'bg-surface-sunken'" />
-            </span>
-            <span class="min-w-0 truncate font-bold text-ink-soft">{{ one.category || t('meta.image.unlabeled') }}</span>
-            <span class="ml-auto tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
-           </div>
-          </li>
-        </ul>
-        <p class="tabular-nums text-ink-soft" role="status">{{ t('meta.image.preparing', { done: 7, total: 12 }) }}</p>
-      </section>
-
-      <!-- ③ 범주별 사진 — 범주 하나 = 카드 하나 (ImageGrid). 칸마다 받는 자리(`hovering`), 판의 드롭과 따로 터진다(.stop). -->
-      <div v-if="state !== 'empty'" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+      <!--
+        ③ 범주별 사진 — 범주 하나 = 카드 하나 (ImageGrid). 같은 줄 카드는 같은 높이(격자 기본 stretch, main과 APPROVED),
+        쪽 넘김 줄은 카드 바닥. 칸마다 받는 자리(`hovering`), 판의 드롭과 따로 터진다(.stop).
+        '범주 없음'은 범주가 아니라 상태라 격자 밖 맨 아래, 사진이 있을 때만(ImagePanel).
+      -->
+      <div v-if="state !== 'empty'" class="flex flex-col gap-5">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section
-          v-for="c in [...categories, { name: t('meta.image.unlabeled'), color: 'fill-ink-faint', soft: 'bg-surface-sunken', shape: 'circle' as Shape, count: unlabeledCount, unlabeled: true }]"
+          v-for="c in cards"
           :key="c.name"
           data-kind="panel"
           class="flex flex-col gap-4 rounded-card border bg-surface shadow-card transition-colors"
-          :class="[panelPad, hovering === c.name ? 'border-brand bg-brand-soft' : 'unlabeled' in c ? 'border-line-strong' : 'border-line']"
+          :class="[panelPad, hovering === c.name ? 'border-brand bg-brand-soft' : 'border-line', 'unlabeled' in c ? 'lg:col-span-2' : '']"
           @dragover.prevent.stop="hovering = c.name"
           @dragleave.stop="hovering = null"
           @drop.prevent.stop="hovering = null; state = 'reading'"
         >
-          <header class="flex flex-wrap items-start gap-2">
+          <header class="flex flex-wrap items-center gap-2 card-head">
             <h3 :class="[cardTitle, 'min-w-0 truncate']">{{ c.name }}</h3>
             <AppBadge>{{ t('meta.image.count', c.count) }}</AppBadge>
             <div class="ml-auto flex flex-wrap gap-1">
@@ -364,7 +399,8 @@ function widthLabel(w: number): string {
               <AppButton v-if="c.count > 0" variant="ghost" @click="pickAll(c.name, c.count)">{{ everyPicked(c.name, c.count) ? t('common.clearAll') : t('common.selectAll') }}</AppButton>
               <template v-if="!('unlabeled' in c)">
                 <AppButton variant="ghost" @click="nameTried = false; naming = { mode: 'rename', value: c.name }">{{ t('data.image.rename') }}</AppButton>
-                <AppButton variant="ghost" @click="removing = { name: c.name, test: 0 }">{{ t('data.image.removeCategory') }}</AppButton>
+                <!-- 셋 중 이것만 되돌릴 수 없다 — 위험색으로 가른다(ImageGrid) -->
+                <AppButton variant="ghost-danger" @click="removing = { name: c.name, test: 0 }">{{ t('data.image.removeCategory') }}</AppButton>
               </template>
             </div>
           </header>
@@ -388,11 +424,10 @@ function widthLabel(w: number): string {
                       <rect v-else x="10" y="10" width="20" height="20" rx="3" :class="c.color" />
                     </g>
                   </svg>
-                  <span v-if="selected.has(key(c.name, pageOf(c.name) * PAGE + i - 1))" class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-brand text-ink-invert" aria-hidden="true">✓</span>
                 </button>
               </li>
             </ul>
-            <div v-if="pagesOf(c.count) > 1" class="flex items-center justify-between gap-4">
+            <div v-if="pagesOf(c.count) > 1" class="mt-auto flex items-center justify-between gap-4">
               <AppButton variant="secondary" :lock="lockFor('pageFirst', { page: pageOf(c.name) })" @click="turn(c.name, c.count, -1)">{{ t('common.prevPage') }}</AppButton>
               <p class="tabular-nums text-ink-soft">{{ pageOf(c.name) + 1 }} / {{ pagesOf(c.count) }}</p>
               <AppButton variant="secondary" :lock="lockFor('pageLast', { page: pageOf(c.name), pages: pagesOf(c.count) })" @click="turn(c.name, c.count, 1)">{{ t('common.nextPage') }}</AppButton>
@@ -400,14 +435,15 @@ function widthLabel(w: number): string {
           </template>
         </section>
       </div>
+      </div>
 
       <!-- 선택 막대 — 실제(ImagePanel)처럼 셸의 하단 바 위에 붙는다(휴대폰 엄지 바와 안 겹친다) -->
-      <div v-if="selected.size > 0" class="sticky z-10 stick-above-shell flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card" data-solid>
+      <div v-if="selected.size > 0" class="sticky z-10 stick-above-thumb flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card" data-solid>
         <span class="font-bold">{{ t('data.image.selected', selected.size) }}</span>
         <label class="flex max-w-full min-w-0 items-center gap-2">
           <span class="shrink-0 font-bold text-ink-soft">{{ t('data.image.moveTo') }}</span>
-          <select :class="input" class="min-w-0">
-            <option value="" disabled selected>{{ t('data.image.pickCategory') }}</option>
+          <select v-model="moveTarget" :class="input" class="min-w-0">
+            <option value="">{{ t('data.image.pickCategory') }}</option>
             <option v-for="c in categories" :key="c.name">{{ c.name }}</option>
             <option>{{ t('meta.image.unlabeled') }}</option>
           </select>
@@ -423,7 +459,7 @@ function widthLabel(w: number): string {
     <dialog v-if="naming" open :class="dialog" data-solid>
       <h3 :class="cardTitle">{{ naming.mode === 'rename' ? t('data.image.renameTitle') : t('data.image.createTitle') }}</h3>
       <p class="text-ink-soft">{{ t('data.image.nameDescription') }}</p>
-      <label class="flex flex-col gap-1">
+      <label class="-my-1 flex flex-col gap-1">
         <span class="font-bold">{{ t('data.image.categoryName') }}</span>
         <input v-model="naming.value" type="text" class="w-full rounded-field border border-line-strong bg-surface px-3 py-2.5" />
         <span class="text-ink-soft">{{ t('data.image.nameHint') }}</span>
@@ -460,23 +496,25 @@ function widthLabel(w: number): string {
     </dialog>
 
     <!-- 그리기 (SketchDialog) -->
-    <dialog v-if="sketchOpen && !sketchConfirm" open class="fixed inset-0 z-50 m-auto max-h-[92vh] w-[min(56rem,94vw)] overflow-auto" :class="dialogBox" data-solid>
+    <dialog v-if="sketchOpen" open class="fixed inset-0 z-50 m-auto max-h-11/12 w-11/12 max-w-4xl overflow-auto" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('data.image.sketch.title') }}</h3>
       <p class="text-ink-soft break-keep">{{ t('data.image.sketch.description') }}</p>
-      <div class="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div class="grid gap-6 md:sketch-columns">
         <div class="flex flex-col gap-3">
           <div class="flex gap-2" role="radiogroup" :aria-label="t('data.image.sketch.width')">
-            <button v-for="w in widths" :key="w" type="button" role="radio" :aria-checked="width === w" :aria-label="widthLabel(w)" :title="widthLabel(w)" class="grid size-12 place-items-center" data-kind="choice" :class="[choice, width === w ? on : off]" @click="width = w">
+            <!-- SketchDialog처럼 칸마다 점 + 이름(가는 붓·보통·굵은 붓) -->
+            <button v-for="w in widths" :key="w" type="button" role="radio" :aria-checked="width === w" class="flex flex-col items-center gap-1" data-kind="choice" :class="[choice, width === w ? on : off]" @click="width = w">
               <span class="rounded-full bg-ink" :style="{ width: `${w}px`, height: `${w}px` }" aria-hidden="true" />
+              <span class="font-bold">{{ widthLabel(w) }}</span>
             </button>
           </div>
-          <div data-kind="thumb" :class="thumb" class="relative aspect-square w-full border-line-strong bg-surface-sunken" role="img" :aria-label="t('data.image.sketch.canvas')">
-            <svg v-if="!sketchRefused" viewBox="0 0 100 100" class="size-full" aria-hidden="true"><path d="M25 70 Q30 20 50 30 T75 65" fill="none" class="stroke-ink" :stroke-width="width / 3" stroke-linecap="round" /></svg>
-            <p v-if="sketchRefused || sheets.length === 0" role="status" class="absolute inset-0 grid place-items-center px-4 text-center text-lg font-bold" :class="sketchRefused ? 'text-caution' : 'text-ink-faint'">{{ sketchRefused ? t('data.image.sketch.refuseEmpty') : t('data.image.sketch.hint') }}</p>
+          <div data-kind="thumb" :class="thumb" class="relative aspect-square w-full border-line-strong bg-white" role="img" :aria-label="t('data.image.sketch.canvas')">
+            <svg v-if="!sketchRefused" viewBox="0 0 100 100" class="size-full" aria-hidden="true"><path d="M25 70 Q30 20 50 30 T75 65" fill="none" class="stroke-slate-900" :stroke-width="width / 3" stroke-linecap="round" /></svg>
+            <p v-if="sketchRefused || sheets.length === 0" role="status" class="absolute inset-0 grid place-items-center px-4 text-center font-bold" :class="sketchRefused ? 'text-amber-700' : 'text-slate-400'">{{ sketchRefused ? t('data.image.sketch.refuseEmpty') : t('data.image.sketch.hint') }}</p>
           </div>
           <div class="grid grid-cols-2 gap-2 md:flex md:items-center">
-            <AppButton variant="secondary">{{ t('data.image.sketch.undo') }}</AppButton>
-            <AppButton variant="secondary">{{ t('data.image.sketch.clear') }}</AppButton>
+            <AppButton variant="secondary"><component :is="ACTION_ICONS.undoStroke" :size="18" aria-hidden="true" />{{ t('data.image.sketch.undo') }}</AppButton>
+            <AppButton variant="secondary"><component :is="ACTION_ICONS.clearSketch" :size="18" aria-hidden="true" />{{ t('data.image.sketch.clear') }}</AppButton>
             <AppButton variant="secondary" class="col-span-2 md:ml-auto" @click="sheets.push(sheets.length + 1)">{{ t('data.image.sketch.next') }}</AppButton>
           </div>
         </div>
@@ -487,23 +525,26 @@ function widthLabel(w: number): string {
           </div>
           <ul class="grid grid-cols-3 gap-2">
             <li v-for="(s, index) in sheets" :key="s" class="relative">
-              <svg viewBox="0 0 40 40" class="block aspect-square w-full rounded-field border border-line bg-surface-sunken" role="img" :aria-label="t('data.image.sketch.sheet', { index: index + 1 })"><path :d="`M8 ${30 - index * 3} Q20 6 32 ${26 + index}`" fill="none" class="stroke-ink" stroke-width="2" /></svg>
-              <button type="button" class="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-surface text-ink-soft shadow-card" :aria-label="t('data.image.sketch.removeSheet', { index: index + 1 })" @click="sheets.splice(index, 1)">✕</button>
+              <svg viewBox="0 0 40 40" class="block aspect-square w-full rounded-field border border-line bg-white" role="img" :aria-label="t('data.image.sketch.sheet', { index: index + 1 })"><path :d="`M8 ${30 - index * 3} Q20 6 32 ${26 + index}`" fill="none" class="stroke-slate-900" stroke-width="2" /></svg>
+              <button type="button" class="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-surface text-ink-soft shadow-card" :aria-label="t('data.image.sketch.removeSheet', { index: index + 1 })" @click="sheets.splice(index, 1)"><component :is="ACTION_ICONS.dismiss" :size="16" aria-hidden="true" /></button>
             </li>
             <li class="relative">
-              <svg viewBox="0 0 40 40" class="block aspect-square w-full rounded-field border-2 border-brand bg-surface-sunken" role="img" :aria-label="t('data.image.sketch.liveAlt')"><path d="M10 28 Q12 8 20 12 T30 26" fill="none" class="stroke-ink" stroke-width="2" /></svg>
+              <svg viewBox="0 0 40 40" class="block aspect-square w-full rounded-field border-2 border-brand bg-white" role="img" :aria-label="t('data.image.sketch.liveAlt')"><path d="M10 28 Q12 8 20 12 T30 26" fill="none" class="stroke-slate-900" stroke-width="2" /></svg>
               <span class="absolute bottom-1 left-1 rounded-field bg-brand px-1.5 text-ink-invert">{{ t('data.image.sketch.live') }}</span>
             </li>
           </ul>
-          <p v-if="sheets.length === 0" class="leading-relaxed text-ink-soft break-keep">{{ t('data.image.sketch.trayNote') }}</p>
+          <p v-if="sheets.length === 0" class="text-ink-soft break-keep">{{ t('data.image.sketch.trayNote') }}</p>
         </section>
       </div>
+      <!-- [추가] 실패는 창 안에서 말한다 — 알림은 모달 뒤에 덮인다(SketchDialog) -->
+      <p v-if="sketchFailed" role="alert" class="text-danger">{{ t('client.IMAGE_PHOTOS_EXCEED_STORAGE', { requiredMb: 12, availableMb: 3 }) }}</p>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" @click="sketchTotal > 0 ? (sketchConfirm = true) : (sketchOpen = false)">{{ t('common.cancel') }}</AppButton>
         <AppButton @click="sketchOpen = false">{{ sketchTotal === 0 ? t('data.image.sketch.add') : t('data.image.sketch.addCount', sketchTotal) }}</AppButton>
       </div>
     </dialog>
-    <dialog v-if="sketchOpen && sketchConfirm" open :class="dialog" data-solid>
+    <!-- 버리기 확인은 그리기 창을 내리지 않고 그 위에 쌓는다 — 무엇을 버리는지 보인다(SketchDialog) -->
+    <dialog v-if="sketchOpen && sketchConfirm" open :class="dialog.replace('z-50', 'z-60')" data-solid>
       <h3 :class="cardTitle">{{ t('data.image.sketch.discardTitle') }}</h3>
       <p class="text-ink-soft">{{ t('data.image.sketch.discardDescription', sketchTotal) }}</p>
       <div class="flex justify-end gap-2">
@@ -513,7 +554,7 @@ function widthLabel(w: number): string {
     </dialog>
 
     <!-- 열 시각화 (표 데이터의 ChartDialog · charts/**) -->
-    <dialog v-if="chartOpen" open class="fixed inset-0 z-50 m-auto max-h-[94vh] w-[min(72rem,96vw)] overflow-auto" :class="dialogBox" data-solid>
+    <dialog v-if="chartOpen" open class="fixed inset-0 z-50 m-auto max-h-11/12 w-11/12 max-w-6xl overflow-auto" :class="dialogBox" data-solid>
       <div :class="cardHead">
         <div class="min-w-0 break-keep">
           <h3 :class="cardTitle">{{ t('data.charts.title') }}</h3>
@@ -532,36 +573,38 @@ function widthLabel(w: number): string {
               <option v-for="c in chartColumns" :key="c.name" :value="c.name">{{ c.name }}</option>
             </select>
           </label>
-          <div class="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
-            <button
-              v-for="one in tools"
-              :key="one.id"
-              type="button"
-              data-kind="choice" :class="[choice, 'items-center font-bold', one.block ? locked : one.id === tool ? on : off]"
-              :aria-disabled="one.block !== null"
-              @click="one.block === null && (tool = one.id)"
-            >
-              <span v-if="one.block" class="flex items-center gap-1 text-ink-soft"><span aria-hidden="true">🔒</span>{{ t(`data.charts.blocked.${one.block}`) }}</span>
-              <svg viewBox="0 0 24 16" class="h-5 w-8" aria-hidden="true">
-                <g v-if="one.id === 'histogram'" class="fill-chart-2"><rect x="1" y="9" width="5" height="7" /><rect x="7" y="3" width="5" height="13" /><rect x="13" y="6" width="5" height="10" /><rect x="19" y="11" width="4" height="5" /></g>
-                <g v-else-if="one.id === 'box'" class="stroke-chart-2" fill="none" stroke-width="1.5"><path d="M2 8h4M18 8h4" /><rect x="6" y="3" width="12" height="10" /><path d="M11 3v10" /></g>
-                <g v-else-if="one.id === 'bar'" class="fill-chart-1"><rect x="1" y="2" width="6" height="14" /><rect x="9" y="6" width="6" height="10" /><rect x="17" y="10" width="6" height="6" /></g>
-                <g v-else class="fill-chart-3"><circle cx="4" cy="12" r="1.8" /><circle cx="9" cy="8" r="1.8" /><circle cx="14" cy="9" r="1.8" /><circle cx="20" cy="3" r="1.8" /></g>
-              </svg>
-              {{ t(`data.charts.${one.id}.name`) }}
-            </button>
+          <div class="@container">
+            <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+              <AppPlainButton
+                v-for="one in chartTools"
+                :key="one.id"
+                announce
+                look="sunken"
+                :lock="toolLock(one)"
+                class="w-full rounded-field border px-3 py-2 text-left text-base font-bold"
+                :class="one.id === tool ? 'border-brand bg-brand-soft text-brand' : toolReasons(one).length > 0 ? '' : 'border-line-strong bg-surface text-ink'"
+                @click="pickTool(one.id)"
+                @refused="explained = one.id"
+              >
+                {{ t(`data.charts.${one.id}.name`) }}
+              </AppPlainButton>
+            </div>
           </div>
 
           <!-- 차트마다의 조작 -->
-          <div v-if="!chartEmpty && tool === 'histogram'" class="flex flex-col gap-2">
-            <label class="flex flex-col gap-1">
-              <span class="font-bold text-ink-soft">{{ t('data.charts.histogram.binCount') }}</span>
-              <span class="flex gap-2"><input v-model="binText" :class="input" class="w-20" inputmode="numeric" /><AppButton variant="secondary" @click="!binBad && (bins = Number(binText))">{{ t('data.charts.histogram.binApply') }}</AppButton></span>
-              <span class="text-ink-soft">{{ t('data.charts.histogram.binRange', { min: 1, max: 50 }) }}</span>
-            </label>
-            <p v-if="binBad" class="text-caution">{{ t('data.charts.histogram.binInvalid', { min: 1, max: 50 }) }}</p>
-            <AppButton variant="subtle" @click="binText = '12'; bins = 12">{{ t('data.charts.histogram.binAuto') }}</AppButton>
-            <label class="flex items-center gap-2"><input v-model="logScale" type="checkbox" class="size-4 accent-brand" /><span class="font-bold">{{ t('data.charts.histogram.logScale') }}</span></label>
+          <div v-if="!chartEmpty && tool === 'histogram'" class="flex flex-col gap-3">
+            <AppField :label="t('data.charts.histogram.binCount')" :hint="t('data.charts.histogram.binRange', { min: 1, max: HISTOGRAM_BIN_LIMIT })" :error="binBad ? t('data.charts.histogram.binInvalid', { min: 1, max: HISTOGRAM_BIN_LIMIT }) : undefined">
+              <template #under-label>
+                <label class="flex items-center gap-2 text-ink"><input v-model="binAuto" type="checkbox" class="size-5 shrink-0 accent-brand" />{{ t('data.charts.histogram.binAuto') }}</label>
+              </template>
+              <template #default="field">
+                <div class="flex min-w-0 items-center gap-2">
+                  <AppInput v-bind="field" type="number" class="w-full min-w-0 rounded-field border border-line-strong bg-surface px-2 py-2.5" readable :lock="autoLock" :value="binText" :min="1" :max="HISTOGRAM_BIN_LIMIT" step="1" @input="binText = ($event.target as HTMLInputElement).value" />
+                  <AppButton v-if="!binAuto" class="shrink-0" variant="secondary" @click="!binBad && (bins = Number(binText))">{{ t('data.charts.histogram.binApply') }}</AppButton>
+                </div>
+              </template>
+            </AppField>
+            <label class="flex items-center gap-2 text-base font-bold text-ink-soft"><input v-model="logScale" type="checkbox" class="size-5 shrink-0 accent-brand" />{{ t('data.charts.histogram.logScale') }}</label>
           </div>
           <label v-if="!chartEmpty && tool === 'box'" class="flex flex-col gap-1">
             <span class="font-bold text-ink-soft">{{ t('data.charts.box.groupBy') }}</span>
@@ -572,7 +615,8 @@ function widthLabel(w: number): string {
             <label class="flex flex-col gap-1"><span class="font-bold text-ink-soft">{{ t('data.charts.scatter.colorBy') }}</span><select v-model="colorBy" :class="input"><option value="">{{ t('data.charts.scatter.colorNone') }}</option><option>species</option></select></label>
           </div>
 
-          <p v-if="tools.every((o) => o.block)" class="text-ink-soft">{{ t('data.charts.nothingToDraw') }}</p>
+          <p v-if="tool === ''" class="text-ink-soft">{{ t('data.charts.nothingToDraw') }}</p>
+          <p v-if="explanation" role="status" class="text-caution">{{ explanation }}</p>
         </div>
 
         <!-- 그림 자리 -->
@@ -582,7 +626,7 @@ function widthLabel(w: number): string {
           </div>
           <template v-else>
             <svg viewBox="0 0 300 160" class="w-full rounded-panel bg-surface-sunken" role="img" :aria-label="t(`data.charts.${tool}.name`)">
-              <text x="4" y="12" class="fill-ink-soft text-base" font-size="9">{{ tool === 'scatter' ? yAxis : t('data.charts.axisCount') }}</text>
+              <text x="4" y="12" class="fill-ink-soft" font-size="9">{{ tool === 'scatter' ? yAxis : t('data.charts.axisCount') }}</text>
               <g v-if="tool === 'histogram'" class="fill-chart-2">
                 <rect v-for="(h, i) in histogram.slice(0, bins)" :key="i" :x="20 + i * (270 / Math.min(bins, histogram.length))" :y="150 - (logScale ? Math.log2(h + 1) * 28 : h * 5.5)" :width="270 / Math.min(bins, histogram.length) - 2" :height="logScale ? Math.log2(h + 1) * 28 : h * 5.5"><title>{{ t('data.charts.histogram.point', { range: `${4 + i * 0.3}~${4.3 + i * 0.3}`, count: h }) }}</title></rect>
               </g>
@@ -603,15 +647,11 @@ function widthLabel(w: number): string {
                 </circle>
               </g>
             </svg>
-            <figcaption class="flex flex-wrap gap-x-4 gap-y-1 text-ink-soft">
-              <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm" :class="tool === 'bar' ? 'bg-chart-1' : tool === 'scatter' ? 'bg-chart-3' : 'bg-chart-2'" aria-hidden="true" />{{ tool === 'bar' ? t('data.charts.bar.series') : tool === 'histogram' ? t('data.charts.histogram.series') : tool === 'scatter' ? t('data.charts.scatter.series') : chartColumn }}</span>
-              <span v-if="tool === 'histogram'">{{ t('data.charts.histogram.bins', { count: bins }) }}</span>
-            </figcaption>
             <!-- 알림 줄 — 실제 차트는 상황에 따라 하나씩 선다. 목업은 그 차트의 것을 모두 보인다 -->
             <ul class="flex list-disc flex-col gap-1 pl-5 text-ink-soft break-keep">
               <li>{{ t('data.charts.missing', 3) }}</li>
               <template v-if="tool === 'histogram'">
-                <li>{{ t('data.charts.histogram.capped', { count: 50 }) }}</li>
+                <li>{{ t('data.charts.histogram.capped', { count: HISTOGRAM_BIN_LIMIT }) }}</li>
                 <li>{{ t('data.charts.histogram.hidden', { count: 2 }) }}</li>
               </template>
               <template v-else-if="tool === 'box'">
@@ -632,7 +672,6 @@ function widthLabel(w: number): string {
           </template>
         </figure>
       </div>
-      <p class="sr-only">{{ t('meta.none') }}</p>
     </dialog>
 
   </div>

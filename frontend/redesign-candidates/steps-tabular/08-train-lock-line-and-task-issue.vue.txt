@@ -1,0 +1,14 @@
+        <!-- 실제 TrainView `targetIssue`: 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 잠그지 않는다 -->
+        <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
+        <!-- 실제 AppLockZone(workingLock)의 자리. 흐리게 하지 않고 🔒 + 이유로 말한다 -->
+        <p v-if="working" data-kind="lock-line" class="flex items-center gap-2 rounded-panel border border-dashed border-line-strong bg-surface-sunken px-3 py-2 font-bold text-ink-soft">🔒 {{ t('stages.TRAINING') }} — {{ t('train.progress', { completed: trainState === 'running' ? 1 : 0, total: added.length }, added.length) }}</p>
+        <div class="flex flex-col gap-4" :inert="working">
+        <fieldset class="flex flex-col gap-2">
+          <legend class="mb-2 font-bold">{{ t('train.taskTitle') }}</legend>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <button v-for="x in taskTypes" :key="x.id" type="button" data-kind="choice" :class="[choice, taskType === x.id ? on : off]" :aria-pressed="taskType === x.id" @click="taskType = x.id">
+              <span class="font-bold break-keep">{{ t(`taskTypes.${x.id}`) }}</span>
+              <!-- 지금 타깃으로 쓸 수 없는 유형은 이유를 말한다(위 targetIssue와 엇갈리지 않게). 고정 예시는 두지 않는다 — 데이터와 무관한 상수라 오해를 부른다(소유자) -->
+              <span v-if="taskIssue(x.id)" class="font-bold text-caution break-keep">{{ taskIssue(x.id) }}</span>
+            </button>
+          </div>

@@ -2,31 +2,37 @@
 /**
  * 목업 — 새 디자인 컨셉의 예시안 (#52). 앱 코드가 아니다. 개발 서버에서만 라우트가 선다.
  *
- * **기존 화면의 항목을 하나도 빼지 않는다.** 소스(views/data·preprocess·train)에서 조작 요소와
- * 용어 설명 팝오버(TermPopover, (i))를 목록으로 뽑아 전부 옮겼다. 문구는 가능한 한 실제
- * 로케일 키(t)를 그대로 쓰고, (i)도 실제 `TermPopover`다. 값은 지어낸 것이다.
- * 목록 대조표는 화면 맨 아래 "목업 대조표"에 있다.
- *
- * Fable 감사에서 반영한 것: 4 불투명 층 · 5 상태색 · 7 숫자 칸과 고르는 카드 구분 · 8 열 카드는 요약 자리에만
+ * 정본은 `APPROVED.md`. 구조·조건·색·값은 main(views/data·preprocess·train)과 같고 겉만 바꾼다.
+ * main에 없는 값·동작과 main 구조를 바꾼 그림은 `redesign-candidates/steps-tabular/`에 후보안으로 있다.
+ * 문구는 실제 로케일 키(t)만 쓰고, (i)도 실제 `TermPopover`다. 값은 지어낸 것이다.
  */
-import { fact, panel, empty, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, cardHead, dialogBox, inner, innerList } from './looks'
-import { computed, ref } from 'vue'
+import { fact, panel, empty, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, cardHead, dialogBox, inner, factValue, chosenGrid } from './looks'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import './glass.css'
 
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppChoices, { type Choice } from '@/components/AppChoices.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppLockZone from '@/components/AppLockZone.vue'
 import AppPopover from '@/components/AppPopover.vue'
 import TermPopover from '@/components/TermPopover.vue'
+import { ACTION_ICONS } from '@/icons'
 import { isLocked, lockFor, lockReasons, turnPage } from '@/locks'
-import { splitsData, stratifyBlockFor, usesTarget } from '@/ml/selection'
+import { modelAxes, splitsData, stratifyBlockFor, usesTarget, type AxisChoice, type ColumnChoice } from '@/ml/selection'
+import { algorithmOptions } from '@/ml/algorithms'
+import { reasonParams, type RuntimeContext } from '@/ml/backend'
+import { formatBytes, useFormat } from '@/composables/useFormat'
+import { useRadioGroupGuard } from '@/composables/useRadioGroupGuard'
+import { useWork } from '@/composables/useWork'
 import { CATEGORICAL_ENCODINGS, MISSING_STRATEGIES, SCALING_METHODS, type TaskType } from '@/project/schema'
 import { NO_FACTS, stepTasks, type ProjectFacts } from '@/router/steps'
 import MockStepFrame from './MockStepFrame.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const format = useFormat()
 
 /** 목업의 가짜 사실 → 실제 등록부의 할 일 목록 (`stepTasks`). 할 일 문장을 지어내지 않는다. */
 const facts = computed<ProjectFacts>(() => ({
@@ -39,6 +45,7 @@ const facts = computed<ProjectFacts>(() => ({
   trainingDone: trainState.value === 'done' || trainState.value === 'failed',
   modelReady: trainState.value === 'done' || trainState.value === 'failed',
 }))
+const regressionNow = computed(() => taskType.value === 'regression')
 const taskTypeOrNone = computed(() => (taskType.value || undefined) as TaskType | undefined)
 function tasksOf(s: Step) {
   return stepTasks(s, facts.value, taskTypeOrNone.value, 'tabular')
@@ -96,6 +103,7 @@ const page = ref(0)
 const PAGES = 3
 /** 목업 단계 줄의 "열 많음" — 초안 확인의 열 검사표가 높이 제한 안에서 구르고 머리가 붙는지 본다. */
 const manyColumns = ref(false)
+const altCase = ref(false)
 
 const reading = ref(false)
 function chooseFile(next: () => void): void {
@@ -107,11 +115,11 @@ function chooseFile(next: () => void): void {
 }
 
 const columns = [
-  { name: 'sepal_length', kind: 'numeric', missing: 2, unique: 35, sample: '5.1, 4.9, 4.7', bars: [3, 6, 9, 10, 8, 5, 2] },
-  { name: 'sepal_width', kind: 'numeric', missing: 0, unique: 23, sample: '3.5, 3.0, 3.2', bars: [2, 5, 8, 10, 7, 3, 1] },
-  { name: 'petal_length', kind: 'numeric', missing: 0, unique: 43, sample: '1.4, 1.3, 1.5', bars: [10, 3, 1, 5, 8, 7, 3] },
-  { name: 'petal_width', kind: 'numeric', missing: 0, unique: 22, sample: '0.2, 0.4, 0.3', bars: [10, 2, 3, 6, 7, 5, 4] },
-  { name: 'species', kind: 'categorical', missing: 0, unique: 3, sample: 'setosa, versicolor, virginica', bars: [10, 10, 10] },
+  { name: 'sepal_length', kind: 'numeric', missing: 2, unique: 35, sample: '5.1, 4.9, 4.7' },
+  { name: 'sepal_width', kind: 'numeric', missing: 0, unique: 23, sample: '3.5, 3.0, 3.2' },
+  { name: 'petal_length', kind: 'numeric', missing: 0, unique: 43, sample: '1.4, 1.3, 1.5' },
+  { name: 'petal_width', kind: 'numeric', missing: 0, unique: 22, sample: '0.2, 0.4, 0.3' },
+  { name: 'species', kind: 'categorical', missing: 0, unique: 3, sample: 'setosa, versicolor, virginica' },
 ] as const
 /** 초안 확인의 열 검사표(실제 ColumnInspector: 이름·자료형·결측치·값 종류·값 예시). "열 많음"이면 6배로 늘린다. */
 const draftColumns = computed(() =>
@@ -138,6 +146,26 @@ const usesTargetNow = computed(() => usesTarget(taskTypeOrNone.value))
 const splitsNow = computed(() => splitsData(taskTypeOrNone.value))
 const target = computed(() => (usesTargetNow.value ? Object.keys(roles.value).find((k) => roles.value[k] === 'target') : undefined))
 const featureCount = computed(() => Object.values(roles.value).filter((r) => r === 'feature').length)
+/** 특성 칸은 잠길 수 있는 입력이라 바꾼 뒤 DOM을 저장된 값에 맞춰 되돌린다(`ui-rules` 잠기는 입력). */
+function onFeatureToggle(event: Event, name: string): void {
+  const input = event.target as HTMLInputElement
+  setRole(name, input.checked ? 'feature' : 'none')
+  input.checked = roles.value[name] === 'feature'
+}
+function onSample(event: Event): void {
+  amount.value = 'sample'
+  ;(event.target as HTMLInputElement).checked = amount.value === 'sample'
+}
+function onStratify(event: Event): void {
+  const input = event.target as HTMLInputElement
+  stratify.value = input.checked
+  input.checked = stratify.value
+}
+function onParam(event: Event, param: { value: number }): void {
+  const input = event.target as HTMLInputElement
+  param.value = Number(input.value)
+  input.value = String(param.value)
+}
 function setRole(name: string, role: Role): void {
   if (role === 'target') for (const k of Object.keys(roles.value)) if (roles.value[k] === 'target') roles.value[k] = 'feature'
   roles.value[name] = role
@@ -188,6 +216,12 @@ const stratifyReason = computed(() => {
 const stratifyLock = computed(() => lockFor('stratifyImage', stratifyInput.value))
 /** 실제 `stratifyOnSampleCard`: 따로 받은 테스트 데이터일 때만 뽑기 카드에 선다. 아니면 나누기 갈래 안. */
 const stratifyOnSampleCard = computed(() => splitsNow.value && testMode.value === 'file')
+const testChoiceRadios = useRadioGroupGuard<'split' | 'file'>()
+/** 취소하면 그룹을 실제 값에 맞춰 되돌린다(`useRadioGroupGuard`). */
+function cancelRemoveTest(): void {
+  testRemoveOpen.value = false
+  testChoiceRadios.resync(testMode.value)
+}
 /** 실제 `chooseHoldout`: 붙은 테스트 파일이 있으면 떼기(→ 실험이 있으면 확인창)를 거친다. 초안은 버리지 않는다. */
 function chooseHoldout(): void {
   if (testMode.value === 'file' && testFile.value === 'loaded') requestRemoveTest()
@@ -223,6 +257,8 @@ function effectLines(c: (typeof columns)[number]): string[] {
 /** 열별 안내 한 줄 (실제 `columnNote` → ColumnPicker의 `noteOf`·`toneOf`). 빨강 = 학습이 거부한다. */
 function noteOf(c: (typeof columns)[number]): { text: string; tone: string } | null {
   const role = roles.value[c.name]
+  // 타깃 줄의 경고(실제 `columnNote` → `errors.TARGET_NOT_NUMERIC`)
+  if (role === 'target' && planBlocked.value) return { text: planBlocked.value, tone: 'text-danger' }
   if (role === 'feature' && c.missing && missing.value === 'none') {
     return { text: t('errors.FEATURE_HAS_MISSING', { feature: c.name }), tone: 'text-danger' }
   }
@@ -231,10 +267,42 @@ function noteOf(c: (typeof columns)[number]): { text: string; tone: string } | n
   }
   return null
 }
-/** 특성 칸 잠금 (실제 `lockFor('featureRole')` → `TARGET_ROLE`): 타깃 열은 특성이 될 수 없다. */
-function featureLock(c: (typeof columns)[number]): string | null {
-  return usesTargetNow.value && roles.value[c.name] === 'target' ? t('preprocess.tabular.roleTarget') : null
+/**
+ * 실제 ColumnPicker의 줄(`ColumnChoice`). 특성 칸은 `lockFor('featureRole')`로 **켜진 채 잠긴다**(결정 55) —
+ * 타깃으로 고른 열은 특성 목록에 남는다(목업은 타깃 열을 늘 켜진 것으로 본다).
+ */
+function columnChoice(c: (typeof columns)[number]): ColumnChoice {
+  const isTarget = usesTargetNow.value && roles.value[c.name] === 'target'
+  return {
+    summary: { name: c.name, kind: c.kind, missing: c.missing, unique: c.unique, samples: c.sample.split(', ') },
+    role: isTarget ? 'target' : roles.value[c.name] === 'feature' ? 'feature' : 'unused',
+    featureChosen: isTarget || roles.value[c.name] === 'feature',
+  }
 }
+/** 실제 TabularPrepPanel `featureSummary`: 안 골랐으면 회색, 골랐는데 못 쓰면 빨강 굵게, 나머지 회색. */
+const usableFeatures = computed(() =>
+  columns.filter((c) => isFeature(c.name) && !(c.kind === 'categorical' && encoding.value === 'none')).length,
+)
+const featureSummary = computed(() => {
+  const chosen = featureCount.value
+  const usable = usableFeatures.value
+  if (chosen === 0) return { text: t('preprocess.tabular.noFeatureChosen'), tone: 'text-ink-soft' }
+  if (usable === 0) return { text: t('preprocess.tabular.noUsableFeature'), tone: 'font-bold text-danger' }
+  return {
+    text: chosen === usable
+      ? t('preprocess.tabular.featureSummary', usable)
+      : t('preprocess.tabular.featureSummaryPartial', chosen, { named: { chosen, usable } }),
+    tone: 'text-ink-soft',
+  }
+})
+/** 실제 `trainRowUsage`: 빠진 행이 있을 때만(결측 행 삭제). 0이면 null — 아무 말도 안 한다. */
+const trainRowUsage = computed(() =>
+  missing.value === 'drop' ? { total: 150, dropped: 2, usable: 148 } : null,
+)
+/** 실제 `testRowUsage`: 붙은 테스트 파일에서 빠지는 행이 있을 때만. */
+const testRowUsage = computed(() =>
+  missing.value === 'drop' && testMode.value === 'file' && testFile.value === 'loaded' ? { total: 30, dropped: 1, usable: 29 } : null,
+)
 /** 이 열이 지금 특성인가. 군집화면 타깃이 없으므로 타깃 역할로 남은 열도 특성 칸이 열린다(실제 `featuresInUse`). */
 function isFeature(name: string): boolean {
   return roles.value[name] === 'feature'
@@ -243,6 +311,10 @@ function isFeature(name: string): boolean {
 const planBlocked = computed(() =>
   taskType.value === 'regression' && target.value === 'species' ? t('errors.TARGET_NOT_NUMERIC', { target: target.value }) : null,
 )
+/** 실제 TabularPrepSummary `facts`: 계획이 섰을 때만(유형을 골랐고 막히지 않음) 숫자를 그린다. */
+const planFacts = computed(() => Boolean(taskType.value) && !planBlocked.value)
+/** 인코딩 뒤 특성 수 — 늘었을 때만 요약에 선다(실제 `expanded`). */
+const encodedCount = computed(() => previewColumns.value.reduce((n, c) => n + c.features.length + c.hidden, 0))
 /** 실제 TabularPrepPanel `previewEmptyKey` */
 const previewEmptyKey = computed(() => {
   if (!taskType.value) return 'preprocess.previewPending'
@@ -322,12 +394,12 @@ const scalingHelp = computed(() => SCALING_METHODS.map((s) => ({ term: t(`scalin
 const encodingHelp = computed(() => CATEGORICAL_ENCODINGS.map((s) => ({ term: t(`categoricalEncoding.${s}`), body: t(`encodingHelp.${s}`) })))
 
 /* ── 학습 ── */
-type TrainState = 'noproject' | 'idle' | 'preparing' | 'running' | 'done' | 'failed'
+/* 표 학습에는 준비(`preparing`) 국면이 없다 — scikit-learn 내려받기는 학습 중 줄 상태 `downloading`으로 온다(실제 useTraining). */
+type TrainState = 'noproject' | 'idle' | 'running' | 'done' | 'failed'
 const trainState = ref<TrainState>('idle')
 const trainStates: { id: TrainState; label: string }[] = [
   { id: 'noproject', label: '⓪ 프로젝트 없음' },
   { id: 'idle', label: '① 학습 전' },
-  { id: 'preparing', label: '①-② 엔진 준비 중' },
   { id: 'running', label: '② 학습 중' },
   { id: 'done', label: '③ 마침' },
   { id: 'failed', label: '④ 일부 실패' },
@@ -345,14 +417,7 @@ const taskTypes = [
     id: 'clustering',
   },
 ]
-/**
- * 지금 타깃으로는 이 유형을 쓸 수 없는가 — 회귀 + 범주형 타깃. 예시 대신 이유를 말한다.
- * **카드는 잠그지 않는다** — 실제 TrainView `targetIssue`: 유형과 타깃 둘 다 고칠 수 있으므로 어느 쪽도 막지 않는다.
- */
-function taskIssue(id: string): string | null {
-  return id === 'regression' && target.value === 'species' ? t('preprocess.tabular.targetRule.TARGET_NOT_NUMERIC') : null
-}
-/** 실제 TrainView `targetIssue` — 모델 카드 맨 위 danger 줄. */
+/** 실제 TrainView `targetIssue` — 모델 카드 맨 위 danger 줄. 유형 축은 잠그지 않는다(architecture §10.5). */
 const targetIssue = computed(() => planBlocked.value)
 /** '' = 아직 고르지 않음 */
 const taskType = ref('classification')
@@ -360,19 +425,11 @@ const taskType = ref('classification')
 function rowReasons(algorithm: string): readonly string[] {
   return lockReasons(lockFor('chosenModel', { row: { algorithm }, taskType: taskTypeOrNone.value }))
 }
-const modelChoices = computed(() =>
-  ['decision_tree', 'knn', 'logistic_regression', 'random_forest', 'naive_bayes', 'svm', 'neural_network', 'linear_regression', 'k_means'].map(
-    (id) => ({ id, reason: rowReasons(id)[0] }),
-  ),
-)
 const pickedModel = ref('decision_tree')
-const engines: { id: string; reason?: string }[] = [
-  { id: 'mljs' }, { id: 'pyodide-sklearn' }, { id: 'server-sklearn', reason: 'SERVER_UNAVAILABLE' },
-]
 const engine = ref('mljs')
 const added = ref([
   {
-    algorithm: 'decision_tree', runtime: 'mljs', time: 'sec', open: true,
+    algorithm: 'decision_tree', runtime: 'mljs', time: 'sec', open: false,
     params: [
       { name: 'maxDepth', min: 1, max: 100, value: 10 },
       { name: 'minNumSamples', min: 1, max: 100, value: 300 },
@@ -386,8 +443,22 @@ const added = ref([
     ],
   },
 ])
-/** 학습이 도는 동안(준비 포함) 모델 목록·유형·추가를 잠근다 — 실제 `AppLockZone`(workingLock). */
-const working = computed(() => trainState.value === 'running' || trainState.value === 'preparing')
+/** 학습이 도는 동안 모델 목록·유형·추가를 잠근다 — 실제 `AppLockZone`(workingLock: 흐림 + inert, 문장 없음). */
+const working = computed(() => trainState.value === 'running')
+/** 모델 축을 멈추는 잠금 — 실제 TrainView처럼 `useWork`의 잠금이다. 목업 띠·단추가 일을 잡고 놓는다. */
+const { lock: workingLock, start: startWork, retire } = useWork()
+let job: ReturnType<typeof startWork> | null = null
+function setTrainState(id: TrainState): void {
+  trainState.value = id
+  if (id === 'running' && job === null) job = startWork()
+  else if (id !== 'running' && job !== null) {
+    job.done()
+    job = null
+  }
+}
+onBeforeUnmount(retire)
+/** 실제 TrainView `hasResults`: 파일에 실험이 하나라도 있으면 [결과 보기]가 선다(학습 전에도). */
+const hasResults = computed(() => hasExperiments.value || trainState.value === 'done' || trainState.value === 'failed')
 /** 모델 카드별 상태 — 실제 ChosenModels의 `STATUS_TONE`. 안 도는 목록에는 상태를 지어내지 않는다(null). */
 type ModelStatus = 'waiting' | 'downloading' | 'starting' | 'running' | 'done' | 'failed'
 const STATUS_TONE: Record<ModelStatus, { accent: string; badge: string; key: string }> = {
@@ -398,14 +469,14 @@ const STATUS_TONE: Record<ModelStatus, { accent: string; badge: string; key: str
   done: { accent: 'border-l-positive', badge: 'bg-positive text-ink-invert', key: 'train.modelDone' },
   failed: { accent: 'border-l-danger', badge: 'bg-danger text-ink-invert', key: 'train.modelFailed' },
 }
-const STATUS_BY_STATE: Partial<Record<TrainState, { status: ModelStatus; clock?: { minutes: number; seconds: string }; failure?: string }[]>> = {
-  preparing: [{ status: 'downloading' }, { status: 'waiting' }],
-  running: [{ status: 'done', clock: { minutes: 0, seconds: '01' } }, { status: 'starting' }],
-  done: [{ status: 'done', clock: { minutes: 0, seconds: '01' } }, { status: 'done', clock: { minutes: 0, seconds: '12' } }],
-  failed: [
-    { status: 'done', clock: { minutes: 0, seconds: '01' } },
-    { status: 'failed', failure: 'DATASET_TOO_LARGE_FOR_BROWSER' },
-  ],
+/** 상태는 도는 동안만 있다 — 끝나면 비운다(실제 useTraining). 시계는 도는 줄(내려받는 중·시작 중·학습 중)에만. */
+const STATUS_BY_STATE: Partial<Record<TrainState, { status: ModelStatus; clock?: { minutes: number; seconds: string } }[]>> = {
+  running: [{ status: 'done' }, { status: 'downloading', clock: { minutes: 0, seconds: '04' } }],
+}
+/** 실제 ChosenModels `showsEstimate`: 예상은 앞으로 걸릴 시간이라 끝난 줄(done·failed)과 잠긴 줄에는 안 적는다. */
+function showsEstimate(m: { algorithm: string }, i: number): boolean {
+  const status = statusOf(i)?.status
+  return rowReasons(m.algorithm).length === 0 && status !== 'done' && status !== 'failed'
 }
 function statusOf(i: number) {
   return STATUS_BY_STATE[trainState.value]?.[i] ?? null
@@ -447,9 +518,46 @@ const toastExamples = computed<ToastExample[]>(() => {
 })
 const duplicate = computed(() => added.value.some((m) => m.algorithm === pickedModel.value && m.runtime === engine.value))
 
-/* 공통 모양 — 숫자 칸(읽기)과 고르는 카드(누르기)를 다르게 */
-/** 잠김 한 문법: 흐리게 하지 않는다. 🔒 + 이유 문장(text-ink-soft 이상)이 뜻을 진다. */
-const locked = 'cursor-not-allowed border-dashed border-line-strong bg-surface-sunken'
+/*
+ * 모델 고르기 (ModelAxes) — 판정은 실제 `algorithmOptions` → `modelAxes` → `lockFor('modelCard')`(TrainImageMockup과 같다).
+ * 데이터 종류·유형·실행 방법·행 상한 잠금이 전부 여기서 나온다(예전엔 `chosenModel`만 써서 실행 방법·상한 잠금이 빠졌다).
+ */
+const runtimeContext: RuntimeContext = { serverStatus: 'unavailable', rowCount: 150, dataType: 'tabular', limitsOff: false }
+const axesInput = computed(() => ({
+  options: algorithmOptions({ dataType: 'tabular', taskType: taskTypeOrNone.value ?? 'classification' }, runtimeContext),
+  algorithm: pickedModel.value,
+  runtime: engine.value,
+  chosen: added.value,
+}))
+const axes = computed(() => modelAxes(axesInput.value))
+function cardReason(axis: 'algorithms' | 'runtimes', c: AxisChoice): string | null {
+  const reason = lockReasons(lockFor('modelCard', { axes: axesInput.value, axis, id: c.id }))[0]
+  return reason === undefined || c.reason === undefined ? null : t(`client.${c.reason}`, reasonParams(c.reason, c.maxRows))
+}
+/** 고른 실행 방법이 요구하는 준비(실제 ModelAxes `preparation`): 준비가 필요한 방법(scikit-learn · 내 컴퓨터)만 `train.engineCost` 한 줄. */
+const preparation = computed(() => {
+  const found = axes.value.runtimes.find((one) => one.id === engine.value)?.preparation
+  return found === undefined ? null : t('train.engineCost', { size: formatBytes(locale.value, found.bytes), seconds: Math.ceil(found.ms / 1000) })
+})
+/** 모델 축 — 실제 ModelAxes `modelChoices`(AppChoices: 잠긴 칸은 aria-disabled, 이유는 누르면 축 아래 한 줄). */
+const modelChoices = computed<Choice[]>(() =>
+  axes.value.algorithms.map((c) => {
+    const reason = cardReason('algorithms', c)
+    return reason === null
+      ? { id: c.id, label: t(`algorithms.${c.id}`) }
+      : { id: c.id, label: t(`algorithms.${c.id}`), lock: lockFor('modelCard', { axes: axesInput.value, axis: 'algorithms', id: c.id }), reason }
+  }),
+)
+
+/** 실행 방법 축 — 실제 ModelAxes `runtimeChoices`: 모델 축과 같은 `withReason` 꼴. */
+const runtimeChoices = computed<Choice[]>(() =>
+  axes.value.runtimes.map((c) => {
+    const reason = cardReason('runtimes', c)
+    return reason === null
+      ? { id: c.id, label: t(`runtimes.${c.id}`) }
+      : { id: c.id, label: t(`runtimes.${c.id}`), lock: lockFor('modelCard', { axes: axesInput.value, axis: 'runtimes', id: c.id }), reason }
+  }),
+)
 const input = 'rounded-field border border-line-strong bg-surface px-2 py-1 tabular-nums'
 const seg = 'rounded-field px-3 py-1 font-bold'
 </script>
@@ -465,53 +573,56 @@ const seg = 'rounded-field px-3 py-1 font-bold'
         <button v-for="s in dataStates" :key="s.id" type="button" :class="[seg, dataState === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="replacing = false; dataState = s.id">{{ s.label }}</button>
         <button type="button" :class="[seg, manyColumns ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="manyColumns = !manyColumns">열 많음</button>
       </template>
-      <button v-if="step !== 'train'" type="button" :class="[seg, hasExperiments ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="hasExperiments = !hasExperiments">실험 {{ hasExperiments ? '있음' : '없음' }}</button>
+      <button type="button" :class="[seg, hasExperiments ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="hasExperiments = !hasExperiments">실험 {{ hasExperiments ? '있음' : '없음' }}</button>
       <template v-if="step !== 'data'">
         <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
-        <button type="button" :class="[seg, taskType === '' ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="taskType = ''">유형 미선택</button>
+        <button type="button" :class="[seg, !taskType ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="taskType = ''">유형 미선택</button>
         <button v-for="x in taskTypes" :key="x.id" type="button" :class="[seg, taskType === x.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="taskType = x.id">{{ t(`flow.task.${x.id}`) }}</button>
       </template>
       <template v-if="step === 'train'">
         <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
         <button v-if="working" type="button" :class="[seg, 'text-ink-soft']" @click="leaveOpen = true">다른 단계로 이동해 보기</button>
-        <button v-for="s in trainStates" :key="s.id" type="button" :class="[seg, trainState === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="trainState = s.id">{{ s.label }}</button>
+        <button v-for="s in trainStates" :key="s.id" type="button" :class="[seg, trainState === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="setTrainState(s.id)">{{ s.label }}</button>
       </template>
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
       <button type="button" :class="[seg, 'text-ink-soft']" @click="showToasts(toastExamples)">알림 예시</button>
       <!-- 전부 켬: 이 화면에서 동시에 켤 수 있는 조건부(문구·경고·잠김 이유·배지·진행 막대 등)를 다 켠다. 배타적인 분기는 가장 긴 쪽 -->
       <button type="button" :class="[seg, 'text-ink-soft']" @click="manyColumns = true; hasExperiments = true">전부 켬</button>
+      <!-- 다른 경우: 특성 일부만 쓸 수 있음 / 중지 확인창에서 완료된 모델 없음 — 지어낸 괄호 대신 상태로 -->
+      <button type="button" :class="[seg, altCase ? on : off]" @click="altCase = !altCase">다른 경우</button>
     </div>
 
     <!-- ═══════════ 데이터 ═══════════ -->
     <MockStepFrame
-      thumb-below
       v-if="step === 'data'"
       :title="t('steps.data.label')"
-      purpose="데이터 파일을 불러오고 어떤 열이 있는지 확인합니다."
+      :purpose="t('steps.data.tabular.purpose')"
       :tasks="tasksOf('data')"
     >
-      <template #actions>
-        <AppButton v-if="dataState === 'empty'" @click="chooseFile(() => (dataState = 'open'))">{{ reading ? t('data.tabular.reading') : t('data.tabular.choose') }}</AppButton>
-        <template v-else-if="dataState === 'open'">
+      <!-- 실제 TabularPanel: 데이터가 없으면 동작 바가 없다 — 단추는 빈 상태 과녁 안(같은 동작의 단추가 둘이 되지 않게) -->
+      <template v-if="dataState !== 'empty'" #actions>
+        <template v-if="dataState === 'open'">
           <AppButton variant="secondary" @click="cancelDraft">{{ t('common.cancel') }}</AppButton>
           <AppButton @click="requestApply">{{ t('data.tabular.use') }}</AppButton>
         </template>
         <template v-else>
           <AppButton variant="secondary" @click="startReplace">{{ reading ? t('data.tabular.reading') : t('data.tabular.change') }}</AppButton>
-          <AppButton @click="step = 'preprocess'">{{ t('steps.preprocess.label') }} →</AppButton>
         </template>
       </template>
       <template v-if="dataState === 'loaded'" #facts>
-        <div v-for="f in [[t('data.tabular.fileName'), 'iris.csv'], [t('meta.tabular.rows'), '150'], [t('meta.tabular.columns'), t('meta.countUnit', 5)], [t('data.tabular.encoding'), 'utf-8']]" :key="f[0]" data-kind="fact" :class="fact">
+        <div v-for="f in [[t('data.tabular.fileName'), 'iris.csv'], [t('meta.tabular.rows'), format.count(150)], [t('meta.tabular.columns'), format.count(5)], [t('data.tabular.encoding'), 'utf-8']]" :key="f[0]" data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ f[0] }}</dt>
-          <dd class="truncate text-2xl font-bold tabular-nums">{{ f[1] }}</dd>
+          <dd :class="factValue" class="truncate" :title="f[1]">{{ f[1] }}</dd>
         </div>
       </template>
 
       <!-- ① 없음 -->
       <div v-if="dataState === 'empty'" data-kind="empty" :class="[empty, dashedIdle]">
-        <p class="font-bold">{{ t('data.tabular.emptyReason') }}</p>
-        <p class="text-ink-soft">{{ t('data.tabular.dropHint') }}</p>
+        <div>
+          <p class="font-bold">{{ t('data.tabular.emptyReason') }}</p>
+          <p class="text-ink-soft">{{ t('data.tabular.dropHint') }}</p>
+        </div>
+        <AppButton size="lg" @click="chooseFile(() => (dataState = 'open'))">{{ reading ? t('data.tabular.reading') : t('data.tabular.choose') }}</AppButton>
       </div>
 
       <!-- ② 파일 확인 -->
@@ -523,7 +634,7 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <select v-model="sheet" :class="input"><option>Sheet1</option><option>Sheet2</option></select>
           </label>
           <label class="flex items-center gap-2">
-            <input v-model="hasHeader" type="checkbox" class="size-4 accent-brand" />
+            <input v-model="hasHeader" type="checkbox" class="size-4 shrink-0 accent-brand" />
             <span class="font-bold">{{ t('data.tabular.hasHeader') }}</span>
           </label>
           <span v-if="!hasHeader" class="text-ink-soft">{{ t('data.tabular.noHeaderNote') }}</span>
@@ -532,9 +643,10 @@ const seg = 'rounded-field px-3 py-1 font-bold'
           실제 TabularPanel의 초안: 열 검사표(ColumnInspector, 시각화는 확정 뒤에만 — `visualizable=!draft`)와
           미리보기 표. 열이 많으면 검사표는 높이 제한 안에서 구르고 머리가 붙는다(sticky, 불투명).
         -->
-        <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('data.tabular.inspector') }}</h3>
+        <!-- 판 바로 아래 자식이라 .ink-trim .flex-col > h4 가 닿지 않는다 — 같은 반행간 상쇄를 직접 준다(보이는 간격 16) -->
+        <h4 class="-my-1 font-bold text-ink-soft">{{ t('data.tabular.inspector') }}</h4>
         <div class="max-h-96 overflow-auto rounded-panel border border-line">
-          <table class="w-full tabular-nums text-left [&_th]:text-left">
+          <table class="w-full tabular-nums text-left th-left">
             <thead class="sticky top-0 z-10 bg-surface-sunken" data-solid>
               <tr class="text-left">
                 <th class="px-3 py-2">{{ t('data.tabular.columnName') }}</th>
@@ -548,8 +660,8 @@ const seg = 'rounded-field px-3 py-1 font-bold'
               <tr v-for="c in draftColumns" :key="c.name" class="border-t border-line">
                 <td class="px-3 py-2 font-bold">{{ c.name }}</td>
                 <td class="px-3 py-2">{{ t(`columnKind.${c.kind}`) }}</td>
-                <td class="px-3 py-2">{{ c.missing }}</td>
-                <td class="px-3 py-2">{{ c.unique }}</td>
+                <td class="px-3 py-2">{{ format.count(c.missing) }}</td>
+                <td class="px-3 py-2">{{ format.count(c.unique) }}</td>
                 <td class="px-3 py-2 text-ink-soft">{{ c.sample }}</td>
               </tr>
             </tbody>
@@ -557,78 +669,79 @@ const seg = 'rounded-field px-3 py-1 font-bold'
         </div>
         <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('data.tabular.previewTitle') }}</h3>
         <div class="overflow-x-auto">
-          <table class="w-full tabular-nums text-left [&_th]:text-left">
+          <table class="w-full tabular-nums text-left th-left">
             <thead><tr class="bg-surface-sunken"><th v-for="c in draftColumns" :key="c.name" class="px-3 py-2 text-left align-bottom whitespace-normal"><span class="block">{{ c.name }}</span><span class="block font-normal text-ink-soft">{{ t(`columnKind.${c.kind}`) }}</span></th></tr></thead>
             <tbody><tr v-for="(r, i) in rows.slice(0, 3)" :key="i" class="border-t border-line"><td v-for="(c, j) in draftColumns" :key="c.name" class="px-3 py-2">{{ r[j % 5] }}</td></tr></tbody>
           </table>
         </div>
-        <p class="text-caution">{{ t('data.tabular.previewProbeNote', { count: 3 }, 3) }}</p>
+        <p class="text-ink-faint">{{ t('data.tabular.previewProbeNote', { count: 3 }, 3) }}</p>
       </section>
 
-      <!-- ③ 불러옴 — 데이터 요약: 표의 열 하나 = 카드 하나 -->
+      <!-- ③ 불러옴 — 데이터 요약: 실제 ColumnInspector 표. 손잡이는 열 이름 자체(누르면 열 시각화) -->
       <section v-else data-kind="panel" :class="panel">
         <h3 :class="cardTitle">{{ t('data.tabular.inspector') }}</h3>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5" :class="innerList">
-          <article v-for="c in columns" :key="c.name" data-kind="inner" :class="inner" class="bg-surface">
-            <div class="flex items-center justify-between gap-2">
-              <span class="truncate font-bold">{{ c.name }}</span>
-              <AppBadge>{{ t(`columnKind.${c.kind}`) }}</AppBadge>
-            </div>
-            <div class="flex h-10 items-end gap-1" aria-hidden="true">
-              <span v-for="(b, i) in c.bars" :key="i" class="flex-1 rounded-t-sm" :class="c.kind === 'numeric' ? 'bg-chart-2' : 'bg-chart-1'" :style="{ height: `${b * 10}%` }" />
-            </div>
-            <dl class="grid grid-cols-[1fr_auto] gap-x-3 tabular-nums">
-              <dt class="text-ink-soft">{{ t('data.tabular.missing') }}</dt>
-              <dd class="font-bold" :class="c.missing ? 'text-caution' : 'text-positive'">{{ c.missing }}</dd>
-              <dt class="text-ink-soft">{{ t('data.tabular.unique') }}</dt>
-              <dd class="font-bold">{{ c.unique }}</dd>
-            </dl>
-            <p class="truncate text-ink-soft" :title="c.sample">{{ t('data.tabular.samples') }}: {{ c.sample }}</p>
-            <AppButton variant="subtle">{{ t('data.charts.open') }}</AppButton>
-          </article>
+        <div class="overflow-x-auto rounded-panel border border-line">
+          <table class="w-full tabular-nums text-left th-left">
+            <thead class="bg-surface-sunken">
+              <tr>
+                <th class="px-3 py-2">{{ t('data.tabular.columnName') }}</th>
+                <th class="px-3 py-2">{{ t('data.tabular.kind') }}</th>
+                <th class="px-3 py-2 whitespace-normal">{{ t('data.tabular.missing') }}</th>
+                <th class="px-3 py-2 whitespace-normal">{{ t('data.tabular.unique') }}</th>
+                <th class="px-3 py-2">{{ t('data.tabular.samples') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in columns" :key="c.name" class="border-t border-line">
+                <td class="px-3 py-2 font-bold">
+                  <button type="button" class="relative rounded-field text-left font-bold text-brand underline decoration-transparent underline-offset-2 hover:decoration-inherit">
+                    {{ c.name }}<span class="sr-only">{{ t('data.charts.open') }}</span>
+                  </button>
+                </td>
+                <td class="px-3 py-2">{{ t(`columnKind.${c.kind}`) }}</td>
+                <td class="px-3 py-2">{{ format.count(c.missing) }}</td>
+                <td class="px-3 py-2">{{ format.count(c.unique) }}</td>
+                <td class="px-3 py-2 text-ink-soft">{{ c.sample }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
       <template v-if="dataState === 'loaded'" #details>
         <section data-kind="panel" :class="panel">
-          <div :class="cardHead">
-            <h3 :class="cardTitle">{{ t('data.tabular.previewTitle') }}</h3>
-            <div class="flex items-center gap-2">
-              <AppButton variant="secondary" :lock="lockFor('pageFirst', { page })" @click="page = turnPage(page, -1, PAGES)">{{ t('common.prevPage') }}</AppButton>
-              <span class="tabular-nums text-ink-soft">{{ page + 1 }} / {{ PAGES }}</span>
-              <AppButton variant="secondary" :lock="lockFor('pageLast', { page, pages: PAGES })" @click="page = turnPage(page, 1, PAGES)">{{ t('common.nextPage') }}</AppButton>
-            </div>
-          </div>
+          <h3 :class="cardTitle">{{ t('data.tabular.previewTitle') }}</h3>
           <div class="overflow-x-auto">
-            <table class="w-full tabular-nums text-left [&_th]:text-left">
+            <table class="w-full tabular-nums text-left th-left">
               <thead><tr class="bg-surface-sunken"><th v-for="c in columns" :key="c.name" class="px-3 py-2 text-left align-bottom"><span class="block">{{ c.name }}</span><span class="block font-normal text-ink-soft">{{ t(`columnKind.${c.kind}`) }}</span></th></tr></thead>
               <tbody><tr v-for="(r, i) in rows" :key="i" class="border-t border-line"><td v-for="(v, j) in r" :key="j" class="px-3 py-2">{{ v }}</td></tr></tbody>
             </table>
           </div>
-          <p class="text-ink-soft">{{ t('data.tabular.pageNote', { total: 150, from: page * 6 + 1, to: (page + 1) * 6 }) }}</p>
+          <!-- 실제 TabularPanel: 쪽 넘김은 표 아래, 두 쪽 이상일 때만. 아래 한 줄도 그때만(흐린 글자) -->
+          <div v-if="PAGES > 1" class="flex items-center justify-end gap-2">
+            <AppButton variant="secondary" :lock="lockFor('pageFirst', { page })" @click="page = turnPage(page, -1, PAGES)">{{ t('common.prevPage') }}</AppButton>
+            <span class="tabular-nums text-ink-soft">{{ format.count(page + 1) }} / {{ format.count(PAGES) }}</span>
+            <AppButton variant="secondary" :lock="lockFor('pageLast', { page, pages: PAGES })" @click="page = turnPage(page, 1, PAGES)">{{ t('common.nextPage') }}</AppButton>
+          </div>
+          <p v-if="PAGES > 1" class="text-ink-faint">{{ t('data.tabular.pageNote', { total: 150, from: page * 6 + 1, to: (page + 1) * 6 }) }}</p>
         </section>
       </template>
     </MockStepFrame>
 
     <!-- ═══════════ 전처리 ═══════════ -->
     <MockStepFrame
-      thumb-below
       v-else-if="step === 'preprocess'"
       :title="t('steps.preprocess.label')"
-      purpose="학습에 사용할 수 있도록 데이터를 정제합니다."
+      :purpose="t('steps.preprocess.tabular.purpose')"
       :tasks="tasksOf('preprocess')"
     >
-      <template #actions>
-        <AppButton @click="step = 'train'">{{ t('steps.train.label') }} →</AppButton>
-      </template>
+      <!-- 숫자 칸: 실제 TabularPrepContext — 행 개수·열 개수 -->
       <template #facts>
-        <div v-if="usesTargetNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.roleTarget') }}</dt><dd class="truncate text-2xl font-bold">{{ target ?? '—' }}</dd></div>
-        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.roleFeature') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ featureCount }}개</dd></div>
-        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ usedRows - testRows }}행</dd></div>
-        <div v-if="splitsNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTest') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ testMode === 'split' ? t('preprocess.tabular.summaryRowUnit', testRows) : t('preprocess.tabular.summaryTestFile') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.rows') }}</dt><dd :class="factValue">{{ format.count(150) }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.columns') }}</dt><dd :class="factValue">{{ format.count(columns.length) }}</dd></div>
       </template>
 
-      <!-- ① 타깃과 특성 — 표 머리의 (i)는 카드 위 범례 줄로 모은다 -->
+      <!-- ① 타깃과 특성 — 실제 ColumnPicker: 폭과 무관하게 표 하나. 머리 이름표마다 (i) -->
       <section data-kind="panel" :class="panel">
         <div :class="cardHead">
           <div class="min-w-0 grow basis-64">
@@ -640,12 +753,9 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <AppButton variant="secondary" @click="allFeatures(false)">{{ t('preprocess.tabular.clearAll') }}</AppButton>
           </div>
         </div>
-        <!--
-          md 이상: 실제 ColumnPicker처럼 표(열 하나 = 행 하나). 머리글 이름표마다 (i).
-          열이 많아도 표 안에서 스크롤하고 머리글은 붙어 있다(불투명 — data-solid).
-        -->
-        <div class="hidden max-h-150 overflow-auto rounded-panel border border-line md:block">
-          <table class="w-full tabular-nums text-left [&_th]:text-left">
+        <!-- 열이 많아도 표 안에서 스크롤하고 머리글은 붙어 있다(불투명 — data-solid) -->
+        <div class="max-h-150 overflow-auto rounded-panel border border-line">
+          <table class="w-full tabular-nums text-left th-left">
             <thead class="sticky top-0 z-10 bg-surface-sunken" data-solid>
               <tr class="text-left">
                 <!-- 실제 ColumnPicker `plan.usesTarget`: 타깃을 안 쓰는 유형(군집화)에서는 이 칸이 통째로 없다 -->
@@ -660,31 +770,31 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             </thead>
             <tbody>
               <template v-for="c in columns" :key="c.name">
-              <tr class="border-t border-line align-top" :class="target === c.name ? 'bg-brand-soft' : ''">
+              <tr class="border-t border-line align-top">
                 <td v-if="usesTargetNow" class="px-3 py-2">
                   <label class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
-                    <input type="radio" name="mock-target" class="size-4 accent-brand" :checked="roles[c.name] === 'target'" :aria-label="c.name" @change="setRole(c.name, 'target')" />
+                    <input type="radio" name="mock-target" class="size-4 shrink-0 accent-brand" :checked="roles[c.name] === 'target'" :aria-label="c.name" @change="setRole(c.name, 'target')" />
                   </label>
                 </td>
                 <td class="px-3 py-2">
-                  <span v-if="featureLock(c)" class="flex items-center gap-1 whitespace-nowrap text-ink-soft" :title="featureLock(c)!">🔒 {{ featureLock(c) }}</span>
-                  <label v-else class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
-                    <input type="checkbox" class="size-4 accent-brand" :checked="roles[c.name] === 'feature'" :aria-label="c.name" @change="setRole(c.name, ($event.target as HTMLInputElement).checked ? 'feature' : 'none')" />
+                  <!-- 실제 ColumnPicker: 타깃 열의 특성 칸은 켜진 채 잠긴다(결정 55, lockFor('featureRole')) -->
+                  <label class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
+                    <AppInput type="checkbox" class="size-4 shrink-0 accent-brand" :checked="columnChoice(c).featureChosen" :lock="lockFor('featureRole', { column: columnChoice(c) })" :aria-label="c.name" @change="onFeatureToggle($event, c.name)" />
                   </label>
                 </td>
                 <td class="w-full min-w-60 px-3 py-2">
                   <span class="block font-bold">{{ c.name }}</span>
                 </td>
                 <td class="px-3 py-2 whitespace-nowrap">{{ t(`columnKind.${c.kind}`) }}</td>
-                <td class="px-3 py-2 whitespace-nowrap" :class="c.missing ? 'font-bold text-caution' : ''">{{ c.missing }}</td>
-                <td class="px-3 py-2 whitespace-nowrap">{{ c.unique }}</td>
+                <td class="px-3 py-2 whitespace-nowrap">{{ format.count(c.missing) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap">{{ format.count(c.unique) }}</td>
                 <td class="px-3 py-2 whitespace-nowrap text-ink-soft">
                   <span v-for="line in effectLines(c)" :key="line" class="block">{{ line }}</span>
                   <span v-if="overridden.has(c.name)" class="block font-bold text-brand">{{ t('preprocess.tabular.columnOverrides') }}</span>
                   <AppButton v-if="roles[c.name] === 'feature' && c.kind === 'categorical'" class="mt-1" variant="secondary" @click="openEncoding(c.name)">{{ t('preprocess.tabular.changeEncoding') }}</AppButton>
                 </td>
               </tr>
-              <!-- 행에 붙는 경고는 그 행 바로 아래 한 줄, 표 전체 폭(소유자). 위 행과 한 묶음: 사이 선 없음, 같은 배경, 칸 안쪽 여백에서 시작 -->
+              <!-- 행 경고는 그 행 전체 폭(colspan, APPROVED.md 공통). 위 행과 한 묶음: 사이 선 없음, 같은 배경 -->
               <tr v-if="noteOf(c)" :class="target === c.name ? 'bg-brand-soft' : ''">
                 <td :colspan="usesTargetNow ? 7 : 6" class="px-3 pb-2" :class="noteOf(c)!.tone">{{ noteOf(c)!.text }}</td>
               </tr>
@@ -693,83 +803,40 @@ const seg = 'rounded-field px-3 py-1 font-bold'
           </table>
         </div>
 
-        <!-- 좁은 폭: 열 하나 = 카드 하나. 이름표의 (i)는 카드 안 같은 이름표 옆에 -->
-        <div class="flex flex-col gap-3 md:hidden">
-          <article
-            v-for="c in columns"
-            :key="c.name"
-            data-kind="choice" :class="[choice, target === c.name ? on : 'border-line']"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <span class="truncate font-bold">{{ c.name }}</span>
-              <span class="flex items-center gap-1"><AppBadge>{{ t(`columnKind.${c.kind}`) }}</AppBadge><TermPopover :title="t('data.tabular.kind')" :body="t('columnHelp.kind')" /></span>
-            </div>
-            <p v-if="noteOf(c)" :class="noteOf(c)!.tone">{{ noteOf(c)!.text }}</p>
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <label v-if="usesTargetNow" class="flex min-h-11 items-center gap-2">
-                <input type="radio" name="mock-target-card" class="size-4 accent-brand" :checked="roles[c.name] === 'target'" @change="setRole(c.name, 'target')" />
-                <TermPopover :title="t('preprocess.tabular.roleTarget')" :body="t('columnHelp.target')" />
-              </label>
-              <span v-if="featureLock(c)" class="flex min-h-11 items-center gap-1 text-ink-soft">🔒 {{ t('preprocess.tabular.roleFeature') }} ({{ featureLock(c) }})</span>
-              <label v-else class="flex min-h-11 items-center gap-2">
-                <input type="checkbox" class="size-4 accent-brand" :checked="roles[c.name] === 'feature'" @change="setRole(c.name, ($event.target as HTMLInputElement).checked ? 'feature' : 'none')" />
-                <TermPopover :title="t('preprocess.tabular.roleFeature')" :body="t('columnHelp.feature')" />
-              </label>
-            </div>
-            <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 tabular-nums">
-              <dt><TermPopover :title="t('data.tabular.missing')" :body="t('columnHelp.missing')" /></dt><dd class="text-right font-bold" :class="c.missing ? 'text-caution' : ''">{{ c.missing }}</dd>
-              <dt><TermPopover :title="t('data.tabular.unique')" :body="t('columnHelp.unique')" /></dt><dd class="text-right font-bold">{{ c.unique }}</dd>
-              <dt class="col-span-2"><TermPopover :title="t('preprocess.tabular.effect')" :body="t('columnHelp.effect')" /></dt><dd class="col-span-2 font-bold"><span v-for="line in effectLines(c)" :key="line" class="block">{{ line }}</span><span v-if="!effectLines(c).length" class="text-ink-soft">—</span></dd>
-            </dl>
-            <div v-if="roles[c.name] === 'feature' && c.kind === 'categorical'" class="flex items-center justify-between gap-2 rounded-field bg-surface-sunken px-2 py-1">
-              <span v-if="overridden.has(c.name)" class="font-bold text-brand">{{ t('preprocess.tabular.columnOverrides') }}</span>
-              <AppButton variant="secondary" class="ml-auto" @click="openEncoding(c.name)">{{ t('preprocess.tabular.changeEncoding') }}</AppButton>
-            </div>
-          </article>
-        </div>
-        <p class="font-bold" :class="featureCount ? 'text-positive' : 'text-caution'">
-          {{ featureCount ? t('preprocess.tabular.featureSummary', { count: featureCount }) : t('preprocess.tabular.noFeatureChosen') }}
-        </p>
-        <p v-if="planBlocked" class="font-bold text-danger">⚠ {{ t('preprocess.tabular.targetRule.TARGET_NOT_NUMERIC') }}</p>
-        <p class="text-ink-faint">(다른 경우) {{ t('preprocess.tabular.featureSummaryPartial', 4, { named: { chosen: 4, usable: 3 } }) }} · {{ t('preprocess.tabular.noUsableFeature') }}</p>
-        <p class="text-ink-soft">{{ t('preprocess.tabular.rowsUsable', { total: 150, dropped: 0, usable: 150 }) }}</p>
+        <!-- 실제 TabularPrepPanel `featureSummary`: 네 상태의 색이 다르다(안 골랐을 때 빨강을 보이지 않는다) -->
+        <p :class="featureSummary.tone">{{ featureSummary.text }}</p>
+        <!-- 실제 ColumnPicker `targetRule`: 회귀면 고르기 전부터 미리 말한다(잠그는 대신) -->
+        <p v-if="regressionNow" class="text-ink-soft">{{ t('preprocess.tabular.targetRule.TARGET_NOT_NUMERIC') }}</p>
+        <!-- 빠진 행이 있을 때만, 주의 색(실제 `trainRowUsage`) -->
+        <p v-if="trainRowUsage" class="text-caution">{{ t('preprocess.tabular.rowsUsable', trainRowUsage) }}</p>
       </section>
 
-      <!-- ② 데이터 나누기 — 사용할 양·난수 씨앗·테스트 데이터를 한 그림(막대) 아래 -->
+      <!-- ② 사용할 데이터 양 · 테스트 데이터 -->
       <section data-kind="panel" :class="panel">
-        <h3 :class="cardTitle">데이터 분할</h3>
-        <div class="flex flex-col gap-1" aria-hidden="true">
-          <div class="flex h-9 overflow-hidden rounded-field border border-line font-bold">
-            <div class="grid place-items-center bg-brand text-ink-invert" :style="{ flexGrow: usedRows - testRows }">훈련</div>
-            <div v-if="testRows" class="grid place-items-center bg-chart-1 text-ink" :style="{ flexGrow: testRows }">테스트</div>
-            <div v-if="usedRows < 150" class="grid place-items-center bg-surface-sunken text-ink-soft" :style="{ flexGrow: 150 - usedRows }">사용하지 않음</div>
-          </div>
-          <div class="flex justify-between text-ink-soft tabular-nums">
-            <span v-if="splitsNow">{{ t('preprocess.tabular.summaryTrain') }} {{ t('preprocess.tabular.summaryRowUnit', usedRows - testRows) }} · {{ testMode === 'split' ? t('preprocess.tabular.summaryTest') : t('preprocess.tabular.summaryTestFile') }}{{ testMode === 'split' ? ' ' + t('preprocess.tabular.summaryRowUnit', testRows) : '' }}</span>
-            <span v-else>{{ t('preprocess.tabular.summaryTrain') }} {{ t('preprocess.tabular.summaryRowUnit', usedRows) }}</span>
-          </div>
-        </div>
-
         <div class="grid gap-4 lg:grid-cols-2">
           <fieldset class="flex flex-col gap-2">
             <legend class="mb-2 font-bold">{{ t('preprocess.tabular.sampleTitle') }}</legend>
             <p class="text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
-            <button type="button" data-kind="choice" :class="[choice, amount === 'all' ? on : off]" @click="amount = 'all'">
-              <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
-              <span class="text-ink-soft">{{ t('preprocess.tabular.sampleAllNote') }}</span>
-            </button>
-            <!-- 실제 `samplingLock`(lockFor('sampling')): 타깃을 쓰는 유형에서 타깃을 고르기 전에만 잠긴다. 이유는 잠겼을 때만 -->
-            <button
-              type="button"
-              :disabled="isLocked(samplingLock)"
-              data-kind="choice" :class="[choice, isLocked(samplingLock) ? locked : amount === 'sample' ? on : off]"
-              @click="amount = 'sample'"
-            >
-              <span class="font-bold">{{ isLocked(samplingLock) ? '🔒 ' : '' }}{{ t('preprocess.tabular.samplePart') }}</span>
-              <span class="text-ink-soft">{{ t('preprocess.tabular.samplePartNote') }}</span>
-            </button>
-            <p v-if="isLocked(samplingLock)" class="text-caution">{{ t('preprocess.tabular.sampleNeedsTarget') }}</p>
-            <div v-if="amount === 'sample'" data-kind="inner" :class="inner" class="bg-surface-sunken">
+            <!-- 실제 TabularPrepPanel: 진짜 라디오(name="sampling"). 잠기는 쪽은 AppInput :lock, 이유는 잠겼을 때만 -->
+            <label class="flex cursor-pointer items-start gap-2">
+              <input type="radio" name="sampling" class="mt-1 size-4 shrink-0 accent-brand" :checked="amount === 'all'" @change="amount = 'all'" />
+              <span class="flex flex-col">
+                <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
+                <span class="text-ink-faint">{{ t('preprocess.tabular.sampleAllNote') }}</span>
+              </span>
+            </label>
+            <div class="-mt-1">
+              <label class="flex cursor-pointer items-start gap-2">
+                <AppInput type="radio" name="sampling" class="mt-1 size-4 shrink-0 accent-brand" :checked="amount === 'sample'" :lock="samplingLock" @change="onSample" />
+                <span class="flex flex-col">
+                  <span class="font-bold">{{ t('preprocess.tabular.samplePart') }}</span>
+                  <span class="text-ink-faint">{{ t('preprocess.tabular.samplePartNote') }}</span>
+                </span>
+              </label>
+              <p v-if="isLocked(samplingLock)" class="mt-1 ml-6 text-caution">{{ t('preprocess.tabular.sampleNeedsTarget') }}</p>
+            </div>
+            <div v-if="amount === 'sample'" class="flex flex-col gap-4">
+            <div data-kind="inner" :class="inner" class="bg-surface-sunken">
               <label class="flex items-center gap-2">
                 <span class="font-bold">{{ t('preprocess.tabular.sampleRows') }}</span>
                 <input v-model.number="sampleRows" type="number" min="10" max="150" :class="[input, 'w-28']" />
@@ -778,20 +845,22 @@ const seg = 'rounded-field px-3 py-1 font-bold'
               <!-- 실제 `stratifyOnSampleCard`: 따로 받은 테스트 데이터일 때만 여기 선다 — 한 값에 칸이 둘이면 안 된다 -->
               <div v-if="stratifyOnSampleCard">
                 <label class="flex items-center gap-2">
-                  <AppInput type="checkbox" class="size-4 accent-brand" :checked="stratify" :lock="stratifyLock" @change="stratify = ($event.target as HTMLInputElement).checked" />
+                  <AppInput type="checkbox" class="size-4 shrink-0 accent-brand" :checked="stratify" :lock="stratifyLock" @change="onStratify" />
                   <span class="font-bold">{{ t('preprocess.stratify') }}</span>
                 </label>
                 <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
               </div>
             </div>
-            <div class="mt-2 flex flex-col gap-1">
-              <!-- 실제 PreprocessView: 값은 읽기 전용, 바꾸는 길은 [새로 만들기] → danger 확인창뿐 -->
-              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span class="font-bold">{{ t('preprocess.randomState') }}</span>
-                <span class="font-bold tabular-nums">{{ seed }}</span>
-                <AppButton variant="secondary" @click="reseedOpen = true">{{ t('preprocess.reseed') }}</AppButton>
+            </div>
+            <!-- 난수 씨앗 — 실제 PreprocessView 공유 블록 그대로(두 목업 같은 마크업). 값은 읽기 전용, 바꾸는 길은 [새로 만들기] → 확인창.
+                 글로 시작해 위 반행간을 상쇄한다(보이는 간격, APPROVED.md) -->
+            <div class="-mt-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h4 class="font-bold text-ink-soft">{{ t('preprocess.randomState') }}</h4>
+                <span class="tabular-nums">{{ seed }}</span>
               </div>
-              <p class="text-ink-soft">{{ t('preprocess.randomStateNote') }}</p>
+              <p class="mt-1 text-ink-soft">{{ t('preprocess.randomStateNote') }}</p>
+              <AppButton class="mt-2" variant="secondary" @click="reseedOpen = true">{{ t('preprocess.reseed') }}</AppButton>
             </div>
           </fieldset>
 
@@ -800,29 +869,48 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <!-- 실제 TabularPrepPanel: 머리말이 `splitsHere`를 따라간다. 군집화면 갈래 자체가 없다 -->
             <p class="text-ink-soft">{{ t(splitsNow ? 'preprocess.testDataLead' : 'preprocess.testDataClustering') }}</p>
             <template v-if="splitsNow">
-              <button type="button" data-kind="choice" :class="[choice, testMode === 'split' ? on : off]" @click="chooseHoldout">
-                <span class="font-bold">{{ t('preprocess.testDataHoldout') }}</span>
-                <span class="text-ink-soft">{{ t('preprocess.tabular.testDataHoldoutNote') }}</span>
-              </button>
-              <div v-if="testMode === 'split'" data-kind="inner" :class="inner" class="bg-surface-sunken">
-                <label class="flex items-center justify-between gap-3"><span class="font-bold">{{ t('preprocess.testSize') }}</span><span class="font-bold tabular-nums">{{ testRatio }}%</span></label>
-                <input v-model.number="testRatio" type="range" min="5" max="50" step="5" class="accent-brand" />
-                <span class="text-ink-soft">{{ t('preprocess.testSizeNote') }}</span>
-                <div>
+              <!-- 실제 TabularPrepPanel: 진짜 라디오(name="test-data-choice", 취소하면 되돌린다 — useRadioGroupGuard) -->
+              <label class="flex cursor-pointer items-start gap-2">
+                <input :ref="testChoiceRadios.register('split')" type="radio" name="test-data-choice" class="mt-1 size-4 shrink-0 accent-brand" :checked="testMode === 'split'" @change="chooseHoldout" />
+                <span class="flex flex-col">
+                  <span class="font-bold">{{ t('preprocess.testDataHoldout') }}</span>
+                  <span class="text-ink-faint">{{ t('preprocess.tabular.testDataHoldoutNote') }}</span>
+                </span>
+              </label>
+              <div v-if="testMode === 'split'" class="flex flex-col gap-4">
+              <div data-kind="inner" :class="inner" class="bg-surface-sunken">
+                <!-- 나눌 비율 — 실제 PreprocessView #split-ratio 그대로(두 목업 같은 마크업). 글로 시작·끝나는 묶음은 반행간 상쇄 -->
+                <div class="-mt-1">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h4 class="font-bold text-ink-soft">{{ t('preprocess.testSize') }}</h4>
+                    <output class="font-bold tabular-nums">{{ testRatio }}%</output>
+                  </div>
+                  <input v-model.number="testRatio" type="range" min="5" max="50" step="5" class="mt-1.5 w-full max-w-lg accent-brand" :aria-label="t('preprocess.testSize')" />
+                  <p class="mt-1 text-ink-soft">{{ t('preprocess.testSizeNote') }}</p>
+                </div>
+                <!-- 끝이 글줄(범주 비율 유지)이면 아래 반행간을 상쇄한다. 이유 문단이 붙으면 inkTrim이 그 문단을 깎는다 -->
+                <div :class="stratifyReason ? '' : '-mb-1'">
                   <label class="flex items-center gap-2">
-                    <AppInput type="checkbox" class="size-4 accent-brand" :checked="stratify" :lock="stratifyLock" @change="stratify = ($event.target as HTMLInputElement).checked" />
+                    <AppInput type="checkbox" class="size-4 shrink-0 accent-brand" :checked="stratify" :lock="stratifyLock" @change="onStratify" />
                     <span class="font-bold">{{ t('preprocess.stratify') }}</span>
                   </label>
                   <!-- 이유 없이 회색이면 고장으로 보인다. 켜진 채 잠겨도 학습은 무시한다 (결정문 55) -->
                   <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
                 </div>
               </div>
-              <button type="button" data-kind="choice" :class="[choice, testMode === 'file' ? on : off]" @click="testMode = 'file'">
-                <span class="font-bold">{{ t('preprocess.tabular.testDataProvided') }}</span>
-                <span class="text-ink-soft">{{ t('preprocess.tabular.testDataProvidedNote') }}</span>
-              </button>
-              <p v-if="!target" class="text-caution">{{ t('preprocess.tabular.testDataNeedsTarget') }}</p>
-              <div v-if="testMode === 'file'" data-kind="inner" :class="inner" class="bg-surface-sunken">
+              </div>
+              <div :class="!target || testMode === 'file' ? '' : '-mb-1'">
+                <label class="flex cursor-pointer items-start gap-2">
+                  <input :ref="testChoiceRadios.register('file')" type="radio" name="test-data-choice" class="mt-1 size-4 shrink-0 accent-brand" :checked="testMode === 'file'" @change="testMode = 'file'" />
+                  <span class="flex flex-col">
+                    <span class="font-bold">{{ t('preprocess.tabular.testDataProvided') }}</span>
+                    <span class="text-ink-faint">{{ t('preprocess.tabular.testDataProvidedNote') }}</span>
+                  </span>
+                </label>
+                <p v-if="!target" class="mt-1 ml-6 text-caution">{{ t('preprocess.tabular.testDataNeedsTarget') }}</p>
+              </div>
+              <div v-if="testMode === 'file'" class="flex flex-col gap-4">
+              <div data-kind="inner" :class="inner" class="bg-surface-sunken">
                 <template v-if="testFile === 'none'">
                   <AppButton variant="secondary" @click="chooseFile(() => (testFile = 'open'))">{{ reading ? t('data.tabular.reading') : t('data.tabular.choose') }}</AppButton>
                   <p class="text-ink-soft">{{ t('data.tabular.dropHint') }}</p>
@@ -830,7 +918,7 @@ const seg = 'rounded-field px-3 py-1 font-bold'
                 <template v-else-if="testFile === 'open'">
                   <span class="font-bold">iris-test.xlsx</span>
                   <label class="flex items-center gap-2"><span class="font-bold text-ink-soft">{{ t('data.tabular.sheet') }}</span><select :class="input"><option>Sheet1</option><option>Sheet2</option></select></label>
-                  <label class="flex items-center gap-2"><input type="checkbox" checked class="size-4 accent-brand" /><span class="font-bold">{{ t('data.tabular.hasHeader') }}</span></label>
+                  <label class="flex items-center gap-2"><input type="checkbox" checked class="size-4 shrink-0 accent-brand" /><span class="font-bold">{{ t('data.tabular.hasHeader') }}</span></label>
                   <div class="flex justify-end gap-2">
                     <!-- 교체 중이던 초안을 버리면 붙어 있던 파일로 돌아간다 -->
                     <AppButton variant="secondary" @click="testFile = testReplacing ? 'loaded' : 'none'; testReplacing = false">{{ t('common.cancel') }}</AppButton>
@@ -839,12 +927,18 @@ const seg = 'rounded-field px-3 py-1 font-bold'
                   </div>
                 </template>
                 <template v-else>
-                  <span class="font-bold">iris-test.xlsx · {{ t('meta.tabular.rows') }} 30</span>
+                  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span class="truncate font-bold" title="iris-test.xlsx">iris-test.xlsx</span>
+                    <span class="text-ink-soft">{{ t('meta.tabular.rows') }}</span>
+                    <span class="font-bold tabular-nums">{{ format.count(30) }}</span>
+                  </div>
+                  <p v-if="testRowUsage" class="text-ink-faint">{{ t('preprocess.tabular.rowsUsable', testRowUsage) }}</p>
                   <div class="flex flex-wrap gap-2">
                     <AppButton variant="secondary" @click="chooseFile(() => { testReplacing = true; testFile = 'open' })">{{ t('data.tabular.change') }}</AppButton>
                     <AppButton variant="secondary" @click="requestRemoveTest">{{ t('preprocess.tabular.testDataRemove') }}</AppButton>
                   </div>
                 </template>
+              </div>
               </div>
             </template>
           </fieldset>
@@ -852,61 +946,65 @@ const seg = 'rounded-field px-3 py-1 font-bold'
       </section>
       <!-- ③ 데이터 전처리 — 머리글 (i)가 선택지 설명까지 담는다(실제 TermPopover + items) -->
       <section data-kind="panel" :class="panel">
-        <h3 :class="cardTitle">{{ t('preprocess.tabular.cleaningTitle') }}</h3>
-        <div class="grid gap-4 lg:grid-cols-3">
-          <fieldset class="flex flex-col gap-1">
+        <div>
+          <h3 :class="cardTitle">{{ t('preprocess.tabular.cleaningTitle') }}</h3>
+          <!-- APPROVED.md: main 조건(계획이 섰을 때)·같은 키로 데이터 전처리 카드 제목 바로 아래(요약 카드에서는 지움) -->
+          <p v-if="planFacts" class="text-ink-faint">{{ t('preprocess.tabular.summaryFitNote') }}</p>
+        </div>
+        <!-- 결측치·스케일링·범주형 인코딩 묶음 사이 옅은 구분선(APPROVED.md). 결측치 설명은 결측치 선택지 바로 아래 -->
+        <div class="prep-groups">
+          <div><fieldset class="flex flex-col gap-1">
             <legend class="mb-2 font-bold">
               <TermPopover :title="t('preprocess.tabular.missing')" :body="t('preprocess.tabular.missingSummary')" :items="missingHelp" side="bottom" />
             </legend>
-            <label v-for="o in MISSING_STRATEGIES" :key="o" class="flex items-center gap-2 rounded-field px-2 py-1.5" :class="missing === o ? 'bg-brand-soft font-bold' : ''">
-              <input v-model="missing" type="radio" :value="o" class="size-4 accent-brand" />{{ t(`missingStrategy.${o}`) }}
+            <label v-for="o in MISSING_STRATEGIES" :key="o" class="flex items-center gap-2 rounded-field border border-transparent px-2 py-1.5">
+              <input v-model="missing" type="radio" :value="o" class="size-4 shrink-0 accent-brand" />{{ t(`missingStrategy.${o}`) }}
             </label>
             <p class="text-ink-soft">{{ t('preprocess.tabular.missingNote') }}</p>
-          </fieldset>
-          <fieldset class="flex flex-col gap-1">
+          </fieldset></div>
+          <div><fieldset class="flex flex-col gap-1">
             <legend class="mb-2 font-bold">
               <TermPopover :title="t('preprocess.tabular.scaling')" :body="t('preprocess.tabular.scalingSummary')" :items="scalingHelp" side="bottom" />
             </legend>
-            <label v-for="o in SCALING_METHODS" :key="o" class="flex items-center gap-2 rounded-field px-2 py-1.5" :class="scaling === o ? 'bg-brand-soft font-bold' : ''">
-              <input v-model="scaling" type="radio" :value="o" class="size-4 accent-brand" />{{ t(`scalingMethod.${o}`) }}
+            <label v-for="o in SCALING_METHODS" :key="o" class="flex items-center gap-2 rounded-field border border-transparent px-2 py-1.5">
+              <input v-model="scaling" type="radio" :value="o" class="size-4 shrink-0 accent-brand" />{{ t(`scalingMethod.${o}`) }}
             </label>
-          </fieldset>
-          <fieldset class="flex flex-col gap-1">
+          </fieldset></div>
+          <div><fieldset class="flex flex-col gap-1">
             <legend class="mb-2 font-bold">
               <TermPopover :title="t('preprocess.tabular.encoding')" :body="t('preprocess.tabular.encodingSummary')" :items="encodingHelp" side="bottom" />
             </legend>
-            <label v-for="o in CATEGORICAL_ENCODINGS" :key="o" class="flex items-center gap-2 rounded-field px-2 py-1.5" :class="encoding === o ? 'bg-brand-soft font-bold' : ''">
-              <input v-model="encoding" type="radio" :value="o" class="size-4 accent-brand" />{{ t(`categoricalEncoding.${o}`) }}
+            <label v-for="o in CATEGORICAL_ENCODINGS" :key="o" class="flex items-center gap-2 rounded-field border border-transparent px-2 py-1.5">
+              <input v-model="encoding" type="radio" :value="o" class="size-4 shrink-0 accent-brand" />{{ t(`categoricalEncoding.${o}`) }}
             </label>
-          </fieldset>
+          </fieldset></div>
         </div>
       </section>
 
       <template #details>
-        <div class="grid gap-5 xl:grid-cols-2">
+        <div class="flex flex-col gap-5">
           <!-- 실제 TabularPrepSummary: `blocked` 사유는 맨 위 전체 폭, 타깃 줄은 `showsTarget`(=usesTarget), 군집화면 분할 줄 대신 안내 -->
           <section data-kind="panel" :class="panel">
             <h3 :class="cardTitle">{{ t('preprocess.summaryTitle') }}</h3>
             <p v-if="planBlocked" class="font-bold text-danger">{{ planBlocked }}</p>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dl class="-my-1 grid grid-label-value gap-x-4 gap-y-2">
               <template v-if="usesTargetNow"><dt class="text-ink-soft">{{ t('preprocess.tabular.roleTarget') }}</dt><dd class="font-bold">{{ target ?? t('meta.none') }}</dd></template>
-              <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryFeatures') }}</dt><dd class="font-bold">{{ t('preprocess.tabular.summaryFeatureUnit', { count: featureCount }) }}</dd>
-              <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryEncoded') }}</dt><dd class="font-bold">{{ t('preprocess.tabular.summaryFeatureUnit', { count: previewColumns.reduce((n, c) => n + c.features.length + c.hidden, 0) }) }}</dd>
+              <template v-if="planFacts"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryFeatures') }}</dt><dd class="font-bold">{{ t('preprocess.tabular.summaryFeatureUnit', { count: featureCount }) }}</dd></template>
+              <template v-if="planFacts && encodedCount !== usableFeatures"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryEncoded') }}</dt><dd class="font-bold">{{ t('preprocess.tabular.summaryFeatureUnit', { count: encodedCount }) }}</dd></template>
               <template v-if="previewColumns.some((c) => c.excluded)"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryExcluded') }}</dt><dd class="font-bold">{{ previewColumns.filter((c) => c.excluded).map((c) => c.name).join(', ') }}</dd></template>
               <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryMissing') }}</dt><dd class="font-bold">{{ t(`missingStrategy.${missing}`) }}</dd>
               <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryScaling') }}</dt><dd class="font-bold">{{ t(`scalingMethod.${scaling}`) }}</dd>
               <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryEncoding') }}</dt><dd class="font-bold">{{ t(`categoricalEncoding.${encoding}`) }}</dd>
               <template v-if="overridden.size > 0"><dt class="text-ink-soft">{{ t('preprocess.tabular.columnOverrides') }}</dt><dd class="font-bold">{{ t('preprocess.tabular.columnOverridesCount', overridden.size) }}</dd></template>
               <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTotal') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', { count: 150 }) }}</dd>
-              <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryUsable') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', 150) }}</dd>
-              <template v-if="amount === 'sample'"><dt class="text-ink-soft">{{ t('preprocess.tabular.summarySampled') }}</dt><dd class="font-bold tabular-nums">{{ sampleRows }}행</dd></template>
-              <template v-if="splitsNow">
-                <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt><dd class="font-bold tabular-nums">{{ usedRows - testRows }}행</dd>
+              <template v-if="planFacts"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryUsable') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', 150) }}</dd></template>
+              <template v-if="planFacts && amount === 'sample'"><dt class="text-ink-soft">{{ t('preprocess.tabular.summarySampled') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', sampleRows) }}</dd></template>
+              <template v-if="planFacts && splitsNow">
+                <dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', usedRows - testRows) }}</dd>
                 <dt class="text-ink-soft">{{ testMode === 'split' ? t('preprocess.tabular.summaryTest') : t('preprocess.tabular.summaryTestFile') }}</dt><dd class="font-bold tabular-nums">{{ t('preprocess.tabular.summaryRowUnit', testMode === 'split' ? testRows : 30) }}</dd>
               </template>
             </dl>
             <p v-if="!splitsNow" class="text-ink-soft">{{ t('preprocess.tabular.summaryClustering') }}</p>
-            <p class="text-ink-faint">{{ t('preprocess.tabular.summaryFitNote') }}</p>
             <p v-if="!taskType" class="text-ink-soft">{{ t('preprocess.tabular.summaryPending') }}</p>
           </section>
           <!-- 실제 TabularPrepPreview: 2단 머리(원본 열 colspan → 원래 값·바뀐 값), 옆으로 굴려도 붙는 행 번호, 열 단위 "빠짐" -->
@@ -918,7 +1016,7 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <p class="text-ink-soft">{{ t('preprocess.previewLead') }}</p>
             <p v-if="previewEmptyKey" class="text-ink-soft">{{ t(previewEmptyKey) }}</p>
             <div v-else class="overflow-x-auto rounded-panel border border-line">
-              <table class="w-full tabular-nums text-left [&_th]:text-left">
+              <table class="w-full tabular-nums text-left th-left">
                 <thead class="bg-surface-sunken">
                   <tr>
                     <th rowspan="2" class="sticky left-0 z-10 min-w-16 bg-surface-sunken px-3 py-2 text-left" data-solid>{{ t('preprocess.previewRowNumber') }}</th>
@@ -936,7 +1034,7 @@ const seg = 'rounded-field px-3 py-1 font-bold'
                 </thead>
                 <tbody>
                   <tr v-for="(n, r) in PREVIEW_ROWS" :key="n" class="odd:bg-surface even:bg-surface-sunken">
-                    <td class="sticky left-0 z-10 bg-inherit px-3 py-2 text-ink-faint" data-solid>{{ n + 1 }}</td>
+                    <td class="sticky left-0 z-10 bg-inherit px-3 py-2 text-ink-faint" data-solid>{{ format.count(n + 1) }}</td>
                     <template v-for="c in previewColumns" :key="c.name">
                       <td class="border-l border-line px-3 py-2" :class="c.excluded ? 'text-ink-faint' : ''">{{ c.before[r] }}</td>
                       <td v-for="f in c.features" :key="f.name" class="px-3 py-2">{{ f.values[r] }}</td>
@@ -954,74 +1052,65 @@ const seg = 'rounded-field px-3 py-1 font-bold'
     <!-- ═══════════ 학습 ═══════════ -->
     <div v-else-if="trainState === 'noproject'" class="flex flex-col gap-5 p-4 sm:p-5">
       <div data-kind="empty" :class="[empty, dashedIdle]">
-      <p class="font-bold">{{ t('train.emptyReason') }}</p>
-      <p class="text-ink-soft">{{ t('train.emptyNext') }}</p>
-    </div>
+        <div>
+          <p class="font-bold">{{ t('train.emptyReason') }}</p>
+          <p class="text-ink-soft">{{ t('train.emptyNext') }}</p>
+        </div>
+      </div>
     </div>
     <MockStepFrame
-      holds-below
       v-else
       :title="t('steps.train.label')"
       :purpose="t('steps.train.purpose')"
       :tasks="tasksOf('train')"
-      :task="working ? t('train.progress', { completed: trainState === 'running' ? 1 : 0, total: added.length }, added.length) : undefined"
     >
-      <!-- 실제 TrainView: 준비 중 [취소](묻지 않음), 학습 중 [멈추기](secondary → danger 확인창) -->
+      <!-- 실제 TrainView 동작 바: [결과 보기](실험이 있고 안 돌 때) · 학습 중 [멈추기](→ 확인창) · [학습하기](:lock) -->
       <template #actions>
-        <AppButton v-if="trainState === 'preparing'" variant="secondary" @click="trainState = 'idle'">{{ t('common.cancel') }}</AppButton>
-        <AppButton v-else-if="trainState === 'running'" variant="secondary" @click="stopOpen = true">{{ t('train.stop') }}</AppButton>
-        <template v-else>
-          <AppButton v-if="trainState !== 'idle'" variant="secondary">{{ t('train.seeResults') }}</AppButton>
-          <!-- 실제 `:lock="trainLock"` — 잠기면 눌리지 않고, 이유는 바로 아래(#below)에 선다 -->
-          <AppButton :lock="trainLock" @click="trainState = 'preparing'">{{ t('train.start') }}</AppButton>
-        </template>
+        <AppButton v-if="hasResults && !working" variant="secondary">{{ t('train.seeResults') }}</AppButton>
+        <AppButton v-if="working" variant="secondary" @click="stopOpen = true">{{ t('train.stop') }}</AppButton>
+        <AppButton v-else :lock="trainLock" @click="setTrainState('running')">{{ t('train.start') }}</AppButton>
       </template>
       <!--
-        실제 StepActionBar #below — 결론 단추와 함께 따라온다. 조건은 슬롯에 건다(빈 줄이 생기지 않게).
-        학습 중: 모델 단위 게이지(role=progressbar). 엔진 준비 중에는 그리지 않는다(실제 `v-if="training.running"`).
-        학습 전: [학습하기]를 막는 이유(`trainBlockKey`) — 이유 없이 꺼진 단추는 고장으로 보인다.
+        실제 TrainView 동작 바의 상태 줄 — 하나만 보인다: 진행 문장(+게이지) → 막힌 이유 → 실패 팝오버 → 마지막 학습.
+        조건은 슬롯에 건다(빈 줄이 생기지 않게).
       -->
-      <template v-if="trainState === 'running' || (!working && trainBlockKey)" #below>
-        <div
-          v-if="trainState === 'running'"
-          class="h-2 w-full overflow-hidden rounded-pill bg-surface-sunken"
-          role="progressbar"
-          :aria-valuenow="progressDone"
-          aria-valuemin="0"
-          :aria-valuemax="added.length"
-          :aria-label="t('train.progress', { completed: progressDone, total: added.length }, added.length)"
-        >
-          <div class="h-full rounded-pill bg-brand transition-all" :style="{ width: `${(progressDone / Math.max(added.length, 1)) * 100}%` }" />
+      <template v-if="working || trainBlockKey || trainState === 'failed' || trainState === 'done'" #below>
+        <div v-if="working" class="flex w-full flex-col gap-2">
+          <p class="min-w-0 font-bold" role="status">{{ t('train.progress', { completed: progressDone, total: added.length }, added.length) }}</p>
+          <div
+            class="h-2 w-full overflow-hidden rounded-pill bg-surface-sunken"
+            role="progressbar"
+            :aria-valuenow="progressDone"
+            aria-valuemin="0"
+            :aria-valuemax="added.length"
+          >
+            <div class="h-full rounded-pill bg-brand transition-all" :style="{ width: `${(progressDone / Math.max(added.length, 1)) * 100}%` }" />
+          </div>
         </div>
-        <p v-else-if="trainBlockKey" class="flex items-center gap-2 text-ink-soft">🔒 {{ t(trainBlockKey) }}</p>
-      </template>
-      <template #facts>
-        <div v-if="usesTargetNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.target') }}</dt><dd class="truncate text-2xl font-bold">{{ target ?? t('meta.none') }}</dd></div>
-        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.usableFeatures') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ t('meta.countUnit', featureCount) }}</dd></div>
-        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.taskTitle') }}</dt><dd class="text-2xl font-bold">{{ taskType ? t(`flow.task.${taskType}`) : t('meta.none') }}</dd></div>
-        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.chosenTitle') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ t('meta.countUnit', added.length) }}</dd></div>
-      </template>
-
-      <!-- 학습 중: 경과 시간(게이지는 #below) / 마지막 학습 -->
-      <div v-if="working" class="flex flex-wrap items-center gap-3">
-        <span v-if="trainState === 'running'" class="text-ink-soft tabular-nums">{{ t('train.elapsed', { minutes: 0, seconds: '04' }) }}</span>
-      </div>
-      <div v-else-if="trainState !== 'idle'" class="flex flex-wrap items-center gap-3">
-        <span class="text-ink-soft">{{ t('train.lastRun', { at: '오후 1:42' }) }}</span>
-        <span v-if="trainState === 'failed'" class="font-bold text-danger">⚠ {{ t('train.lastRunFailed', { count: 1 }) }}</span>
-        <!-- 실제 TrainView의 실패 줄: 실제 AppPopover. 사유는 우리 문장, 원문은 따로 -->
-        <AppPopover v-if="trainState === 'failed'" align="right" side="top">
+        <p v-else-if="trainBlockKey" class="min-w-0 text-ink-soft">{{ t(trainBlockKey) }}</p>
+        <!-- 실패는 알림으로 끝내지 않는다 — 사유는 여기 남고 원문은 눌러서 편다(실제 AppPopover) -->
+        <AppPopover v-else-if="trainState === 'failed'" align="right" side="top">
           <template #trigger>
             <button type="button" class="min-w-0 rounded-field px-2 py-1 font-bold text-danger underline decoration-dotted underline-offset-4">
               {{ t(failureLineKey) }}
             </button>
           </template>
           <div class="flex flex-col gap-2">
-            <p class="font-bold">{{ t('client.DATASET_TOO_LARGE_FOR_BROWSER', { limitRows: 5000 }) }}</p>
+            <p class="font-bold">{{ t('train.partlyFailed', { count: 1 }) }}</p>
             <p class="break-words text-ink-soft">MemoryError: Unable to allocate 1.2 GiB</p>
           </div>
         </AppPopover>
-      </div>
+        <div v-else class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" role="status">
+          <span class="text-ink-soft">{{ t('train.lastRun', { at: format.dateTime('2026-12-14T13:42:00') }) }}</span>
+          <!-- 모델 하나가 죽은 것은 실험의 실패가 아니다 — 주의 색(실제 TrainView). '다른 경우'로 켠다 -->
+          <span v-if="altCase" class="font-bold text-caution">{{ t('train.lastRunFailed', 1) }}</span>
+        </div>
+      </template>
+      <!-- 숫자 칸: 실제 TabularTrainContext — 타깃(늘, 없으면 '없음')·학습에 사용하는 특성 수 -->
+      <template #facts>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.target') }}</dt><dd :class="factValue" class="truncate" :title="target ?? t('meta.none')">{{ target ?? t('meta.none') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.usableFeatures') }}</dt><dd :class="factValue">{{ t('meta.countUnit', usableFeatures) }}</dd></div>
+      </template>
 
       <section data-kind="panel" :class="panel">
         <div>
@@ -1030,114 +1119,91 @@ const seg = 'rounded-field px-3 py-1 font-bold'
         </div>
         <!-- 실제 TrainView `targetIssue`: 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 잠그지 않는다 -->
         <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
-        <!-- 실제 AppLockZone(workingLock)의 자리. 흐리게 하지 않고 🔒 + 이유로 말한다 -->
-        <p v-if="working" data-kind="lock-line" class="flex items-center gap-2 rounded-panel border border-dashed border-line-strong bg-surface-sunken px-3 py-2 font-bold text-ink-soft">🔒 {{ t('stages.TRAINING') }} — {{ t('train.progress', { completed: trainState === 'running' ? 1 : 0, total: added.length }, added.length) }}</p>
-        <div class="flex flex-col gap-4" :inert="working">
+        <!-- 실제 AppLockZone(workingLock): 도는 동안 흐림 + 못 누름, 문장 없음 -->
+        <AppLockZone class="flex flex-col gap-4 transition-opacity" :lock="workingLock">
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-2 font-bold">{{ t('train.taskTitle') }}</legend>
           <div class="grid gap-3 sm:grid-cols-3">
             <button v-for="x in taskTypes" :key="x.id" type="button" data-kind="choice" :class="[choice, taskType === x.id ? on : off]" :aria-pressed="taskType === x.id" @click="taskType = x.id">
-              <span class="text-lg font-bold break-keep">{{ t(`taskTypes.${x.id}`) }}</span>
-              <!-- 지금 타깃으로 쓸 수 없는 유형은 이유를 말한다(위 targetIssue와 엇갈리지 않게). 고정 예시는 두지 않는다 — 데이터와 무관한 상수라 오해를 부른다(소유자) -->
-              <span v-if="taskIssue(x.id)" class="font-bold text-caution break-keep">{{ taskIssue(x.id) }}</span>
+              <span class="font-bold break-keep">{{ t(`taskTypes.${x.id}`) }}</span>
             </button>
           </div>
         </fieldset>
 
         <div v-if="!taskType" data-kind="empty" :class="[empty, 'border-line-strong']">
-          <p class="font-bold">{{ t('train.noTaskTypeReason') }}</p>
-          <p class="text-ink-soft">{{ t('train.noTaskTypeNext') }}</p>
+          <div>
+            <p class="font-bold">{{ t('train.noTaskTypeReason') }}</p>
+            <p class="text-ink-soft">{{ t('train.noTaskTypeNext') }}</p>
+          </div>
         </div>
         <template v-else>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="mb-2 font-bold">{{ t('train.pickModel') }}</legend>
-            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              <button
-                v-for="m in modelChoices"
-                :key="m.id"
-                type="button"
-                :disabled="!!m.reason"
-                data-kind="choice" :class="[choice, 'py-2.5', m.reason ? locked : pickedModel === m.id ? on : off]"
-                :aria-pressed="pickedModel === m.id"
-                @click="pickedModel = m.id"
-              >
-                <span class="font-bold break-keep">{{ t(`algorithms.${m.id}`) }}</span>
-                <span v-if="m.reason" class="text-ink-soft">🔒 {{ t(`client.${m.reason}`) }}</span>
-              </button>
-            </div>
-          </fieldset>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="mb-2 font-bold">{{ t('train.pickRuntime') }}</legend>
-            <p class="text-ink-soft">{{ t('train.pickRuntimeHint') }}</p>
-            <div class="grid gap-2 sm:grid-cols-3">
-              <button
-                v-for="e in engines"
-                :key="e.id"
-                type="button"
-                :disabled="!!e.reason"
-                data-kind="choice" :class="[choice, 'py-2.5', e.reason ? locked : engine === e.id ? on : off]"
-                @click="engine = e.id"
-              >
-                <span class="font-bold">{{ t(`runtimes.${e.id}`) }}</span>
-                <span v-if="e.reason" class="text-ink-soft">🔒 {{ t(`client.${e.reason}`) }}</span>
-              </button>
-            </div>
-            <p v-if="engine === 'pyodide-sklearn'" class="text-caution">{{ t('train.engineCost', { size: '30MB', seconds: 3 }) }}</p>
-          </fieldset>
-          <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
-            <p v-if="duplicate" class="grow basis-64 text-caution">⚠ {{ t('train.alreadyAdded') }}</p>
-            <AppButton :variant="duplicate ? 'subtle' : 'primary'" :label="t('train.addModel')">{{ t('add') }}</AppButton>
+          <!-- 모델 축: 실제 AppChoices — 잠긴 칸은 aria-disabled, 이유는 누른 칸 하나만 축 아래 한 줄 -->
+          <!-- -mt-1: 축 이름(글)이 맨 앞이라 위 반행간 4px을 상쇄한다 — 앞 묶음·선과의 보이는 간격이 16 -->
+          <AppChoices class="-mt-1" :label="t('train.pickModel')" :items="modelChoices" :selected="pickedModel" @pick="pickedModel = $event" />
+          <hr class="border-t border-dashed border-line-strong" />
+          <!-- 학습 환경: 실제 AppChoices — 잠긴 칸의 이유는 누를 때만 축 아래 한 줄로 선다(APPROVED.md 2차 감사 뒤). 준비 비용(engineCost)은 main처럼 축 아래 한 줄 -->
+          <AppChoices class="-mt-1" :label="t('train.pickRuntime')" :hint="t('train.pickRuntimeHint')" :items="runtimeChoices" :selected="engine" @pick="engine = $event" />
+          <p v-if="preparation" class="text-ink-soft">{{ preparation }}</p>
+          <hr class="border-t border-dashed border-line-strong" />
+          <!-- 실제 ModelAxes: [추가]는 잠그지도 모양을 바꾸지도 않는다. 왼쪽 줄이 막힌 이유를 미리 말한다(회색) -->
+          <!-- 좁은 폭: 막힌 이유 문장이 단추 위에 선다(세로 flex라 ink-trim이 글의 반행간을 상쇄). 넓은 폭은 한 줄이다 -->
+          <div class="flex flex-col items-end gap-y-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4">
+            <p v-if="duplicate" class="min-w-0 text-ink-soft">{{ t('train.alreadyAdded') }}</p>
+            <AppButton>{{ t('train.addModel') }}</AppButton>
           </div>
         </template>
-        </div>
+        </AppLockZone>
       </section>
 
       <section data-kind="panel" :class="panel">
         <div :class="cardHead">
           <h3 :class="cardTitle">{{ t('train.chosenTitle') }}</h3>
-          <span class="text-ink-soft">{{ t('train.modelSummary', { count: added.length }) }}</span>
+          <span v-if="added.length" class="-my-1 text-ink-soft">{{ t('train.modelSummary', added.length) }}</span>
         </div>
         <p v-if="!added.length" class="text-ink-soft">{{ t('train.noModelChosen') }}</p>
-        <!-- 카드마다 상태·경과 시간·실패 사유 (실제 ChosenModels). 상태 색은 왼쪽 띠와 배지 -->
+        <!-- 실제 ChosenModels: 상태 배지는 도는 동안만, 시계는 도는 줄만. 같은 줄 카드는 같은 높이(APPROVED.md) -->
+        <div v-if="added.length" data-kind="chosen-grid" :class="chosenGrid" class="items-stretch">
         <article
           v-for="(m, i) in added"
           :key="m.algorithm + m.runtime"
-          data-kind="inner" :class="inner" class="border-l-4 bg-surface"
-          :class="statusOf(i) ? STATUS_TONE[statusOf(i)!.status].accent : 'border-l-line'"
+          data-kind="inner" class="border-l-4 bg-surface"
+          :class="[inner, statusOf(i) ? STATUS_TONE[statusOf(i)!.status].accent : 'border-l-line']"
         >
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span class="text-lg font-bold">{{ t(`algorithms.${m.algorithm}`) }}</span>
+            <span class="-my-1 font-bold">{{ t(`algorithms.${m.algorithm}`) }}</span>
             <span v-if="statusOf(i)" class="rounded-field px-2 py-0.5 font-bold" :class="STATUS_TONE[statusOf(i)!.status].badge">{{ t(STATUS_TONE[statusOf(i)!.status].key) }}</span>
             <AppBadge>{{ t(`runtimes.${m.runtime}`) }}</AppBadge>
-            <span class="ml-auto flex items-baseline gap-x-3 text-ink-soft tabular-nums">
-              <span v-if="statusOf(i)?.clock">⏲ {{ t('train.elapsed', statusOf(i)!.clock!) }}</span>
-              <span v-if="!rowReasons(m.algorithm).length && !['done', 'failed'].includes(statusOf(i)?.status ?? '')">⏱ {{ m.time === 'min' ? t('train.estimate.minutes', { value: 3 }) : m.time === 'sec' ? t('train.estimate.seconds', { value: 1 }) : t('train.estimateUnknown') }}</span>
+            <span v-if="statusOf(i)?.clock || showsEstimate(m, i)" class="-my-1 ml-auto flex items-baseline gap-x-3 text-ink-soft tabular-nums">
+              <span v-if="statusOf(i)?.clock">{{ t('train.elapsed', statusOf(i)!.clock!) }}</span>
+              <span v-if="showsEstimate(m, i)">{{ m.time === 'min' ? t('train.estimate.minutes', { value: 3 }) : m.time === 'sec' ? t('train.estimate.seconds', { value: 1 }) : t('train.estimateUnknown') }}</span>
             </span>
-            <!-- 실제 ChosenModels: 도는 동안(준비 포함, `working`)에는 [빼기]도 손잡이도 감춘다 — 목록은 상태판이다 -->
-            <AppButton v-if="!working" variant="ghost" :label="t('train.removeModel', { name: t(`algorithms.${m.algorithm}`) })" @click="added.splice(i, 1)">{{ t('remove') }}</AppButton>
+            <!-- 실제 ChosenModels: 도는 동안에는 [제거]도 손잡이도 감춘다 -->
+            <AppButton v-if="!working" variant="ghost" @click="added.splice(i, 1)">{{ t('train.removeModel') }}</AppButton>
           </div>
-          <!-- 줄 안의 잠긴 이유(실제 `lockFor('chosenModel')`) — 유형을 바꿔도 줄은 남고, 왜 이번 학습에 안 드는지 말한다 -->
-          <p v-for="r in rowReasons(m.algorithm)" :key="r" class="text-caution">{{ t(`client.${r}`) }}</p>
-          <p v-if="statusOf(i)?.failure" class="font-bold text-danger">⚠ {{ t(`client.${statusOf(i)!.failure}`, { limitRows: 5000 }) }}</p>
-          <details v-if="!working" :open="m.open" data-kind="inner" :class="inner" class="bg-surface-sunken" @toggle="m.open = ($event.target as HTMLDetailsElement).open">
-            <summary class="cursor-pointer font-bold">{{ t('train.tuning') }}</summary>
-            <div class="grid gap-3 md:grid-cols-2">
+          <!-- 줄 안의 잠긴 이유(실제 `lockFor('chosenModel')`) -->
+          <div v-if="rowReasons(m.algorithm).length">
+            <p v-for="r in rowReasons(m.algorithm)" :key="r" class="text-caution">{{ t(`client.${r}`) }}</p>
+          </div>
+          <div v-if="!working && m.params.length > 0" data-kind="inner" :class="inner" class="bg-surface-sunken">
+          <details :open="m.open" @toggle="m.open = ($event.target as HTMLDetailsElement).open">
+            <summary class="-my-1 cursor-pointer font-bold">{{ t('train.tuning') }}</summary>
+            <div class="mt-4 grid gap-3 md:grid-cols-2">
               <label v-for="p in m.params" :key="p.name" class="flex flex-col gap-1">
                 <span class="font-bold">{{ t(`hyperparams.${p.name}`) }}</span>
-                <span class="flex items-center gap-2">
-                  <!-- 잠긴 줄의 손잡이는 값을 보이되 고칠 수 없다(실제 AppInput `readable` + 줄의 잠금) -->
-                  <AppInput type="number" readable :lock="lockFor('chosenModel', { row: m, taskType: taskTypeOrNone })" :value="p.value" :class="[input, 'w-28', p.value < p.min || p.value > p.max ? 'border-danger' : '']" @change="p.value = Number(($event.target as HTMLInputElement).value)" />
-                  <span class="text-ink-soft tabular-nums">{{ t('train.range', { min: p.min, max: p.max }) }}</span>
-                </span>
+                <span class="text-ink-soft tabular-nums">{{ t('train.range', { min: p.min, max: p.max }) }}</span>
+                <!-- 잠긴 줄의 손잡이는 값을 보이되 고칠 수 없다(실제 AppInput `readable` + 줄의 잠금) -->
+                <AppInput type="number" readable :min="p.min" :max="p.max" :lock="lockFor('chosenModel', { row: m, taskType: taskTypeOrNone })" :value="p.value" :class="[input, 'w-28', p.value < p.min || p.value > p.max ? 'border-danger' : '']" @change="onParam($event, p)" />
                 <span v-if="p.value < p.min || p.value > p.max" class="text-danger">{{ t('train.outOfRange') }}</span>
               </label>
             </div>
           </details>
+          </div>
         </article>
+        </div>
       </section>
     </MockStepFrame>
-    <!-- 대화상자들 — 실제 AppDialog 대신 같은 자리의 그림. 유리 질감에서도 불투명이다 -->
-    <dialog v-if="replaceOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <!-- 대화상자들 — 실제 부품 대신 같은 자리의 그림. 유리 질감에서도 불투명이다 -->
+    <dialog v-if="replaceOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('data.tabular.replaceTitle') }}</h3>
       <!-- 실제 TabularPanel: 잃는 것마다 한 문장, 있는 것만. 취소하면 초안(②)에 그대로 남는다 -->
       <ul class="flex list-disc flex-col gap-1.5 pl-5 text-ink-soft">
@@ -1147,34 +1213,34 @@ const seg = 'rounded-field px-3 py-1 font-bold'
       </ul>
       <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="replaceOpen = false">{{ t('common.cancel') }}</AppButton><AppButton variant="danger" @click="applyDraft">{{ t('data.tabular.replaceConfirm') }}</AppButton></div>
     </dialog>
-    <dialog v-if="stopOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="stopOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('train.stopTitle') }}</h3>
-      <p class="text-ink-soft">{{ t('train.stopKeeps', { count: 1 }) }}</p>
-      <p class="text-ink-faint">(완료된 모델이 없을 때) {{ t('train.stopNothing') }}</p>
-      <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="stopOpen = false">{{ t('train.stopStay') }}</AppButton><AppButton variant="danger" @click="stopOpen = false; trainState = 'idle'">{{ t('train.stopGo') }}</AppButton></div>
+      <p v-if="!altCase" class="text-ink-soft">{{ t('train.stopKeeps', { count: 1 }) }}</p>
+      <p v-else class="text-ink-soft">{{ t('train.stopNothing') }}</p>
+      <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="stopOpen = false">{{ t('train.stopStay') }}</AppButton><AppButton variant="danger" @click="stopOpen = false; setTrainState('idle')">{{ t('train.stopGo') }}</AppButton></div>
     </dialog>
-    <dialog v-if="leaveOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="leaveOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('train.leaveTitle') }}</h3>
       <p class="text-ink-soft">{{ t('train.leaveBody') }}</p>
       <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="leaveOpen = false">{{ t('train.leaveStay') }}</AppButton><AppButton variant="danger" @click="leaveOpen = false">{{ t('train.leaveGo') }}</AppButton></div>
     </dialog>
-    <dialog v-if="reseedOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="reseedOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('preprocess.reseedTitle') }}</h3>
       <p class="text-ink-soft">{{ t('preprocess.reseedDescription') }}</p>
       <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="reseedOpen = false">{{ t('common.cancel') }}</AppButton><AppButton variant="danger" @click="reseedOpen = false; seed = Math.floor(Math.random() * 4e9)">{{ t('preprocess.reseedConfirm') }}</AppButton></div>
     </dialog>
-    <dialog v-if="testAttachOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="testAttachOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('preprocess.tabular.testDataAttachTitle') }}</h3>
       <p class="text-ink-soft">{{ t('preprocess.testDataAttachDescription', { count: 4 }) }}</p>
       <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="testAttachOpen = false">{{ t('common.cancel') }}</AppButton><AppButton variant="danger" @click="testAttachOpen = false; testFile = 'loaded'; testReplacing = false">{{ t('preprocess.tabular.testDataAttachConfirm') }}</AppButton></div>
     </dialog>
-    <dialog v-if="testRemoveOpen" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="testRemoveOpen" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('preprocess.tabular.testDataRemoveTitle') }}</h3>
       <p class="text-ink-soft">{{ t('preprocess.testDataRemoveDescription', { count: 4 }) }}</p>
-      <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="testRemoveOpen = false">{{ t('common.cancel') }}</AppButton><AppButton variant="danger" @click="removeTest">{{ t('preprocess.tabular.testDataRemoveConfirm') }}</AppButton></div>
+      <div class="flex justify-end gap-2"><AppButton variant="secondary" @click="cancelRemoveTest">{{ t('common.cancel') }}</AppButton><AppButton variant="danger" @click="removeTest">{{ t('preprocess.tabular.testDataRemoveConfirm') }}</AppButton></div>
     </dialog>
     <!-- 실제 ColumnEncodingDialog: 왼쪽 인코딩(선택지마다 설명), 오른쪽 범주 순서(순서 인코딩일 때만). 창 전체가 너무 길면 안에서 구른다 -->
-    <dialog v-if="encodingDialog" open class="fixed inset-0 z-50 m-auto max-h-[90vh] w-[min(56rem,94vw)] overflow-y-auto" :class="dialogBox" data-solid>
+    <dialog v-if="encodingDialog" open class="fixed inset-0 z-50 m-auto max-h-11/12 w-11/12 max-w-4xl overflow-y-auto" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('preprocess.columnEncoding.title', { column: encodingDialog }) }}</h3>
       <p class="text-ink-soft">{{ t('preprocess.columnEncoding.lead') }}</p>
       <div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
@@ -1205,7 +1271,8 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <AppButton variant="secondary" @click="fillOrder('descending')">{{ t('preprocess.columnEncoding.fillDescending') }}</AppButton>
             <AppButton v-if="encOrder !== undefined" variant="secondary" @click="encOrder = undefined">{{ t('preprocess.columnEncoding.clearOrder') }}</AppButton>
           </div>
-          <p class="mt-1 text-danger">{{ t('preprocess.columnEncoding.strays', 3, { named: { count: 3, values: 'unknown' } }) }} {{ t('preprocess.columnEncoding.strayValuesMore', { values: 'a, b', rest: 2 }) }}</p>
+          <!-- 실제 ColumnEncodingDialog: strayValuesMore는 strays의 {values}에 들어가는 조각이다(두 문장이 아니다) -->
+          <p class="mt-1 text-danger">{{ t('preprocess.columnEncoding.strays', 3, { named: { count: 3, values: t('preprocess.columnEncoding.strayValuesMore', { values: 'a, b', rest: 2 }) } }) }}</p>
           <!-- 목록은 높이 제한(max-h-96) 안에서 구르고, 머리(원래 값 → 숫자로 바꾼 값)는 상자 맨 위에 붙는다 -->
           <div class="mt-3 max-h-96 overflow-y-auto rounded-card border border-line">
             <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 font-bold text-ink-soft sm:gap-3" data-solid>
@@ -1217,11 +1284,11 @@ const seg = 'rounded-field px-3 py-1 font-bold'
             <ol class="flex flex-col divide-y divide-line">
               <li v-for="(v, i) in encShown" :key="v" class="flex h-12 items-center gap-2 px-3 sm:gap-3">
                 <span class="min-w-0 flex-1 truncate font-bold" :title="v">{{ v }}</span>
-                <span class="flex w-4 shrink-0 justify-center text-ink-faint sm:w-6" aria-hidden="true">→</span>
+                <span class="flex w-4 shrink-0 justify-center sm:w-6"><component :is="ACTION_ICONS.encodedAs" :size="16" class="text-ink-faint" aria-hidden="true" /></span>
                 <span class="w-16 shrink-0 text-center font-bold tabular-nums sm:w-24">{{ i }}</span>
                 <span class="flex w-24 shrink-0 justify-end">
-                  <AppButton variant="ghost" :label="t('common.moveUp')" :lock="lockFor('listTop', { index: i })" @click="moveOrder(i, -1)">↑</AppButton>
-                  <AppButton variant="ghost" :label="t('common.moveDown')" :lock="lockFor('listBottom', { index: i, count: encShown.length })" @click="moveOrder(i, 1)">↓</AppButton>
+                  <AppButton variant="ghost" :label="t('common.moveUp')" :lock="lockFor('listTop', { index: i })" @click="moveOrder(i, -1)"><component :is="ACTION_ICONS.moveUp" :size="18" aria-hidden="true" /></AppButton>
+                  <AppButton variant="ghost" :label="t('common.moveDown')" :lock="lockFor('listBottom', { index: i, count: encShown.length })" @click="moveOrder(i, 1)"><component :is="ACTION_ICONS.moveDown" :size="18" aria-hidden="true" /></AppButton>
                 </span>
               </li>
             </ol>
@@ -1236,10 +1303,10 @@ const seg = 'rounded-field px-3 py-1 font-bold'
     <details data-mock-strip class="mx-4 mb-4 rounded-panel border border-dashed border-line-strong bg-surface px-4 py-3 sm:mx-5">
       <summary class="cursor-pointer font-bold">목업 대조표 — 기존 화면의 항목이 목업 어디에 있나</summary>
       <ul class="mt-2 list-disc pl-5 text-ink-soft">
-        <li>데이터: 파일 선택·끌어 놓기 안내(① 없음) / 시트·첫 줄 열 이름·안내·취소·사용(② 파일 확인) / 파일명·행·열·인코딩(숫자 칸) / 데이터 교체 + 확인 대화상자 / 데이터 요약 = 열 카드(자료형·결측치·값 종류·값 예시·시각화) / 미리보기 + 이전·다음 쪽</li>
-        <li>전처리: 타깃·특성·특성 전체 선택·해제 / (i) 타깃·특성·자료형·결측치·값 종류·전처리(각 이름표 옆 — md 이상 표 머리, 좁은 폭 카드) / 열별 안내·특성 잠금(🔒 타깃) / 열별 효과(전처리 칸) / 열별 인코딩 + 변경 대화상자(상속·인코딩·순서·오름·내림·지우기·위·아래·적용) / 사용 가능 행 / 사용할 데이터 양·추출 행 수·추출 요약·범주 비율 유지 / 난수 씨앗·새로 만들기 / 테스트 데이터 분할·비율·범주 비율 유지 / 별도 파일: 선택·시트·첫 줄·취소·사용·교체·제거 / 결측치·스케일링·인코딩 + 각 (i)(선택지별 설명) / 결측치 안내 / 전처리 요약 전 항목 / 전처리 미리보기 + (i) 기준</li>
-        <li>학습: 타깃·특성 수 / 학습하기·멈추기 + 확인 대화상자·결과 보기 / 마지막 학습·실패 이유 / 학습 중 게이지 / 모델 선택 안내 / 유형 3 / 모델 9 + 잠김 이유 / 학습 환경 3 + 안내 + 잠김 이유 / 추가·중복 경고 / 추가한 모델: 예상 시간·환경·제거·하이퍼파라미터(접기)·범위·범위 밖 경고</li>
-        <li>아직 그림만: 열 시각화 대화상자(ChartDialog), 학습 실패 팝오버, 화면 떠날 때 확인 대화상자(학습 중 이동)</li>
+        <li>데이터: 파일 선택, 끌어 놓기 안내(① 없음, 단추는 과녁 안) / 시트, 첫 줄 열 이름, 안내, 취소, 사용(② 파일 확인) / 파일명, 행, 열, 인코딩(숫자 칸) / 데이터 교체 + 확인 대화상자 / 데이터 요약 표(이름 = 시각화 손잡이, 자료형, 결측치, 값 종류, 값 예시) / 미리보기 + 아래 이전, 다음 쪽</li>
+        <li>전처리: 행, 열 개수(숫자 칸) / 타깃, 특성(타깃 열은 켜진 채 잠김), 특성 전체 선택, 해제 / (i) 타깃, 특성, 자료형, 결측치, 값 종류, 전처리 / 열별 안내(행 전체 폭) / 열별 효과, 인코딩 변경 대화상자 / 특성 요약 네 상태, 타깃 규칙, 사용 가능 행 / 사용할 데이터 양(라디오), 추출 행 수, 추출 요약, 범주 비율 유지 / 난수 씨앗, 새로 만들기 / 테스트 데이터(라디오) 분할, 비율, 범주 비율 유지 / 별도 파일: 선택, 시트, 첫 줄, 취소, 사용, 교체, 제거, 사용 가능 행 / 결측치, 스케일링, 인코딩 + 각 (i) / 전처리 요약 / 전처리 미리보기 + (i) 기준</li>
+        <li>학습: 타깃, 학습에 사용하는 특성 수(숫자 칸) / 결과 보기, 학습하기, 멈추기 + 확인 대화상자 / 진행 문장, 게이지, 막힌 이유, 실패 팝오버, 마지막 학습(동작 바 자리) / 유형 3 / 모델(AppChoices) / 학습 환경 3(engineCost는 축 아래 한 줄) / 추가, 중복 안내 / 추가한 모델: 상태(도는 동안), 예상 시간, 환경, 제거, 하이퍼파라미터(접기), 범위, 범위 밖 경고</li>
+        <li>후보안(main에 없는 것): redesign-candidates/steps-tabular/</li>
       </ul>
     </details>
   </div>

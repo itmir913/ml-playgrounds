@@ -1,0 +1,45 @@
+type Tool = 'histogram' | 'box' | 'bar' | 'scatter'
+const tool = ref<Tool>('histogram')
+/** 열 종류에 맞지 않는 차트는 잠그고 이유를 단다 */
+const tools = computed(() => [
+  { id: 'histogram' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
+  { id: 'box' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
+  { id: 'bar' as Tool, block: chartKind.value === 'categorical' ? null : 'needsCategorical' },
+  { id: 'scatter' as Tool, block: chartKind.value === 'numeric' ? null : 'needsNumeric' },
+])
+const chartEmpty = computed(() => chartColumn.value === 'memo')
+const bins = ref(12)
+const binText = ref('12')
+const binBad = computed(() => !/^\d+$/.test(binText.value) || Number(binText.value) < 1 || Number(binText.value) > 50)
+<!-- … template … -->
+          <div class="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
+            <button
+              v-for="one in tools"
+              :key="one.id"
+              type="button"
+              data-kind="choice" :class="[choice, 'items-center font-bold', one.block ? locked : one.id === tool ? on : off]"
+              :aria-disabled="one.block !== null"
+              @click="one.block === null && (tool = one.id)"
+            >
+              <span v-if="one.block" class="flex items-center gap-1 text-ink-soft"><span aria-hidden="true">🔒</span>{{ t(`data.charts.blocked.${one.block}`) }}</span>
+              <svg viewBox="0 0 24 16" class="h-5 w-8" aria-hidden="true">
+                <g v-if="one.id === 'histogram'" class="fill-chart-2"><rect x="1" y="9" width="5" height="7" /><rect x="7" y="3" width="5" height="13" /><rect x="13" y="6" width="5" height="10" /><rect x="19" y="11" width="4" height="5" /></g>
+                <g v-else-if="one.id === 'box'" class="stroke-chart-2" fill="none" stroke-width="1.5"><path d="M2 8h4M18 8h4" /><rect x="6" y="3" width="12" height="10" /><path d="M11 3v10" /></g>
+                <g v-else-if="one.id === 'bar'" class="fill-chart-1"><rect x="1" y="2" width="6" height="14" /><rect x="9" y="6" width="6" height="10" /><rect x="17" y="10" width="6" height="6" /></g>
+                <g v-else class="fill-chart-3"><circle cx="4" cy="12" r="1.8" /><circle cx="9" cy="8" r="1.8" /><circle cx="14" cy="9" r="1.8" /><circle cx="20" cy="3" r="1.8" /></g>
+              </svg>
+              {{ t(`data.charts.${one.id}.name`) }}
+            </button>
+          </div>
+
+          <!-- 차트마다의 조작 -->
+          <div v-if="!chartEmpty && tool === 'histogram'" class="flex flex-col gap-2">
+            <label class="flex flex-col gap-1">
+              <span class="font-bold text-ink-soft">{{ t('data.charts.histogram.binCount') }}</span>
+              <span class="flex gap-2"><input v-model="binText" :class="input" class="w-20" inputmode="numeric" /><AppButton variant="secondary" @click="!binBad && (bins = Number(binText))">{{ t('data.charts.histogram.binApply') }}</AppButton></span>
+              <span class="text-ink-soft">{{ t('data.charts.histogram.binRange', { min: 1, max: 50 }) }}</span>
+            </label>
+            <p v-if="binBad" class="text-caution">{{ t('data.charts.histogram.binInvalid', { min: 1, max: 50 }) }}</p>
+            <AppButton variant="subtle" @click="binText = '12'; bins = 12">{{ t('data.charts.histogram.binAuto') }}</AppButton>
+            <label class="flex items-center gap-2"><input v-model="logScale" type="checkbox" class="size-4 accent-brand" /><span class="font-bold">{{ t('data.charts.histogram.logScale') }}</span></label>
+          </div>

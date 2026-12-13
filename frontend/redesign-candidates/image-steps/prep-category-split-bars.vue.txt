@@ -1,0 +1,10 @@
+          <!-- 범주별 나뉨을 그림으로. 범주가 많아도 판을 밀어내지 않게 높이를 묶고 굴린다. -->
+          <ul class="grid max-h-60 gap-1 overflow-y-auto">
+            <li v-for="c in categories" :key="c.name" class="flex items-center gap-2">
+              <span class="w-14 truncate text-ink-soft">{{ c.name }}</span>
+              <span class="flex h-3 grow overflow-hidden rounded-full" aria-hidden="true">
+                <span class="bg-chart-2" :style="{ flex: c.count - Math.round((c.count * ratio) / 100) }" />
+                <span class="bg-chart-5" :style="{ flex: Math.round((c.count * ratio) / 100) }" />
+              </span>
+            </li>
+          </ul>

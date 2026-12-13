@@ -4,10 +4,10 @@
  *
  * 옮긴 것: views/preprocess/ImagePrepPanel·ImagePrepContext, 그리고 그 판에 끼는
  * PreprocessView의 분할 비율·난수 씨앗 자리. 문구는 실제 로케일 키, 값은 지어낸 것이다.
- * 할 일은 실제 등록부(`stepTasks('preprocess', …, 'image')`)를 가짜 사실로 부른다 — 범주가 있으면 끝난다.
+ * 사진 전처리에는 할 일이 없다(main `ImagePrepPanel` — 할 일 목록에 안 올린다). 그래서 할 일 카드도 없다.
  * 실제 화면에 다음 단계로 가는 단추가 없으므로 결론 단추도 두지 않는다(단계 이동은 셸의 단계 바가 한다).
  */
-import { fact, panel, empty, drop, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, dialogBox, inner } from './looks'
+import { fact, panel, empty, drop, dashedIdle, showToasts, type ToastExample, cardTitle, dialogBox, inner, factValue } from './looks'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -17,7 +17,6 @@ import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import { lockFor } from '@/locks'
 import { stratifyBlockFor } from '@/ml/selection'
-import { NO_FACTS, stepTasks } from '@/router/steps'
 import MockStepFrame from './MockStepFrame.vue'
 
 const { t } = useI18n()
@@ -68,22 +67,16 @@ const stratifyReason = computed(() => {
   return block === null ? null : t(`client.${block.code}`, block.params ?? {})
 })
 const seed = ref(2938743733)
+/** 층화 칸은 잠길 수 있는 입력이라 바꾼 뒤 DOM을 저장된 값에 맞춰 되돌린다(`ui-rules` 잠기는 입력). */
+function onStratify(event: Event): void {
+  stratify.value = !stratify.value
+  ;(event.target as HTMLInputElement).checked = stratify.value
+}
 const experimentCount = 3
 
-const tasks = computed(() =>
-  stepTasks(
-    'preprocess',
-    { ...NO_FACTS, datasetReady: true, targetChosen: !noCategories.value, featuresChosen: true },
-    state.value === 'clustering' ? 'clustering' : 'classification',
-    'image',
-  ),
-)
-
-const testCount = computed(() => (state.value === 'holdout' ? Math.round((photos * ratio.value) / 100) : state.value === 'clustering' ? 0 : testPhotos))
-const trainCount = computed(() => (state.value === 'holdout' ? photos - testCount.value : photos))
 
 const seg = 'rounded-field px-3 py-1 font-bold'
-const dialog = `fixed inset-0 z-50 m-auto w-[min(32rem,90vw)] ${dialogBox}`
+const dialog = `fixed inset-0 z-50 m-auto w-11/12 max-w-lg ${dialogBox}`
 
 /* ── 알림 예시 — 실제 화면이 `toasts.push`로 띄우는 인자 그대로, 셸의 진짜 AppToast가 그린다 ── */
 const toastExamples: ToastExample[] = [
@@ -114,8 +107,10 @@ const toastExamples: ToastExample[] = [
 
     <div v-if="state === 'unsupported'" class="flex flex-col gap-5 p-4 sm:p-5">
       <div data-kind="empty" :class="[empty, dashedIdle]">
-      <p class="font-bold">{{ t('data.unsupportedKind') }}</p>
-      <p class="max-w-prose text-ink-soft">{{ t('data.unsupportedKindNext') }}</p>
+      <div>
+        <p class="font-bold">{{ t('data.unsupportedKind') }}</p>
+        <p class="max-w-prose text-ink-soft">{{ t('data.unsupportedKindNext') }}</p>
+      </div>
     </div>
     </div>
 
@@ -123,30 +118,17 @@ const toastExamples: ToastExample[] = [
       v-else
       :title="t('steps.preprocess.label')"
       :purpose="t('steps.preprocess.image.purpose')"
-      :tasks="tasks"
     >
 
-      <!-- ② 숫자 칸 — ImagePrepContext의 사진·범주 + 나뉜 결과 -->
+      <!-- ② 숫자 칸 — ImagePrepContext의 사진·범주(main 머리 문맥과 같은 둘) -->
       <template #facts>
         <div data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ t('meta.image.photos') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('meta.image.countUnit', photos) }}</dd>
+          <dd :class="factValue">{{ t('meta.image.countUnit', photos) }}</dd>
         </div>
         <div data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ t('meta.image.categories') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('meta.countUnit', categories.length) }}</dd>
-        </div>
-        <!-- 글 대신 그림: 훈련/테스트로 나뉜 막대 -->
-        <div data-kind="fact" :class="fact" class="col-span-2">
-          <dt class="text-ink-soft">{{ t('preprocess.testDataTitle') }}</dt>
-          <dd class="mt-2 flex h-6 overflow-hidden rounded-field" aria-hidden="true">
-            <span class="bg-chart-2" :style="{ flex: trainCount }" />
-            <span v-if="testCount" class="bg-chart-5" :style="{ flex: testCount }" />
-          </dd>
-          <dd class="mt-2 flex justify-between tabular-nums">
-            <span>{{ t('meta.image.countUnit', trainCount) }}</span>
-            <span v-if="testCount">{{ t('meta.image.countUnit', testCount) }}</span>
-          </dd>
+          <dd :class="factValue">{{ t('meta.countUnit', categories.length) }}</dd>
         </div>
       </template>
 
@@ -157,81 +139,72 @@ const toastExamples: ToastExample[] = [
           <p class="mt-1 text-ink-soft">{{ t(state === 'clustering' ? 'preprocess.testDataClustering' : 'preprocess.testDataLead') }}</p>
         </div>
 
-        <!-- 양자택일 — 고르는 카드 둘 -->
-        <div v-if="state !== 'clustering'" class="grid gap-3 md:grid-cols-2" role="radiogroup">
-          <button type="button" role="radio" :aria-checked="state === 'holdout'" data-kind="choice" :class="[choice, state === 'holdout' ? on : off]" class="break-keep" @click="state === 'providedLoaded' ? (removing = true) : (state = 'holdout')">
-            <svg viewBox="0 0 60 16" class="h-5 w-16" aria-hidden="true"><rect width="46" height="16" rx="2" class="fill-chart-2" /><rect x="48" width="12" height="16" rx="2" class="fill-chart-5" /></svg>
-            <span class="font-bold">{{ t('preprocess.testDataHoldout') }}</span>
-            <span class="text-ink-faint">{{ t('preprocess.testDataImageHoldoutNote') }}</span>
-          </button>
-          <button type="button" role="radio" :aria-checked="state !== 'holdout'" data-kind="choice" :class="[choice, state !== 'holdout' ? on : off]" class="break-keep" @click="state === 'holdout' && (state = 'provided')">
-            <svg viewBox="0 0 60 16" class="h-5 w-16" aria-hidden="true"><rect width="60" height="16" rx="2" class="fill-chart-2" /></svg>
-            <span class="font-bold">{{ t('preprocess.testDataImageProvided') }}</span>
-            <span class="text-ink-faint">{{ t('preprocess.testDataImageProvidedNote') }}</span>
-          </button>
-        </div>
-
-        <!-- ① 분할: 비율·층화 -->
-        <div v-if="state === 'holdout'" data-kind="inner" :class="inner" class="bg-surface-sunken">
-          <label class="flex flex-wrap items-center gap-3">
-            <span class="font-bold">{{ t('preprocess.testSize') }}</span>
-            <input v-model.number="ratio" type="range" min="5" max="50" step="5" class="grow accent-brand" />
-            <span class="w-12 text-right font-bold tabular-nums">{{ ratio }}%</span>
+        <!-- 양자택일 — main처럼 진짜 라디오(name="image-test-data-choice"). 각 갈래의 딸림 내용은 그 라디오 바로 아래다. 군집화면 갈래가 없다 -->
+        <div v-if="state !== 'clustering'" class="-mt-1 flex flex-col gap-3" :class="state === 'holdout' ? '-mb-1' : ''">
+          <label class="flex cursor-pointer items-start gap-2 break-keep">
+            <input type="radio" name="image-test-data-choice" class="mt-1 size-4 shrink-0 accent-brand" :checked="state === 'holdout'" @change="state === 'providedLoaded' ? (removing = true) : (state = 'holdout')" />
+            <span class="flex flex-col">
+              <span class="font-bold">{{ t('preprocess.testDataHoldout') }}</span>
+              <span class="text-ink-soft">{{ t('preprocess.testDataImageHoldoutNote') }}</span>
+            </span>
           </label>
-          <p class="text-ink-soft break-keep">{{ t('preprocess.testSizeNote') }}</p>
-          <div>
-            <label class="flex cursor-pointer items-center gap-2">
-              <AppInput type="checkbox" class="size-4 shrink-0 accent-brand" :checked="stratify" :lock="stratifyLock" @change="stratify = !stratify" />
-              <span class="font-bold">{{ t('preprocess.stratify') }}</span>
-            </label>
-            <!-- 이유 없이 회색이면 고장으로 보인다(ImagePrepPanel 그대로) -->
-            <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
-          </div>
-          <!-- 범주별 나뉨을 그림으로. 범주가 많아도 판을 밀어내지 않게 높이를 묶고 굴린다. -->
-          <ul class="grid max-h-60 gap-1 overflow-y-auto">
-            <li v-for="c in categories" :key="c.name" class="flex items-center gap-2">
-              <span class="w-14 truncate text-ink-soft">{{ c.name }}</span>
-              <span class="flex h-3 grow overflow-hidden rounded-full" aria-hidden="true">
-                <span class="bg-chart-2" :style="{ flex: c.count - Math.round((c.count * ratio) / 100) }" />
-                <span class="bg-chart-5" :style="{ flex: Math.round((c.count * ratio) / 100) }" />
-              </span>
-            </li>
-          </ul>
-        </div>
 
-        <!-- ② 별도 사진: 올리기 전 -->
-        <div v-else-if="state === 'provided'" class="flex flex-col gap-3">
-          <p v-if="noCategories" class="text-caution">{{ t(`client.${'TEST_IMAGES_NEED_CATEGORIES'}`) }}</p>
-          <div
-            data-kind="drop" :class="[drop, 'transition-colors', dragging ? 'border-brand bg-brand-soft' : dashedIdle]"
-            @dragover.prevent="dragging = true"
-            @dragleave="dragging = false"
-            @drop.prevent="dragging = false; attaching = true"
-          >
-            <!-- 폴더 이름 = 범주 이름을 그림으로 -->
-            <div class="flex flex-wrap justify-center gap-3" aria-hidden="true">
-              <span v-for="c in categories" :key="c.name" class="flex flex-col items-center gap-1">
-                <svg viewBox="0 0 40 32" class="h-8 w-10"><path d="M2 6h14l4 4h18v20H2z" :class="c.fill" /></svg>
-                <span class="text-ink-soft">{{ c.name }}</span>
-              </span>
+          <!-- ① 분할: 비율·층화 -->
+          <div v-if="state === 'holdout'" data-kind="inner" :class="inner" class="ml-6 bg-surface-sunken">
+            <!-- 나눌 비율 — 실제 PreprocessView #split-ratio 그대로(두 목업 같은 마크업). 글로 시작해 위 반행간 상쇄 -->
+            <div class="-mt-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h4 class="font-bold text-ink-soft">{{ t('preprocess.testSize') }}</h4>
+                <output class="font-bold tabular-nums">{{ ratio }}%</output>
+              </div>
+              <input v-model.number="ratio" type="range" min="5" max="50" step="5" class="mt-1.5 w-full max-w-lg accent-brand" :aria-label="t('preprocess.testSize')" />
+              <p class="mt-1 text-ink-soft">{{ t('preprocess.testSizeNote') }}</p>
             </div>
-            <div>
-              <p class="font-bold">{{ t('preprocess.testImagesDrop') }}</p>
-              <p class="mt-1 text-ink-soft">{{ t('preprocess.testImagesDropNote') }}</p>
-            </div>
-            <div class="flex flex-wrap justify-center gap-2">
-              <AppButton variant="secondary" @click="attaching = true">{{ t('preprocess.testImagesAddFolder') }}</AppButton>
-              <AppButton variant="secondary" @click="attaching = true">{{ t('preprocess.testImagesAdd') }}</AppButton>
-              <AppButton v-if="reading" variant="secondary" @click="reading = false">{{ t('common.cancel') }}</AppButton>
+            <div :class="stratifyReason ? '' : '-mb-1'">
+              <label class="flex cursor-pointer items-center gap-2">
+                <AppInput type="checkbox" class="size-4 shrink-0 accent-brand" :checked="stratify" :lock="stratifyLock" @change="onStratify" />
+                <span class="font-bold">{{ t('preprocess.stratify') }}</span>
+              </label>
+              <!-- 이유 없이 회색이면 고장으로 보인다(ImagePrepPanel 그대로) -->
+              <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
             </div>
           </div>
-        </div>
 
-        <!-- ③ 별도 사진: 올림 -->
-        <div v-else-if="state === 'providedLoaded'" class="flex flex-wrap items-center gap-3">
-          <div class="flex min-w-0 items-center gap-3"><span class="flex shrink-0 gap-1" aria-hidden="true"><span v-for="c in categories" :key="c.name" class="size-6 rounded-sm" :class="c.soft" /></span>
-          <p class="text-ink-soft">{{ t('preprocess.testImagesUsing', { count: testPhotos }) }}</p></div>
-          <AppButton variant="secondary" class="ml-auto" @click="removing = true">{{ t('preprocess.testImagesRemove') }}</AppButton>
+          <!-- -mt-2: 글 → 글은 gap + 두 반행간(4 + 4)이라 라디오 사이가 20으로 보였다 — 분할 상자가 사이에 서지 않을 때 보이는 간격 12 -->
+          <label class="flex cursor-pointer items-start gap-2 break-keep" :class="state === 'holdout' ? '' : '-mt-2'">
+            <input type="radio" name="image-test-data-choice" class="mt-1 size-4 shrink-0 accent-brand" :checked="state !== 'holdout'" @change="state = 'provided'" />
+            <span class="flex flex-col">
+              <span class="font-bold">{{ t('preprocess.testDataImageProvided') }}</span>
+              <span class="text-ink-soft">{{ t('preprocess.testDataImageProvidedNote') }}</span>
+            </span>
+          </label>
+
+          <!-- ② 별도 사진: 올리기 전 -->
+          <div v-if="state === 'provided'" class="-mt-2 ml-6 flex flex-col gap-3 pt-1">
+            <p v-if="noCategories" class="text-caution">{{ t(`client.${'TEST_IMAGES_NEED_CATEGORIES'}`) }}</p>
+            <div
+              data-kind="drop" :class="[drop, 'transition-colors', dragging ? 'border-brand bg-brand-soft' : dashedIdle]"
+              @dragover.prevent="dragging = true"
+              @dragleave="dragging = false"
+              @drop.prevent="dragging = false; attaching = true"
+            >
+              <div>
+                <p class="font-bold">{{ t('preprocess.testImagesDrop') }}</p>
+                <p class="mt-1 text-ink-soft">{{ t('preprocess.testImagesDropNote') }}</p>
+              </div>
+              <div class="flex flex-wrap justify-center gap-2">
+                <AppButton variant="secondary" @click="attaching = true">{{ t('preprocess.testImagesAddFolder') }}</AppButton>
+                <AppButton variant="secondary" @click="attaching = true">{{ t('preprocess.testImagesAdd') }}</AppButton>
+                <AppButton v-if="reading" variant="secondary" @click="reading = false">{{ t('common.cancel') }}</AppButton>
+              </div>
+            </div>
+          </div>
+
+          <!-- ③ 별도 사진: 올림 -->
+          <div v-else-if="state === 'providedLoaded'" class="-mt-1 ml-6 flex flex-col items-start gap-3">
+            <p class="-my-1 text-ink-soft">{{ t('preprocess.testImagesUsing', { count: testPhotos }) }}</p>
+            <AppButton variant="secondary" @click="removing = true">{{ t('preprocess.testImagesRemove') }}</AppButton>
+          </div>
         </div>
 
         <!-- ④ 군집화인데 사진이 올라와 있음 -->
@@ -240,26 +213,19 @@ const toastExamples: ToastExample[] = [
           <p class="text-ink-soft">{{ t('preprocess.testImagesClustering') }}</p>
           <AppButton variant="secondary" class="self-start" @click="removing = true">{{ t('preprocess.testImagesRemove') }}</AppButton>
         </div>
+
+        <!-- 난수 씨앗 — 실제 PreprocessView 공유 블록 그대로(두 목업 같은 마크업). 값은 읽기 전용, 바꾸는 길은 [새로 만들기] → 확인창.
+             글로 시작해 위 반행간을 상쇄한다(보이는 간격, 소유자 결정) -->
+        <div class="-mt-1">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h4 class="font-bold text-ink-soft">{{ t('preprocess.randomState') }}</h4>
+            <span class="tabular-nums">{{ seed }}</span>
+          </div>
+          <p class="mt-1 text-ink-soft">{{ t('preprocess.randomStateNote') }}</p>
+          <AppButton class="mt-2" variant="secondary" @click="reseeding = true">{{ t('preprocess.reseed') }}</AppButton>
+        </div>
       </section>
 
-      <!--
-        ④ 세부 — 난수 씨앗. 실제(PreprocessView)처럼 **펼쳐 둔 자리에 읽기 전용 값**이고, 바꾸는 길은
-        [새로 만들기] → 확인창 하나다. 손으로 고쳐 넣는 칸은 없다.
-      -->
-      <template #details>
-        <section data-kind="panel" :class="panel">
-          <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <h3 :class="cardTitle">{{ t('preprocess.randomState') }}</h3>
-            <!-- 값을 그림으로: 씨앗 한 알 + 숫자 -->
-            <span class="flex items-center gap-2 rounded-field bg-surface-sunken px-3 py-1">
-              <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><ellipse cx="8" cy="9" rx="4.5" ry="6" class="fill-chart-3" /><path d="M8 3v12" class="stroke-surface" stroke-width="1.2" /></svg>
-              <span class="font-bold tabular-nums">{{ seed }}</span>
-            </span>
-            <AppButton variant="secondary" class="ml-auto" @click="reseeding = true">{{ t('preprocess.reseed') }}</AppButton>
-          </div>
-          <p class="text-ink-soft break-keep">{{ t('preprocess.randomStateNote') }}</p>
-        </section>
-      </template>
     </MockStepFrame>
 
     <dialog v-if="attaching" open :class="dialog" data-solid>

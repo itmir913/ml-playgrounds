@@ -2,10 +2,11 @@
 /**
  * 목업 — 교사용 점검 화면의 새 디자인 (#52). 앱 코드가 아니다. 개발 서버에서만 라우트가 선다.
  *
- * 점검은 단계가 아니라 교사 도구지만 같은 틀(`MockStepFrame`)을 쓴다. 할 일 등록부가 없으니
- * `done`/`task`만 주고, 결론 단추는 채점 자료 다운로드다. 나머지 동작 바는 본문 판으로 내렸다.
+ * 점검은 단계가 아니라 교사 도구라 할 일 카드가 없다(APPROVED.md "2026-12-14 새벽"). 단추는 main의
+ * 동작 바 그대로 틀의 `#actions`에 선다(좁은 폭은 엄지 바). 판정·진행·사유 표시는 main과 같은 뜻이다.
+ * main에 없던 개선안은 `redesign-candidates/inspect-portfolio/`에 보관했다.
  *
- * **기존 화면의 항목을 하나도 빼지 않는다.** 원본: views/InspectView.vue + views/inspect/**.
+ * 원본: views/InspectView.vue + views/inspect/**.
  *   머리(제목·안내·CSV 경고·파일 n/m 배지) · 빈 상태(폴더/파일 고르기, 끌어 놓기)
  *   동작 바(폴더 선택 · mlpx 파일 선택 · 마감일 설정 팝오버 · 멈추기 · 포트폴리오 다운로드 · 채점 자료 다운로드)
  *   같은 프로젝트 요약 문장 · 명렬 표(정렬 머리 · 같은 프로젝트 배지 · 상태 · 마감 판정)
@@ -14,20 +15,28 @@
  *     포트폴리오 모드: 완성본 / 빈 상태
  * 값은 지어낸 것이고 학생 이름은 가짜다.
  */
-import { fact, panel, empty, dashedIdle, choice, on, off, showToasts, type ToastExample, cardTitle, cardHead, inner } from './looks'
-import { computed, ref } from 'vue'
+import { fact, panel, empty, dashedIdle, showToasts, type ToastExample, cardTitle, cardHead, inner, factValue } from './looks'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import './glass.css'
 
+import MockChangeList from './MockChangeList.vue'
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
+import AppTable from '@/components/AppTable.vue'
 import AppPopover from '@/components/AppPopover.vue'
 import TermPopover from '@/components/TermPopover.vue'
 import ProjectSummary from '@/components/ProjectSummary.vue'
 import FlowOpenButton from '@/components/flow/FlowOpenButton.vue'
 import { ACTION_ICONS, STEP_ICONS } from '@/icons'
-import { issueBusyLock, lockFor } from '@/locks'
+import { lockFor } from '@/locks'
+import { useWork } from '@/composables/useWork'
+import { errorMessageKey, type ClientErrorCode } from '@/errors'
+import type { Experiment } from '@/project/schema'
+import ExperimentList from '@/views/results/ExperimentList.vue'
+import PortfolioPanel from '@/views/inspect/PortfolioPanel.vue'
 import MockStepFrame from './MockStepFrame.vue'
 import { flowMockFile } from './flowFiles'
 
@@ -71,7 +80,6 @@ const roster = computed<Row[]>(() => [
   { label: '1반_05.mlpx', id: '', name: '', project: '', experiments: 0, runs: 0, state: state.value === 'unreadable' ? 'unreadable' : state.value === 'reading' ? 'reading' : 'read', dataType: 'tabular', same: '', late: false },
 ])
 const readCount = computed(() => roster.value.filter((r) => r.state === 'read').length)
-const lateCount = computed(() => roster.value.filter((r) => r.late).length)
 const sameCount = computed(() => roster.value.filter((r) => r.same !== '').length)
 
 /**
@@ -97,13 +105,26 @@ const COLUMNS = computed<Column[]>(() => {
 const foldOf = (c: Column): string => c.fold ?? (c.wide ? 'hidden md:table-cell' : '')
 
 /** 실제처럼 채점·포트폴리오 묶기 중에는 둘 다 `busyLock`으로 잠긴다. */
-const busyLock = computed(() => issueBusyLock(grading.value || bundling.value))
+const { lock: busyLock, start: startWork, retire } = useWork()
+let job: ReturnType<typeof startWork> | null = null
+/** 채점·묶기 둘 다 같은 `useWork`의 일이다 — 하나라도 돌면 잠기고 둘 다 끝나면 풀린다. */
+function setBusy(g: boolean, b: boolean): void {
+  grading.value = g
+  bundling.value = b
+  if (g || b) job ??= startWork()
+  else if (job !== null) {
+    job.done()
+    job = null
+  }
+}
+onBeforeUnmount(retire)
 /** 재실행 대조: 다른 실험을 대조 중이면 [대조 시작]이 잠긴다(실제 `startLock`). 실패 문장은 `failure`. */
 const comparingOther = ref(false)
 const startLock = computed(() => lockFor('reproduceComparing', { comparingOther: comparingOther.value }))
 const reproFailure = ref(false)
 /** 요약은 실제 `ProjectSummary`에 가짜 ProjectFile을 넘겨 그린다(대시보드의 FlowCard와 같은 방식). */
-const summaryFile = computed(() => flowMockFile(opened.value?.dataType === 'image' ? 'image' : 'done'))
+const SUMMARY_STATE = { tabular: 'done', image: 'image' } as const
+const summaryFile = computed(() => flowMockFile(SUMMARY_STATE[opened.value?.dataType ?? 'tabular']))
 /** 점수 표의 줄을 누르면 그 모델의 상세(RunDetail)로 간다 — 실제 ExperimentDetail의 `pickRun`. */
 const pickedRun = ref('decision_tree')
 const sort = ref('label')
@@ -132,13 +153,23 @@ const sameLine = computed(() =>
   sameCount.value === roster.value.length ? t('inspect.sameProjectAll', { files: sameCount.value }) : t('inspect.sameProjectSummary', { files: sameCount.value }),
 )
 
-const experiments = [
-  { id: 'e4', order: 4, startedAt: '2026. 12. 13. 오전 10:34', score: '93.3%' as string | null },
-  { id: 'e3', order: 3, startedAt: '2026. 12. 13. 오전 10:21', score: null },
-  { id: 'e2', order: 2, startedAt: '2026. 12. 13. 오전 10:09', score: '86.7%' },
-  { id: 'e1', order: 1, startedAt: '2026. 12. 13. 오전 10:02', score: '80.0%' },
-]
+/** 실험 기록은 main의 ExperimentList에 가짜 실험 넷(파일 순서)을 넘겨 그린다. */
+const experiments = computed<Experiment[]>(() => {
+  const one = flowMockFile('done').document.runs.experiments[0]
+  return one ? ['e1', 'e2', 'e3', 'e4'].map((id) => ({ ...one, id })) : []
+})
 const picked = ref('e4')
+/** 포트폴리오 모드는 main의 PortfolioPanel에 가짜 파일을 넘긴다 — 글이 있으면 완성본, 없으면 그 부품의 빈 상태. */
+const portfolioFile = computed(() => {
+  const file = flowMockFile('done')
+  const p = file.document.portfolio
+  p.template.sections = [
+    { id: 's1', title: t('portfolio.firstSection'), description: '- 어떤 **문제**를 풀었나요?' },
+    { id: 's2', title: '모델을 비교해 보니' },
+  ]
+  p.answers = portfolioWritten.value ? { s1: '붓꽃 데이터로 품종을 분류했습니다.', old: '예전 양식에 적었던 글입니다.' } : {}
+  return file
+})
 const reproRows = [
   { algorithm: 'decision_tree', status: 'REPRODUCED', diff: 0, flipped: 0, rulesChanged: false, appOutdated: false },
   { algorithm: 'knn', status: 'NOT_REPRODUCED', diff: -0.033, flipped: 1, rulesChanged: false, appOutdated: false },
@@ -152,10 +183,15 @@ const changedEntries = [
   { path: 'notes.txt', state: 'ADDED' },
   { path: 'portfolio/document.md', state: 'REMOVED' },
 ]
-const sections = [
-  { title: '무엇을 했나요', answer: '붓꽃 데이터로 품종을 분류했습니다.' },
-  { title: '모델을 비교해 보니', answer: '' },
-]
+
+/** 내려받는 파일 이름 — main은 화면에 쓰지 않고 다운로드 이름으로만 쓴다(`downloadBlob`). 목업은 내려받지 않는다. */
+const DOWNLOAD_NAMES = ['inspect.gradingName', 'inspect.bundleName'] as const
+void DOWNLOAD_NAMES
+/** 못 연 줄의 사유 — main `reasonOf`와 같이 코드를 화면이 문장으로 바꾼다(CLAUDE.md §1.4). */
+const unreadableCode: ClientErrorCode = 'PROJECT_FILE_NOT_ZIP'
+function reasonOf(code: ClientErrorCode): string {
+  return t(errorMessageKey(code))
+}
 
 const input = 'w-full rounded-field border border-line-strong bg-surface px-3 py-2'
 const seg = 'rounded-field px-3 py-1 font-bold'
@@ -166,6 +202,8 @@ const toastExamples = computed<ToastExample[]>(() => [
   // [다시 학습]이 거절될 때 — 실제는 첫 거절 이유가 토스트로 뜬다
   ['caution', 'inspect.comparingOtherRefused'],
   ['caution', 'inspect.engineVersionFallback', { stored: '1.5.2', used: '1.6.1' }],
+  // mlpx가 하나도 없는 폴더를 열었을 때 — 본문 패널이 아니라 알림이다(실제 InspectView)
+  ['caution', 'inspect.noProjectFiles', { count: 7 }],
 ])
 </script>
 
@@ -184,73 +222,20 @@ const toastExamples = computed<ToastExample[]>(() => [
       <button type="button" :class="[seg, 'text-ink-soft']" @click="portfolioWritten = !portfolioWritten">글 {{ portfolioWritten ? '있음' : '없음' }}</button>
       <button type="button" :class="[seg, comparingOther ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="comparingOther = !comparingOther">다른 실험 대조 중</button>
       <button type="button" :class="[seg, reproFailure ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="reproFailure = !reproFailure">대조 실패</button>
-      <button type="button" :class="[seg, 'text-ink-soft']" @click="grading = !grading">채점 묶는 중</button>
-      <button type="button" :class="[seg, 'text-ink-soft']" @click="bundling = !bundling">포트폴리오 묶는 중</button>
+      <button type="button" :class="[seg, 'text-ink-soft']" @click="setBusy(!grading, bundling)">채점 묶는 중</button>
+      <button type="button" :class="[seg, 'text-ink-soft']" @click="setBusy(grading, !bundling)">포트폴리오 묶는 중</button>
       <button type="button" :class="[seg, silhouetteNote ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="silhouetteNote = !silhouetteNote">실루엣 표본 안내</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="showToasts(toastExamples)">알림 예시</button>
       <!-- 전부 켬: 이 화면에서 동시에 켤 수 있는 조건부(문구·경고·잠김 이유·배지·진행 막대 등)를 다 켠다. 배타적인 분기는 가장 긴 쪽 -->
-      <button type="button" :class="[seg, 'text-ink-soft']" @click="hasExperiment = true; portfolioWritten = true; comparingOther = true; reproFailure = true; grading = true; bundling = true; silhouetteNote = true">전부 켬</button>
+      <button type="button" :class="[seg, 'text-ink-soft']" @click="hasExperiment = true; portfolioWritten = true; comparingOther = true; reproFailure = true; setBusy(true, true); silhouetteNote = true">전부 켬</button>
     </div>
 
     <!--
-      점검은 단계가 아니라 교사 도구라 할 일 등록부가 없다 — `done`/`task`만 준다.
-      결론 단추는 "채점 자료 다운로드"(소유자 확정). 보조는 포트폴리오 다운로드, 묶는 중에는 멈추기.
+      할 일 카드 없음(교사 도구). 단추는 main 동작 바 그대로: 기본 자리에 명렬을 채우는 것, 끝에 결론.
+      [멈추기]는 main처럼 채점 자료를 묶는 동안에만 앞에 더해진다. 진행은 단추 글자가 말한다(main에 막대 없음).
     -->
-    <MockStepFrame
-      thumb-below
-      below-min="min-h-61.5"
-      :title="t('inspect.title')"
-      :purpose="t('inspect.lead')"
-      :done="false"
-      :task="state === 'empty' ? t('inspect.emptyReason') : t('inspect.grading')"
-    >
-      <template #actions>
-        <template v-if="state === 'empty'">
-          <AppButton variant="secondary"><component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />{{ t('inspect.pickFiles') }}</AppButton>
-          <AppButton><component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />{{ t('inspect.pickFolder') }}</AppButton>
-        </template>
-        <template v-else>
-          <!-- 실제처럼 셋이 함께 선다: 멈추기는 더해지고, 다운로드 둘은 묶는 동안 `busyLock`으로 잠긴다 -->
-          <!-- 멈추기 자리는 늘 잡아 둔다(묶기 시작·끝에 단추 줄이 움직이지 않게). 쉬는 동안은 보이지도 눌리지도 않는다 -->
-          <AppButton variant="secondary" :class="grading || bundling ? '' : 'invisible'" @click="grading = false; bundling = false">{{ t('train.stop') }}</AppButton>
-          <AppButton variant="secondary" :lock="busyLock">
-            <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
-            {{ bundling ? t('inspect.bundling', { done: 2, total: roster.length }) : t('inspect.bundle') }}
-          </AppButton>
-          <AppButton :lock="busyLock">
-            <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
-            {{ grading ? t('inspect.bundling', { done: 3, total: roster.length }) : t('inspect.grading') }}
-          </AppButton>
-        </template>
-      </template>
-
-      <!-- ② 한눈 요약 -->
-      <template v-if="state !== 'empty'" #facts>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('inspect.submissions') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('inspect.readOf', { read: readCount, total: roster.length }) }}</dd>
-          <div class="mt-2 h-1.5 overflow-hidden rounded-pill bg-surface"><div class="h-full rounded-pill bg-brand" :style="{ width: `${(readCount / roster.length) * 100}%` }" /></div>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('inspect.sameProjectColumn') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="sameCount ? 'text-caution' : ''">{{ sameCount }}</dd>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('inspect.deadline.late') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="lateCount ? 'text-danger' : ''">{{ deadlineOn ? lateCount : '–' }}</dd>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('inspect.unreadable') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="state === 'unreadable' ? 'text-danger' : ''">{{ state === 'unreadable' ? 1 : 0 }}</dd>
-        </div>
-      </template>
-
-    <!-- CSV 경고(원본 StepHeader의 안내) -->
-    <p class="flex items-center gap-2 text-caution break-keep"><span aria-hidden="true">⚠</span>{{ t('inspect.csvFormulaCaution') }}</p>
-
-    <!-- 명렬을 채우는 것 · 마감일 — 엄지 바에서 내린 동작 바의 나머지 -->
-    <section v-if="state !== 'empty'" data-kind="panel" :class="panel">
-      <div class="flex flex-wrap items-center gap-3">
+    <MockStepFrame :title="t('inspect.title')" :purpose="t('inspect.lead')">
+      <template v-if="state !== 'empty'" #more>
         <AppButton variant="secondary"><component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />{{ t('inspect.pickFolder') }}</AppButton>
         <AppButton variant="secondary"><component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />{{ t('inspect.pickFiles') }}</AppButton>
         <!-- 마감일 설정(DeadlineSetter) -->
@@ -260,34 +245,54 @@ const toastExamples = computed<ToastExample[]>(() => [
           </template>
           <h3 :class="[cardTitle, 'mb-4']">{{ t('inspect.deadline.set') }}</h3>
           <label class="flex flex-col gap-1"><span class="font-bold">{{ t('inspect.deadline.field') }}</span><input type="datetime-local" step="60" value="2026-12-20T23:59" :class="input" /></label>
-          <p class="mt-4 leading-relaxed text-ink-faint">{{ t('inspect.deadline.note') }}</p>
+          <p class="mt-4 text-ink-soft">{{ t('inspect.deadline.note') }}</p>
           <AppButton v-if="deadlineOn" class="mt-4" variant="secondary">{{ t('inspect.deadline.clear') }}</AppButton>
         </AppPopover>
-      </div>
-      <!-- 묶는 동안 진행 막대 -->
-      <div v-if="grading || bundling" class="h-2 w-full overflow-hidden rounded-pill bg-surface-sunken" role="progressbar">
-        <div class="h-full rounded-pill bg-brand" :style="{ width: grading ? '60%' : '40%' }" />
-      </div>
-      <p class="text-ink-soft">⤓ {{ t('inspect.gradingName') }} · {{ t('inspect.bundleName') }}</p>
-    </section>
+        <AppButton v-if="grading" variant="secondary" @click="setBusy(false, bundling)">{{ t('train.stop') }}</AppButton>
+      </template>
+      <template v-if="state !== 'empty'" #actions>
+        <AppButton variant="secondary" :lock="busyLock">
+          <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
+          {{ bundling && !grading ? t('inspect.bundling', { done: 2, total: roster.length }) : t('inspect.bundle') }}
+        </AppButton>
+        <AppButton :lock="busyLock">
+          <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
+          {{ grading ? t('inspect.bundling', { done: 3, total: roster.length }) : t('inspect.grading') }}
+        </AppButton>
+      </template>
 
-    <!-- 빈 상태 = 끌어다 놓는 과녁 -->
+      <!-- ② 한눈 요약: main 머리의 맥락(제출물 n/m) 하나 -->
+      <template v-if="state !== 'empty'" #facts>
+        <div data-kind="fact" :class="fact">
+          <dt class="text-ink-soft">{{ t('inspect.submissions') }}</dt>
+          <dd :class="factValue">{{ t('inspect.readOf', { read: readCount, total: roster.length }) }}</dd>
+        </div>
+      </template>
+
+    <!-- CSV 경고(main StepHeader의 note, 결정 110) -->
+    <p class="text-ink-soft break-keep">{{ t('inspect.csvFormulaCaution') }}</p>
+
+    <!-- 빈 상태 = 끌어다 놓는 과녁. main처럼 입구 둘이 그 안에 선다(AppEmpty) -->
     <div v-if="state === 'empty'" data-kind="empty" :class="[empty, dashedIdle, 'min-h-64 flex-1']">
-      <div class="flex flex-col items-center gap-2">
-        <component :is="ACTION_ICONS.openFile" :size="40" class="text-ink-faint" aria-hidden="true" />
-        <p class="font-bold">{{ t('inspect.emptyReason') }}</p>
-        <p class="max-w-prose text-ink-soft">{{ t('inspect.emptyNext') }}</p>
+      <div class="flex flex-col items-center gap-4">
+        <div>
+          <p class="font-bold">{{ t('inspect.emptyReason') }}</p>
+          <p class="max-w-prose text-ink-soft">{{ t('inspect.emptyNext') }}</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-3">
+          <AppButton size="lg"><component :is="ACTION_ICONS.openFile" :size="20" aria-hidden="true" />{{ t('inspect.pickFolder') }}</AppButton>
+          <AppButton size="lg" variant="secondary"><component :is="ACTION_ICONS.openFile" :size="20" aria-hidden="true" />{{ t('inspect.pickFiles') }}</AppButton>
+        </div>
       </div>
     </div>
 
     <template v-else>
-      <p v-if="state === 'noFiles'" data-kind="panel" :class="panel" class="text-caution">{{ t('inspect.noProjectFiles', { count: 7 }) }}</p>
 
       <!-- ③ 작업판: 명렬 -->
       <section class="flex flex-col gap-2">
-        <p v-if="sameCount > 0" class="flex items-center gap-2 text-ink-soft"><AppBadge>A</AppBadge>{{ sameLine }}</p>
+        <p v-if="sameCount > 0" class="text-ink-soft">{{ sameLine }}</p>
         <div data-kind="panel-table" class="overflow-auto rounded-card border border-line bg-surface shadow-card lg:max-h-150">
-          <table class="w-full tabular-nums text-left [&_th]:text-left">
+          <table class="w-full tabular-nums text-left th-left">
             <thead class="sticky top-0 z-10 bg-surface-sunken" data-solid>
               <tr>
                 <th v-for="c in COLUMNS" :key="c.key" scope="col" class="px-3 py-0 text-left" :class="foldOf(c)">
@@ -303,10 +308,10 @@ const toastExamples = computed<ToastExample[]>(() => [
               <tr v-for="r in roster" :key="r.label" class="cursor-pointer border-t border-line hover:bg-surface-sunken" :class="openedLabel === r.label ? 'bg-brand-soft font-bold' : ''" @click="openedLabel = r.label">
                 <td v-for="c in COLUMNS" :key="c.key" class="px-3 py-2" :class="foldOf(c)">
                   <AppBadge v-if="c.key === 'sameProject' && r.same !== ''">{{ r.same }}</AppBadge>
-                  <span v-else-if="c.key === 'state'" class="inline-flex items-center gap-1.5 whitespace-nowrap" :class="r.state === 'read' ? 'text-ink-soft' : 'text-ink-faint'">
-                    <span class="size-2 rounded-full" :class="r.state === 'read' ? 'bg-positive' : r.state === 'unreadable' ? 'bg-danger' : 'bg-chart-3'" aria-hidden="true" />{{ cell(r, c.key) }}
-                  </span>
-                  <span v-else-if="c.key === 'updatedAt'" class="whitespace-nowrap" :class="r.late ? 'text-danger' : r.state !== 'read' ? 'text-ink-faint' : 'text-positive'">{{ cell(r, c.key) }}</span>
+                  <!-- main: 상태는 값이 아직 없는 줄만 회색, 마감은 지난 줄만 글자색(이내는 평문) -->
+                  <span v-else-if="c.key === 'state'" class="whitespace-nowrap" :class="r.state === 'read' ? 'text-ink-soft' : 'text-ink-faint'">{{ cell(r, c.key) }}</span>
+                  <span v-else-if="c.key === 'updatedAt' && r.late" class="whitespace-nowrap text-danger">{{ cell(r, c.key) }}</span>
+                  <span v-else-if="c.key === 'updatedAt' && r.state !== 'read'" class="whitespace-nowrap text-ink-faint">{{ cell(r, c.key) }}</span>
                   <template v-else>{{ cell(r, c.key) }}</template>
                 </td>
               </tr>
@@ -318,7 +323,8 @@ const toastExamples = computed<ToastExample[]>(() => [
       <!-- ④ 고른 파일 -->
       <div class="mt-2 flex flex-col gap-3">
         <p v-if="!opened" class="text-ink-soft">{{ t('inspect.pickOne') }}</p>
-        <p v-else-if="opened.state === 'unreadable'" data-kind="inner" :class="inner" class="bg-surface leading-relaxed text-danger">{{ t('inspect.unreadable') }} (오류 코드 문장)</p>
+        <!-- main `reasonOf(code)`: 못 여는 사유를 코드별 문장으로(교사가 왜 못 여는지 아는 유일한 자리) -->
+        <p v-else-if="opened.state === 'unreadable'" data-kind="inner" :class="inner" class="bg-surface">{{ reasonOf(unreadableCode) }}</p>
         <p v-else-if="opened.state === 'reading'" class="text-ink-soft">{{ t('inspect.reading') }}</p>
         <template v-else>
           <header :class="cardHead">
@@ -342,7 +348,7 @@ const toastExamples = computed<ToastExample[]>(() => [
                   <label class="flex flex-col gap-1"><span class="font-bold">{{ t('inspect.studentId') }}</span><input type="text" :value="opened.id" :class="input" /></label>
                   <label class="flex flex-col gap-1"><span class="font-bold">{{ t('inspect.studentName') }}</span><input type="text" :value="opened.name" :class="input" /></label>
                 </div>
-                <p class="mt-4 leading-relaxed text-ink-faint">{{ t('inspect.editHint') }}</p>
+                <p class="mt-4 text-ink-soft">{{ t('inspect.editHint') }}</p>
               </AppPopover>
             </div>
           </header>
@@ -362,9 +368,11 @@ const toastExamples = computed<ToastExample[]>(() => [
                   <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('inspect.sameProjectTitle') }}</h3>
                   <AppBadge class="font-bold whitespace-nowrap">{{ opened.same }}</AppBadge>
                 </div>
-                <p class="text-ink-faint">{{ t('inspect.sameProjectNote') }}</p>
-                <p class="break-all text-ink-soft">3f2a9c10-7b4e-4d21-9a0f-1c2b3d4e5f60</p>
-                <ul class="list-outside list-disc space-y-1 pl-5">
+                <div>
+                  <p class="text-ink-soft">{{ t('inspect.sameProjectNote') }}</p>
+                  <p class="break-all text-ink-soft">3f2a9c10-7b4e-4d21-9a0f-1c2b3d4e5f60</p>
+                </div>
+                <ul class="-my-1 list-outside list-disc space-y-1 pl-5">
                   <li v-for="r in roster.filter((x) => x.same === opened?.same)" :key="r.label" class="break-words">
                     <span :class="r.label === opened.label ? 'font-bold' : ''">{{ r.label }}</span>
                     <span v-if="r.label === opened.label" class="ml-2 text-ink-faint">{{ t('inspect.thisFile') }}</span>
@@ -376,11 +384,13 @@ const toastExamples = computed<ToastExample[]>(() => [
               <section data-kind="panel" :class="panel">
                 <div :class="cardHead">
                   <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('inspect.integrity') }}</h3>
-                  <AppBadge class="whitespace-nowrap"><span class="font-bold" :class="integrity === 'UNCHANGED' ? 'text-positive' : 'text-caution'">{{ t(`fileHash.${integrity}`) }}</span></AppBadge>
+                  <!-- main IntegrityPanel: 바뀐 흔적이 있을 때의 주의색만. 그대로면 색 없음 -->
+                  <AppBadge class="whitespace-nowrap"><span class="font-bold" :class="integrity === 'UNCHANGED' ? '' : 'text-caution'">{{ t(`fileHash.${integrity}`) }}</span></AppBadge>
                 </div>
-                <p class="leading-relaxed text-ink-faint">{{ t('inspect.integrityNote') }}</p>
+                <p class="text-ink-faint">{{ t('inspect.integrityNote') }}</p>
+                <!-- 그대로가 아닌 엔트리만(main은 '변경 없음'을 거른다) -->
                 <ul v-if="integrity === 'MODIFIED'" data-kind="inner" :class="inner" class="bg-surface">
-                  <li v-for="e in changedEntries" :key="e.path" class="flex flex-wrap justify-between gap-x-4">
+                  <li v-for="e in changedEntries.filter((x) => x.state !== 'UNCHANGED')" :key="e.path" class="-my-1 flex flex-wrap justify-between gap-x-4">
                     <span class="font-mono break-all">{{ e.path }}</span>
                     <span class="text-caution">{{ t(`entryHash.${e.state}`) }}</span>
                   </li>
@@ -393,36 +403,38 @@ const toastExamples = computed<ToastExample[]>(() => [
                   <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('inspect.reproduce') }}</h3>
                   <AppBadge class="font-bold whitespace-nowrap">{{ t('results.experimentName', { index: 4 }) }}</AppBadge>
                 </div>
-                <p class="text-ink-faint">{{ t('inspect.reproduceLead') }}</p>
-                <ul class="flex flex-col gap-1 text-caution">
+                <p class="text-ink-soft">{{ t('inspect.reproduceLead') }}</p>
+                <ul class="-my-1 flex flex-col gap-1 text-caution">
                   <li>{{ t('inspect.matrixMismatch', { model: t('predict.modelName', { algorithm: t('algorithms.knn'), runtime: 'ml.js' }) }) }}</li>
                 </ul>
-                <ul v-if="repro === 'blocked'" class="flex flex-col gap-1 text-ink-soft">
-                  <li v-for="b in blockers" :key="b" class="flex gap-2"><span aria-hidden="true">🔒</span>{{ t(`inspect.blocked.${b}`) }}</li>
+                <ul v-if="repro === 'blocked'" class="-my-1 flex flex-col gap-1 text-ink-soft">
+                  <li v-for="b in blockers" :key="b">{{ t(`inspect.blocked.${b}`) }}</li>
                 </ul>
                 <div class="mt-1 flex flex-wrap items-center gap-3">
                   <AppButton v-if="repro === 'running' || repro === 'preparing'" variant="secondary" @click="repro = 'stopped'">{{ t('train.stop') }}</AppButton>
                   <AppButton v-else :lock="startLock" @click="repro = 'running'">{{ t('inspect.reproduceStart') }}</AppButton>
                   <span v-if="repro !== 'blocked'" class="text-ink-faint">{{ repro === 'idle' ? t('train.estimateUnknown') : repro === 'preparing' ? t('train.estimate.minutes', { value: 2 }) : t('train.estimate.seconds', { value: 20 }) }}</span>
                 </div>
-                <!-- 실제 `failure`: 대조가 실패하면 그 실험 자리에 에러 문장이 남는다 -->
-                <p v-if="reproFailure" class="text-caution">{{ t('errors.JOB_FAILED', { detail: 'Worker terminated' }) }}</p>
-                <template v-if="repro === 'running' || repro === 'preparing'">
-                  <p class="text-ink-soft">{{ repro === 'preparing' ? t('inspect.preparingDownload') : t('inspect.reproducing', { done: 2, total: 4 }) }}</p>
-                  <p v-if="repro === 'preparing'" class="text-ink-soft">{{ t('inspect.preparingStart') }}</p>
-                  <div class="h-2 overflow-hidden rounded-pill bg-surface-sunken" role="progressbar"><div class="h-full rounded-pill bg-brand" :style="{ width: repro === 'preparing' ? '10%' : '50%' }" /></div>
-                </template>
-                <p v-else-if="repro === 'stopped'" class="text-ink-soft">{{ t('inspect.reproduceStopped', { done: 2, total: 4 }) }}</p>
+                <!-- main ReproducePanel: 진행·멈춤 문장, 그 아래 실패 문장. 진행 막대는 없다 -->
+                <div v-if="reproFailure || repro === 'running' || repro === 'preparing' || repro === 'stopped'">
+                  <template v-if="repro === 'running' || repro === 'preparing'">
+                    <p class="text-ink-soft">{{ repro === 'preparing' ? t('inspect.preparingDownload') : t('inspect.reproducing', { done: 2, total: 4 }) }}</p>
+                    <p v-if="repro === 'preparing'" class="text-ink-soft">{{ t('inspect.preparingStart') }}</p>
+                  </template>
+                  <p v-else-if="repro === 'stopped'" class="text-ink-soft">{{ t('inspect.reproduceStopped', { done: 2, total: 4 }) }}</p>
+                  <p v-if="reproFailure" class="text-caution">{{ t('errors.JOB_FAILED', { detail: 'Worker terminated' }) }}</p>
+                </div>
                 <ul v-if="repro === 'done' || repro === 'stopped' || repro === 'running'" class="flex flex-col gap-3">
                   <li v-for="one in repro === 'done' ? reproRows : reproRows.slice(0, 2)" :key="one.algorithm" class="flex flex-col gap-1 border-t border-line pt-3 first:border-t-0 first:pt-0">
                     <p class="font-bold break-words">{{ t(`algorithms.${one.algorithm}`) }}</p>
-                    <dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <!-- last:-mb-px: 줄 끝은 배지(글줄 안쪽 1px)라 반행간 4px을 빼면 배지가 목록 아래 선·여백 안으로 3px 들어간다 — 보이는 간격 12 -->
+                    <dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1 last:-mb-px">
                       <div class="flex items-baseline gap-1.5">
-                        <dt class="text-ink-soft">{{ t('inspect.verdict') }}</dt>
-                        <dd :class="one.status === 'REPRODUCED' ? 'text-positive' : one.status === 'NOT_REPRODUCED' ? 'text-danger' : 'text-ink-soft'">{{ t(`reproduction.${one.status}`) }}</dd>
+                        <dt><AppBadge>{{ t('inspect.verdict') }}</AppBadge></dt>
+                        <dd>{{ t(`reproduction.${one.status}`) }}</dd>
                       </div>
                       <div class="flex items-baseline gap-1.5">
-                        <dt class="text-ink-soft">{{ t('inspect.difference') }}</dt>
+                        <dt><AppBadge>{{ t('inspect.difference') }}</AppBadge></dt>
                         <dd class="break-words text-ink-soft">
                           <span v-if="one.flipped" class="mr-2">{{ t('inspect.flipped', { count: one.flipped }) }}</span>
                           {{ one.diff === 0 ? t('inspect.noDifference') : t('inspect.delta', { metric: t('metrics.accuracy'), value: one.diff }) }}
@@ -435,27 +447,10 @@ const toastExamples = computed<ToastExample[]>(() => [
                 </ul>
               </section>
 
-              <!-- 실험 기록(ExperimentList) — 고르는 카드 -->
+              <!-- 실험 기록 — main처럼 결과 화면의 부품(ExperimentList)을 그대로 쓴다(사본을 만들지 않는다) -->
               <section v-if="hasExperiment" class="flex flex-col gap-1.5">
                 <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('results.experimentTitle') }}</h3>
-                <button
-                  v-for="e in experiments"
-                  :key="e.id"
-                  type="button"
-                  data-kind="choice" :class="[choice, picked === e.id ? on : off]"
-                  @click="picked = e.id"
-                >
-                  <!-- 실제 ExperimentList와 같은 줄: 번호 · 시작 시각, 아래에 지표 이름과 대표 점수(실패면 그 문장) -->
-                  <span class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span class="font-bold">{{ t('results.experimentName', { index: e.order }) }}</span>
-                    <span class="text-ink-faint">{{ e.startedAt }}</span>
-                  </span>
-                  <span v-if="e.score" class="flex items-baseline gap-2">
-                    <span class="text-ink-soft">{{ t('metrics.accuracy') }}</span>
-                    <span class="font-bold tabular-nums">{{ e.score }}</span>
-                  </span>
-                  <span v-else class="text-ink-faint">{{ t('results.noSuccess') }}</span>
-                </button>
+                <ExperimentList :experiments="experiments" :selected="picked" @pick="picked = $event" />
               </section>
             </div>
 
@@ -466,103 +461,65 @@ const toastExamples = computed<ToastExample[]>(() => [
                 <section data-kind="panel" :class="panel">
                   <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('results.changeTitle') }}</h3>
                   <AppBadge v-if="picked === 'e1'" class="self-start">{{ t('results.firstRun') }}</AppBadge>
-                  <p v-else-if="picked === 'e2'" class="text-ink-soft">{{ t('results.noChange') }}</p>
-                  <ul v-else class="flex flex-col gap-2">
-                    <li class="flex flex-wrap items-center gap-2">
-                      <AppBadge>{{ t('runtimes.mljs') }}</AppBadge>
-                      <span class="font-bold">{{ t('algorithms.knn') }}</span>
-                      <span class="tabular-nums">{{ t('results.change', { from: t('meta.none'), to: '5' }) }}</span>
-                    </li>
-                    <li class="flex flex-wrap items-center gap-2">
-                      <span>{{ t('results.changedColumnsNamed', 1, { named: { count: 1, names: 'petal_width' } }) }}</span>
-                      <AppPopover size="wide" side="top">
-                        <template #trigger="{ open }">
-                          <button type="button" :aria-expanded="open" class="py-2.5 text-brand underline decoration-dotted underline-offset-4">{{ t('results.changedColumns', 3, { named: { count: 3 } }) }}</button>
-                        </template>
-                        <ul class="list-disc pl-5"><li>petal_width</li><li>sepal_width</li><li>color</li></ul>
-                      </AppPopover>
-                    </li>
-                    <li>
-                      <AppPopover size="wide" side="top">
-                        <template #trigger="{ open }">
-                          <button type="button" :aria-expanded="open" class="py-2.5 text-brand underline decoration-dotted underline-offset-4">{{ t('results.whatChanged') }}</button>
-                        </template>
-                        <div class="flex flex-wrap gap-4">
-                          <p><AppBadge>{{ t('results.membersAdded') }}</AppBadge> species_virginica</p>
-                          <p><AppBadge>{{ t('results.membersRemoved') }}</AppBadge> sepal_width</p>
-                        </div>
-                      </AppPopover>
-                    </li>
-                    <li class="text-ink-soft">{{ t('results.unknownChange', { path: 'preprocess.extra' }) }}</li>
-                  </ul>
+                  <AppBadge v-else-if="picked === 'e2'" class="self-start break-keep">{{ t('results.noChange') }}</AppBadge>
+                  <MockChangeList v-else />
                 </section>
-                <!-- 점수 표 — 지표마다 (i) -->
-                <section data-kind="panel" :class="panel">
+                <!-- 점수 표 — main ExperimentDetail: 성공한 모델이 없으면 표 대신 '점수 없음'만 선다 -->
+                <section v-if="picked !== 'e3'" data-kind="panel" :class="panel">
                   <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('results.scoreTitle') }}</h3>
                   <p class="text-ink-faint">{{ t('results.detailLead') }}</p>
-                  <!-- 군집 실험에서 표본으로 잰 실루엣 — 실제는 판 끝의 흐린 줄, 자료 종류마다 문장이 다르다 -->
-                  <p v-if="silhouetteNote" class="text-ink-faint">{{ opened.dataType === 'image' ? t('results.image.silhouetteSampled', { used: 2000, total: 5400 }) : t('results.tabular.silhouetteSampled', { used: 2000, total: 5400 }) }}</p>
-                  <div class="overflow-x-auto">
-                    <table class="w-full tabular-nums text-left [&_th]:text-left">
-                      <thead><tr class="bg-surface-sunken">
-                        <th class="px-3 py-2 text-left">{{ t('results.model') }}</th>
-                        <th class="px-3 py-2 text-left">{{ t('results.where') }}</th>
-                        <th class="px-3 py-2"><span class="inline-flex items-center gap-1">{{ t('metrics.accuracy') }}<TermPopover :title="t('metrics.accuracy')" :body="t(`metricHelp.${'accuracy'}`)" /></span></th>
-                      </tr></thead>
-                      <tbody>
-                        <!-- 줄을 누르면 그 모델의 상세(RunDetail)가 아래에 선다 — 실제 ExperimentDetail의 `pickRun` -->
-                        <tr v-for="r in [{ algorithm: 'decision_tree', runtime: 'mljs', score: '93.3%' }, { algorithm: 'knn', runtime: 'pyodide-sklearn', score: '90.0%' }]" :key="r.algorithm" class="border-t border-line" :class="pickedRun === r.algorithm ? 'bg-brand-soft font-bold' : ''">
-                          <td class="px-3 py-0"><button type="button" class="w-full py-2.5 text-left hover:underline" :aria-pressed="pickedRun === r.algorithm" @click="pickedRun = r.algorithm">{{ t(`algorithms.${r.algorithm}`) }}</button></td>
-                          <td class="px-3 py-2"><AppBadge>{{ t(`runtimes.${r.runtime}`) }}</AppBadge></td>
-                          <td class="px-3 py-2">{{ r.score }}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <div v-if="picked === 'e3'" data-kind="inner" :class="inner" class="bg-surface-sunken items-center text-center">
+                  <AppTable>
+                    <thead>
+                      <tr>
+                        <th>{{ t('results.model') }}</th>
+                        <th>{{ t('results.where') }}</th>
+                        <!-- 머리글을 눌러 설명을 연다 — TermPopover가 그 용어 자체를 글자로 그린다(main ExperimentDetail) -->
+                        <th class="whitespace-normal"><TermPopover :title="t('metrics.accuracy')" :body="t('metricHelp.accuracy')" /></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <!-- 줄을 누르면 그 모델의 상세(RunDetail)가 아래에 선다 — main ExperimentDetail의 `pickRun`(줄 클릭) -->
+                      <tr v-for="r in [{ algorithm: 'decision_tree', runtime: 'mljs', score: '93.3%' }, { algorithm: 'knn', runtime: 'pyodide-sklearn', score: '90.0%' }]" :key="r.algorithm" class="cursor-pointer" :class="pickedRun === r.algorithm ? 'bg-brand-soft font-bold' : ''" @click="pickedRun = r.algorithm">
+                        <th class="text-left">{{ t(`algorithms.${r.algorithm}`) }}</th>
+                        <td class="whitespace-nowrap">{{ t(`runtimes.${r.runtime}`) }}</td>
+                        <td>{{ r.score }}</td>
+                      </tr>
+                    </tbody>
+                  </AppTable>
+                  <!-- 군집 실험에서 표본으로 잰 실루엣 — main처럼 표 아래의 흐린 줄, 자료 종류마다 문장이 다르다 -->
+                  <p v-if="silhouetteNote" class="text-ink-faint">{{ t(`results.${opened.dataType}.silhouetteSampled`, { used: 2000, total: 5400 }) }}</p>
+                </section>
+                <section v-else data-kind="panel" :class="panel">
+                  <div>
                     <p class="font-bold">{{ t('results.noSuccess') }}</p>
                     <p class="text-ink-soft">{{ t('results.noSuccessNext') }}</p>
                   </div>
-                  <div data-kind="inner" :class="inner">
-                    <p class="font-bold text-danger">{{ t('results.failedTitle', 1) }}</p>
-                    <details><summary class="cursor-pointer">{{ t('results.failureDetail') }}</summary><p class="mt-1 font-mono text-ink-soft">ConvergenceWarning</p></details>
-                  </div>
                 </section>
-                <!-- 모델 하나의 상세(RunDetail) -->
-                <section data-kind="panel" :class="panel">
+                <!-- 모델 하나의 상세(RunDetail) — 성공한 모델이 있을 때만 -->
+                <section v-if="picked !== 'e3'" data-kind="panel" :class="panel">
                   <p class="font-bold">{{ t('results.detailFor', { model: t(`algorithms.${pickedRun}`) }) }}</p>
                   <h4 class="font-bold">{{ t('results.paramTitle') }}</h4>
                   <p class="text-ink-soft">{{ t('train.noTuning') }}</p>
                 </section>
+                <!-- 실패한 모델 — main처럼 맨 끝, 접어 둔 무색 상자 -->
+                <details class="rounded-panel border border-line bg-surface">
+                  <summary class="cursor-pointer px-4 py-2.5 font-bold text-ink-soft">{{ t('results.failedTitle', 1) }}</summary>
+                  <ul class="flex flex-col gap-3 border-t border-line p-3">
+                    <li class="flex flex-col gap-1">
+                      <span class="font-bold">{{ t('algorithms.svm') }}</span>
+                      <span class="text-ink-soft">{{ t('errors.TARGET_SINGLE_CLASS', { target: 'species' }) }}</span>
+                      <details class="text-ink-faint"><summary class="cursor-pointer">{{ t('results.failureDetail') }}</summary><p class="mt-1 break-words">ConvergenceWarning</p></details>
+                    </li>
+                  </ul>
+                </details>
               </template>
-              <div v-else data-kind="empty" :class="[empty, dashedIdle, 'min-h-64 flex-1']">
-                <div><p class="font-bold">{{ t('inspect.noExperiment') }}</p><p class="text-ink-soft">{{ t('inspect.noExperimentNext') }}</p></div>
-              </div>
+              <!-- 끌어 놓을 수 없는 빈 상태 — main처럼 AppEmpty(테두리 없음). 점선은 끌어 놓는 자리의 뜻이다 -->
+              <AppEmpty v-else data-kind="empty" :reason="t('inspect.noExperiment')" :next="t('inspect.noExperimentNext')" />
             </div>
           </div>
 
-          <!-- 포트폴리오 모드(PortfolioPanel) -->
-          <section v-else class="flex min-w-0 flex-1 flex-col">
-            <div v-if="portfolioWritten" data-kind="panel" :class="panel">
-              <article v-for="(s, i) in sections" :key="i" class="grid grid-cols-[3rem_1fr] gap-x-4 border-line py-5 first:pt-0 [&+&]:border-t">
-                <span class="text-2xl font-extrabold text-ink-faint tabular-nums">{{ String(i + 1).padStart(2, '0') }}</span>
-                <div class="min-w-0">
-                  <h3 :class="cardTitle">{{ s.title }}</h3>
-                  <p v-if="s.answer === ''" class="mt-2 border-l-2 border-line pl-4 text-ink-faint">{{ t('portfolio.unanswered') }}</p>
-                  <p v-else class="mt-2 max-w-prose border-l-2 border-brand-line pl-4 whitespace-pre-wrap">{{ s.answer }}</p>
-                  <div v-if="i === 0" class="mt-3 h-32 w-44 rounded-panel border border-line bg-chart-2/20" role="img" :aria-label="t('portfolio.photoAlt')" :title="t('portfolio.removePhoto')" />
-                </div>
-              </article>
-              <div class="mt-3 border-t border-line pt-4">
-                <h3 :class="cardTitle">{{ t('portfolio.orphanTitle') }}</h3>
-                <p class="text-ink-soft">{{ t('portfolio.orphanLead') }}</p>
-                <p class="whitespace-pre-wrap">예전 양식에 적었던 글입니다.</p>
-              </div>
-            </div>
-            <div v-else data-kind="empty" :class="[empty, dashedIdle, 'min-h-64 flex-1']">
-              <div><p class="font-bold">{{ t('inspect.portfolioEmpty') }}</p><p class="text-ink-soft">{{ t('inspect.portfolioEmptyNext') }}</p></div>
-            </div>
-          </section>
+          <!-- 포트폴리오 모드 — main의 PortfolioPanel 그대로(완성본·빈 상태를 그 부품이 가른다) -->
+          <PortfolioPanel v-else :key="String(portfolioWritten)" :file="portfolioFile" />
         </template>
       </div>
     </template>

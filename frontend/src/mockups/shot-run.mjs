@@ -50,7 +50,7 @@ let n = 0
 for (const combo of combos.split(';')) {
   await send('Page.navigate', { url: `http://localhost:5173/#/project/${id}/mockup?screen=${screen}` })
   await sleep(2500)
-  await evaluate(`document.documentElement.setAttribute('data-theme', '${theme}'); 1`)
+  await evaluate(`document.documentElement.dataset.theme = '${theme}'; 1`)
   for (const name of combo.split('|').filter(Boolean)) {
     await evaluate(`[...document.querySelectorAll('[data-mock-strip] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})?.click(); 1`)
     await sleep(400)

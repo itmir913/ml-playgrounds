@@ -1,0 +1,18 @@
+      <!-- ImageTrainContext — 군집이면 범주 칸이 없다 -->
+      <template #facts>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.image.photos') }}</dt><dd :class="factValue">{{ t('meta.image.countUnit', photos) }}</dd></div>
+        <div v-if="taskType !== 'clustering'" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.image.categories') }}</dt><dd :class="factValue">{{ t('meta.countUnit', categories.length) }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.taskTitle') }}</dt><dd :class="factValue">{{ taskType ? t(`flow.task.${taskType}`) : t('meta.none') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.chosenTitle') }}</dt><dd :class="factValue">{{ t('meta.countUnit', chosen.length) }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.image.backbone') }}</dt><dd :class="factValue">MobileNet</dd></div>
+      </template>
+
+      <!-- 학습 중: 사진 준비 문구 (data/kinds.ts의 engineStateKeys·preparingKey) -->
+      <section v-if="running" data-kind="panel" :class="panel" role="status">
+        <div class="flex items-center gap-3">
+          <span class="size-6 shrink-0 overflow-hidden" aria-hidden="true"><svg viewBox="0 0 24 24" class="size-6 animate-spin text-brand"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="40 20" /></svg></span>
+          <p class="-my-1 font-bold break-keep">{{ preparingText }}</p>
+        </div>
+        <p v-if="!preparing" class="text-ink-soft tabular-nums">{{ t('train.elapsed', { minutes: 0, seconds: '12' }) }}</p>
+      </section>
+

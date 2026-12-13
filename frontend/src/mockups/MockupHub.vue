@@ -9,14 +9,14 @@ import './glass.css'
 import './layout-probe'
 
 /** 유리 질감은 목업의 기본이자 유일한 모양이다(소유자 결정) — 끄는 단추는 없다. 목업을 떠날 때만 뗀다. */
-document.documentElement.setAttribute('data-glass', '')
+document.documentElement.dataset.glass = ''
 onBeforeUnmount(() => document.documentElement.removeAttribute('data-glass'))
 import { useRoute, useRouter } from 'vue-router'
 
 const SCREENS: { id: string; label: string; load: () => Promise<Component> }[] = [
   { id: 'welcome', label: '첫 화면', load: () => import('./WelcomeMockup.vue') },
   { id: 'dashboard', label: '대시보드', load: () => import('./DashboardMockup.vue') },
-  { id: 'steps', label: '데이터·전처리·학습 (표)', load: () => import('./StepsMockup.vue') },
+  { id: 'steps', label: '데이터, 전처리, 학습 (표)', load: () => import('./StepsMockup.vue') },
   { id: 'data-image', label: '데이터 (사진)', load: () => import('./DataImageMockup.vue') },
   { id: 'preprocess-image', label: '전처리 (사진)', load: () => import('./PreprocessImageMockup.vue') },
   { id: 'train-image', label: '학습 (사진)', load: () => import('./TrainImageMockup.vue') },

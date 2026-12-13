@@ -4,25 +4,27 @@
  *
  * 원본: views/WelcomeView.vue + components/ProjectPicker.vue. 구조·요소·순서·진입점은 원본 그대로다 —
  * 정체성 → [새 프로젝트][파일 불러오기][이 컴퓨터의 프로젝트(개수)] → 예시 데이터 → 맨 아래 규정 링크 셋.
- * 목록은 원본처럼 단추 → 대화상자(안쪽 스크롤). 0개면 단추가 없다. 대화상자 넷, 여는 중 잠금, 알림도 원본 그대로.
+ * 목록은 원본처럼 단추 → 대화상자(안쪽 스크롤). 0개면 단추가 없다. 대화상자 넷, 여는 중 잠금(단추 잠금만), 알림도 원본 그대로. 바꿨던 것은 redesign-candidates/dashboard-welcome/.
  * 값은 지어낸 것이다.
  */
-import { cardTitle, choice, fact, lead, note, off, on, pageTitle, showToasts, type ToastExample, dialogBox, inner, innerList, panel } from './looks'
-import { computed, ref } from 'vue'
+import { cardTitle, fact, lead, note, pageTitle, showToasts, type ToastExample, dialogBox, inner, innerList, panel } from './looks'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import './glass.css'
 
 import AppButton from '@/components/AppButton.vue'
+import AppChoices from '@/components/AppChoices.vue'
+import AppField from '@/components/AppField.vue'
+import AppPlainButton from '@/components/AppPlainButton.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useUiLocale } from '@/composables/useUiLocale'
 import { DATA_KINDS } from '@/data/kinds'
 import { ACTION_ICONS } from '@/icons'
 import { NOTICES_PATH, privacyPath } from '@/legal'
 import { MAX_FILE_NAME_LENGTH } from '@/limits'
-import { issueBusyLock } from '@/locks'
+import { useWork } from '@/composables/useWork'
 import { DEMO_DATASETS_URL, REPOSITORY_URL } from '@/links'
-import { Scale, Shield } from 'lucide-vue-next'
 import GitHubMark from './GitHubMark'
 
 const { t } = useI18n()
@@ -44,7 +46,18 @@ const dialogs: { id: Dialog; label: string }[] = [
 const dialog = ref<Dialog>('none')
 const opening = ref(false)
 const showFailures = ref(false)
-const busyLock = computed(() => issueBusyLock(opening.value))
+/** 진행 중 잠금은 실제처럼 `useWork`에서만 나온다 — 목업의 [여는 중] 스위치가 일을 잡고 놓는다. */
+const { lock: busyLock, start: startWork, retire } = useWork()
+let openingJob: ReturnType<typeof startWork> | null = null
+function toggleOpening(): void {
+  opening.value = !opening.value
+  if (opening.value) openingJob = startWork()
+  else {
+    openingJob?.done()
+    openingJob = null
+  }
+}
+onBeforeUnmount(retire)
 
 const NAMES = ['붓꽃 분류하기', '타이타닉 생존 예측', '고양이와 강아지', '', '집값 회귀', '손글씨 숫자', '와인 품질', '펭귄 종 구분']
 const projects = computed(() =>
@@ -62,24 +75,22 @@ const removing = computed(() => projects.value[0] ?? { name: '붓꽃 분류하�
 const name = ref('')
 const dataType = ref<string>(DATA_KINDS[0]?.dataType ?? 'tabular')
 const asksDataType = DATA_KINDS.length > 1
+const dataTypeChoices = DATA_KINDS.map((k) => ({ id: k.dataType, label: t(k.labelKey) }))
 
 /* 공통 모양 */
 const seg = 'rounded-field px-3 py-1 font-bold'
 const footLink = 'grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-0'
 /**
- * 규정 링크 셋. 휴대폰 아이콘은 등록부(@/icons)에 키가 없어 목업 안에서만 lucide를 직접 들인다 —
- * 구현 때는 등록부에 키를 더한다(앱 코드라 목업에서는 안 건드린다).
+ * 규정 링크 셋. 휴대폰 아이콘은 등록부(@/icons)의 `privacyLink`·`noticesLink`다.
  * 소스 코드 링크는 공식 GitHub mark(`GitHubMark.ts` — 출처·라이선스·상표 조건은 그 파일 머리).
  */
 const legalLinks = computed(() => [
-  { key: 'legal.privacy', href: privacyHref.value, icon: Shield },
-  { key: 'legal.notices', href: NOTICES_PATH, icon: Scale },
+  { key: 'legal.privacy', href: privacyHref.value, icon: ACTION_ICONS.privacyLink },
+  { key: 'legal.notices', href: NOTICES_PATH, icon: ACTION_ICONS.noticesLink },
   { key: 'legal.source', href: REPOSITORY_URL, icon: GitHubMark },
 ])
-/** 목록 대화상자는 수정 시각 최신순. */
-const newestFirst = computed(() => [...projects.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 /** 첫 화면의 유리 판 하나 — 여백은 네 변이 같다. */
-const dlg = `relative m-0 w-full max-w-lg ${dialogBox}`
+const dlg = `relative m-0 w-full max-w-2xl ${dialogBox}`
 
 const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openModified']])
 </script>
@@ -93,7 +104,7 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
       <button v-for="d in dialogs" :key="d.id" type="button" :class="[seg, dialog === d.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="dialog = d.id">{{ d.label }}</button>
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
-      <button type="button" :class="[seg, opening ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="opening = !opening">여는 중</button>
+      <button type="button" :class="[seg, opening ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="toggleOpening">여는 중</button>
       <button type="button" :class="[seg, showFailures ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="showFailures = !showFailures">실패 문장</button>
       <button type="button" :class="[seg, 'text-ink-soft']" @click="showToasts(toastExamples)">알림 예시</button>
     </div>
@@ -109,15 +120,12 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
           <section data-kind="panel" :class="[panel, 'w-full max-w-2xl items-center text-center']">
             <div>
               <h2 :class="pageTitle">{{ t('app.name') }}</h2>
-              <p :class="[lead, 'mt-4 leading-relaxed sm:mt-6 text-ink-soft break-keep']">{{ t('app.tagline') }}</p>
+              <!-- 소유자: 제목↔소개문↔단추 사이만 넓게(보이는 간격 24). 소개문의 반행간(약 5px)을 계산에 넣었다 -->
+              <p :class="[lead, 'mt-4.5 pb-2 -mb-1 text-ink-soft break-keep']">{{ t('app.tagline') }}</p>
             </div>
 
-            <p v-if="opening" class="flex items-center gap-2 font-bold text-ink-soft break-keep" role="status">
-              <span aria-hidden="true">🔒</span>{{ t('projects.opening') }}
-            </p>
-
             <!-- 세 단추는 같은 너비·같은 크기(lg) — 원본 max-w-sm 묶음 -->
-            <div class="grid w-full max-w-sm gap-3">
+            <div class="grid w-full max-w-sm gap-4">
               <AppButton size="lg" :lock="busyLock" class="w-full" @click="dialog = 'create'">
                 <component :is="ACTION_ICONS.newProject" :size="20" aria-hidden="true" />{{ t('projects.new') }}
               </AppButton>
@@ -128,11 +136,11 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
               <AppButton v-if="projects.length > 0" size="lg" variant="subtle" :lock="busyLock" class="w-full" @click="dialog = 'picker'">
                 <component :is="ACTION_ICONS.savedProjects" :size="20" aria-hidden="true" />
                 {{ t('projects.saved') }}
-                <span class="rounded-pill bg-surface px-2 py-0.5 text-base text-ink-soft">{{ format.count(projects.length) }}</span>
+                <span class="rounded-pill bg-surface px-2 py-0.5 text-ink-soft">{{ format.count(projects.length) }}</span>
               </AppButton>
             </div>
 
-            <a :href="DEMO_DATASETS_URL" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-control text-ink-soft transition-colors hover:text-brand hover:underline">
+            <a :href="DEMO_DATASETS_URL" target="_blank" rel="noopener noreferrer" class="-mt-0.5 -mb-1 inline-flex items-center gap-2 rounded-control text-ink-soft transition-colors hover:text-brand hover:underline">
               {{ t('datasets.demo') }}<component :is="ACTION_ICONS.externalLink" :size="18" aria-hidden="true" />
             </a>
           </section>
@@ -152,28 +160,20 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
     <div v-if="dialog !== 'none'" class="fixed inset-0 z-50 flex items-center justify-center bg-surface-sunken p-4">
       <dialog v-if="dialog === 'create'" open data-solid :class="dlg">
         <!-- 실제처럼 <form> — 이름 칸에서 Enter가 [만들기]다 -->
-        <form class="flex flex-col gap-5" @submit.prevent="dialog = 'none'">
+        <form class="flex flex-col gap-4" @submit.prevent="dialog = 'none'">
           <div>
-            <h3 :class="cardTitle">{{ t('projects.newTitle') }}</h3>
-            <p :class="[note, 'mt-1 break-keep']">{{ t('projects.newDescription') }}</p>
+            <h3 :class="[cardTitle, '-mt-px']">{{ t('projects.newTitle') }}</h3>
+            <p :class="[note, 'mt-1 -mb-1 break-keep']">{{ t('projects.newDescription') }}</p>
           </div>
-          <label class="flex flex-col gap-1">
-            <span class="font-bold">{{ t('projects.name') }}</span>
-            <input v-model="name" type="text" :maxlength="MAX_FILE_NAME_LENGTH" autofocus class="w-full rounded-field border border-line-strong bg-surface px-3 py-2.5" />
-            <span class="text-ink-soft">{{ t('projects.nameHint') }}</span>
-          </label>
+          <AppField :label="t('projects.name')" :hint="t('projects.nameHint')">
+            <template #default="field">
+              <input v-bind="field" v-model="name" type="text" :maxlength="MAX_FILE_NAME_LENGTH" autofocus class="w-full rounded-field border border-line-strong bg-surface px-3 py-2.5" />
+            </template>
+          </AppField>
           <p v-if="showFailures" role="alert" class="-mt-3 text-caution">{{ t('projects.nameRequired') }}</p>
           <p v-if="showFailures" role="alert" class="-mt-3 text-danger">{{ t('errors.SERVER_INTERNAL_ERROR') }}</p>
-          <fieldset v-if="asksDataType" class="flex flex-col gap-2">
-            <legend class="font-bold">{{ t('projects.dataType') }}</legend>
-            <div class="grid grid-cols-2 gap-3">
-              <button v-for="k in DATA_KINDS" :key="k.dataType" type="button" data-kind="choice" :class="[choice, dataType === k.dataType ? on : off, 'items-center py-4 text-center']" :aria-pressed="dataType === k.dataType" @click="dataType = k.dataType">
-                <span class="font-bold">{{ t(k.labelKey) }}</span>
-              </button>
-            </div>
-            <span class="text-caution break-keep">{{ t('projects.dataTypeHint') }}</span>
-          </fieldset>
-          <div class="flex justify-end gap-3">
+          <AppChoices v-if="asksDataType" :label="t('projects.dataType')" :hint="t('projects.dataTypeHint')" :items="dataTypeChoices" :selected="dataType" @pick="dataType = $event" />
+          <div class="flex justify-end gap-3 pt-1">
             <AppButton variant="secondary" @click="dialog = 'none'">{{ t('common.cancel') }}</AppButton>
             <AppButton type="submit" :lock="busyLock">{{ t('projects.create') }}</AppButton>
           </div>
@@ -187,7 +187,7 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
         </div>
         <dl class="grid gap-3 sm:grid-cols-2">
           <div data-kind="fact" :class="fact"><dd>{{ t('project.openNewerFileAt', { at: format.dateTime('2026-12-05T10:00:00') }) }}</dd></div>
-          <div data-kind="fact" :class="[fact, 'ring-2 ring-brand-line']"><dd>{{ t('project.openNewerLocalAt', { at: format.dateTime(removing.updatedAt) }) }}</dd></div>
+          <div data-kind="fact" :class="fact"><dd>{{ t('project.openNewerLocalAt', { at: format.dateTime(removing.updatedAt) }) }}</dd></div>
         </dl>
         <div class="flex flex-wrap justify-end gap-3">
           <AppButton variant="secondary" @click="dialog = 'none'">{{ t('project.openNewerReplace') }}</AppButton>
@@ -206,19 +206,20 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
           <AppButton variant="danger" @click="dialog = 'none'">{{ t('projects.delete') }}</AppButton>
         </div>
       </dialog>
-      <!-- 원본 ProjectPicker 팝오버(전체 목록) — 진입점은 원본처럼 [이 컴퓨터의 프로젝트] 단추. 목록만 안쪽 스크롤 -->
-      <dialog v-else-if="dialog === 'picker'" open data-solid class="relative m-0 max-h-full w-full max-w-2xl lg:max-w-3xl" :class="dialogBox">
+      <!-- 원본 ProjectPicker 팝오버(전체 목록) — 모달 대화상자가 아니라 main의 popover 겉모양(작업을 막지 않는다, APPROVED.md). 목록만 안쪽 스크롤 -->
+      <div v-else-if="dialog === 'picker'" data-solid data-popover class="relative m-auto max-h-full w-19/20 max-w-2xl lg:max-w-3xl" :class="dialogBox">
         <h3 :class="[cardTitle, 'shrink-0']">{{ t('projects.saved') }}</h3>
         <p :class="[note, 'shrink-0']">{{ t('projects.savedCount', projects.length) }}</p>
-        <!-- 수정 시각 최신순. md 이상 2열, 한 행의 두 칸은 grid가 같은 높이로 늘린다, 긴 이름은 줄바꿈(잘림 없음).
+        <!-- 저장소가 준 순서(최신순) 그대로. md 이상 2열, 한 행의 두 칸은 grid가 같은 높이로 늘린다, 긴 이름은 줄바꿈(잘림 없음).
           auto-rows-fr은 쓰지 않는다 — 높이가 묶인 스크롤 상자에서 행을 짓눌러 줄이 겹쳤다 -->
         <ul class="grid min-h-0 content-start overflow-y-auto md:grid-cols-2" :class="innerList">
-          <li v-for="p in newestFirst" :key="p.id" data-kind="inner" :class="inner" class="hover:border-brand-line hover:bg-surface-sunken">
+          <li v-for="p in projects" :key="p.id" data-kind="inner" :class="inner" class="hover:border-brand-line hover:bg-surface-sunken">
            <div class="flex items-start gap-3">
-            <button type="button" class="min-w-0 flex-1 text-left" :class="p.readable ? '' : 'text-ink-faint'" :disabled="opening">
+            <AppPlainButton class="min-w-0 flex-1 text-left" :class="p.readable ? '' : 'text-ink-faint'" :lock="busyLock">
               <span class="block font-bold break-keep">{{ p.readable ? p.name : t('projects.unreadable') }}</span>
-              <span class="mt-1 block text-ink-faint">{{ format.dateTime(p.updatedAt) }} · {{ format.bytes(p.size) }}</span>
-            </button>
+              <span class="mt-1 block text-ink-faint">{{ format.dateTime(p.updatedAt) }}</span>
+              <span class="block text-ink-faint">{{ format.bytes(p.size) }}</span>
+            </AppPlainButton>
             <AppButton variant="ghost" :label="t('projects.delete')" :lock="busyLock" @click="dialog = 'remove'">
               <component :is="ACTION_ICONS.remove" :size="18" aria-hidden="true" />
             </AppButton>
@@ -228,7 +229,7 @@ const toastExamples = computed<ToastExample[]>(() => [['caution', 'project.openM
         <div class="flex shrink-0 justify-end">
           <AppButton variant="secondary" @click="dialog = 'none'">{{ t('common.dismiss') }}</AppButton>
         </div>
-      </dialog>
+      </div>
     </div>
   </div>
 </template>

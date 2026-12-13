@@ -25,12 +25,12 @@ const SCREENS = {
   data: { real: ['views/DataView.vue', 'views/data'], mock: ['mockups/StepsMockup.vue', 'mockups/DataImageMockup.vue'] },
   preprocess: { real: ['views/PreprocessView.vue', 'views/preprocess'], mock: ['mockups/StepsMockup.vue', 'mockups/PreprocessImageMockup.vue'] },
   train: { real: ['views/TrainView.vue', 'views/train'], mock: ['mockups/StepsMockup.vue', 'mockups/TrainImageMockup.vue'] },
-  results: { real: ['views/ResultsView.vue', 'views/results'], mock: ['mockups/ResultsMockup.vue'] },
-  predict: { real: ['views/PredictView.vue', 'views/predict'], mock: ['mockups/PredictMockup.vue'] },
+  results: { real: ['views/ResultsView.vue', 'views/results'], mock: ['mockups/ResultsMockup.vue', 'mockups/MockChangeList.vue'] },
+  predict: { real: ['views/PredictView.vue', 'views/predict'], mock: ['mockups/PredictMockup.vue', 'mockups/MockAnswerList.vue', 'mockups/MockPredictFilters.vue'] },
   portfolio: { real: ['views/PortfolioView.vue', 'views/portfolio'], mock: ['mockups/PortfolioMockup.vue'] },
   inspect: { real: ['views/InspectView.vue', 'views/inspect', 'components/ProjectSummary.vue', 'components/summary'],
     // 요약은 목업이 실제 ProjectSummary를 가짜 파일로 그린다 — 그 부품이 목업 쪽 요소다.
-    mock: ['mockups/InspectMockup.vue', 'components/ProjectSummary.vue', 'components/summary'] },
+    mock: ['mockups/InspectMockup.vue', 'mockups/MockChangeList.vue', 'components/ProjectSummary.vue', 'components/summary'] },
 }
 
 function files(rel) {
@@ -121,11 +121,57 @@ for (const [screen, ex] of Object.entries(exclude)) {
 
 // 템플릿이 깨지면 문자열 대조는 그래도 초록이다 — 화면이 죽은 채 OK가 났다(감사). 목업 .vue를 전부 파싱한다.
 {
-  const { parse } = createRequire(import.meta.url)('vue/compiler-sfc')
+  const { parse, compileTemplate } = createRequire(import.meta.url)('vue/compiler-sfc')
   for (const f of readdirSync(here).filter((f) => f.endsWith('.vue'))) {
-    const { errors } = parse(readFileSync(join(here, f), 'utf8'))
+    const { descriptor, errors: parsed } = parse(readFileSync(join(here, f), 'utf8'))
+    // parse는 v-if 사슬이 끊긴 것(v-else-if has no adjacent v-if)을 못 잡는다 — 템플릿까지 컴파일한다.
+    const compiled = descriptor.template
+      ? compileTemplate({ source: descriptor.template.content, filename: f, id: f }).errors
+      : []
+    const errors = [...parsed, ...compiled.map((e) => (typeof e === 'string' ? { message: e } : e))]
     if (errors.length) {
       console.log(`BAD  ${f}: ${errors.map((e) => `${e.message} @${e.loc?.start.line}`).join('; ')}`)
+      process.exitCode = 1
+    }
+  }
+}
+
+// 같은 사실은 모든 단계·경로에서 같은 키·같은 단위다(소유자: 전처리 숫자 칸과 학습 숫자 칸의 문구가 갈렸다).
+// (1) 숫자 칸(data-kind="fact")의 dt 키끼리 한국어 문구가 같으면 갈림이다 — 하나로 모은다.
+// (2) 값 뒤에 단위 리터럴(개·행·장·칸)을 붙이지 않는다 — 단위는 로케일 키(meta.countUnit 등)로만.
+{
+  const ko = {}
+  ;(function flatten(obj, pre) {
+    for (const [k, v] of Object.entries(obj)) {
+      const key = pre ? `${pre}.${k}` : k
+      if (v && typeof v === 'object') flatten(v, key)
+      else ko[key] = String(v)
+    }
+  })(JSON.parse(readFileSync(join(src, 'locales/ko.json'), 'utf8')), '')
+  const byText = new Map()
+  for (const f of readdirSync(here).filter((f) => f.endsWith('.vue'))) {
+    const text = readFileSync(join(here, f), 'utf8')
+    for (const m of text.matchAll(/data-kind="fact"[^>]*>\s*<dt[^>]*>\{\{\s*t\('([A-Za-z0-9_.]+)'/g)) {
+      const said = ko[m[1]]
+      if (said === undefined) continue
+      if (!byText.has(said)) byText.set(said, new Set())
+      byText.get(said).add(m[1])
+    }
+    // 값 칸(<dd>) 안만 본다 — 목업 상태 띠의 단추('프로젝트 N개')는 예외다.
+    for (const m of text.matchAll(/<dd\b[^>]*>[^<]*\}\}\s*(개|행|장|칸)\s*</g)) {
+      const line = text.slice(0, m.index).split('\n').length
+      console.log(`BAD  ${f}:${line}: 단위 리터럴 '${m[1]}' — 로케일 단위 키를 써라`)
+      process.exitCode = 1
+    }
+  }
+  // 앱이 이미 두 키에 같은 문구를 둔 것 — 목업이 고칠 수 없다(앱 로케일 정리 몫). 이유 없는 항목은 두지 않는다.
+  const appSplit = {
+    'meta.algorithms|train.chosenTitle':
+      '대시보드 요약(ProjectSummary)과 학습의 선택한 모델 제목(ChosenModels)이 앱에서 따로 쓰고, 학습 목업은 coverage상 train.chosenTitle이 필요하다',
+  }
+  for (const [said, keys] of byText) {
+    if (keys.size > 1 && !appSplit[[...keys].sort().join('|')]) {
+      console.log(`BAD  숫자 칸 '${said}'가 키 여럿으로 갈린다: ${[...keys].join(', ')}`)
       process.exitCode = 1
     }
   }
@@ -136,7 +182,8 @@ let failed = false
 for (const [name, cfg] of Object.entries(SCREENS)) {
   if (only && only !== name) continue
   const real = scan(withImports(cfg.real.flatMap(files)))
-  const mockPaths = cfg.mock.flatMap(files)
+  // 목업이 실제 부품을 import해 그리면 그 부품의 키도 목업이 덮은 것이다
+  const mockPaths = withImports(cfg.mock.flatMap(files))
   const mockText = mockPaths.map((f) => readFileSync(f, 'utf8')).join('\n')
   const mock = scan(mockPaths)
   const ex = exclude[name] ?? {}

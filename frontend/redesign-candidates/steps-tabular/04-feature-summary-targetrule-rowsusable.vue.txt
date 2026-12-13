@@ -1,0 +1,6 @@
+        <p class="font-bold" :class="featureCount ? 'text-positive' : 'text-caution'">
+          {{ featureCount ? t('preprocess.tabular.featureSummary', { count: featureCount }) : t('preprocess.tabular.noFeatureChosen') }}
+        </p>
+        <p v-if="planBlocked" class="font-bold text-danger">⚠ {{ t('preprocess.tabular.targetRule.TARGET_NOT_NUMERIC') }}</p>
+        <p v-if="altCase" class="text-ink-soft">{{ t('preprocess.tabular.featureSummaryPartial', 4, { named: { chosen: 4, usable: 3 } }) }} · {{ t('preprocess.tabular.noUsableFeature') }}</p>
+        <p class="text-ink-soft">{{ t('preprocess.tabular.rowsUsable', { total: 150, dropped: 0, usable: 150 }) }}</p>

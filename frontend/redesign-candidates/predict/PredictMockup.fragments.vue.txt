@@ -1,0 +1,126 @@
+<!-- 후보안 조각 — PredictMockup.vue(리디자인 목업, 되돌리기 전) 원문. 라우터에 걸지 않는다. -->
+
+<!-- [A] 동작 바 조작을 본문으로 내림 + 엄지 바 규칙 (원 243-280, 523-529) -->
+      <!-- ① 결론 단추 — 실제 화면의 StepActionBar가 드는 것 전부 -->
+      <template #actions>
+        <!-- 엄지 바 규칙: 보조 1개 + 결론 1개. 지우기·빼기·준비 취소는 본문으로 내렸다. -->
+        <template v-if="state === 'value' || state === 'cluster' || state === 'filterEmpty'">
+          <AppButton variant="secondary" :label="t('predict.tabular.fromData')" @click="inputStatus = 'sampled'">
+            <span class="sm:hidden">{{ t('predict.tabular.fromDataShort') }}</span>
+            <span class="hidden sm:inline">{{ t('predict.tabular.fromData') }}</span>
+          </AppButton>
+          <AppButton :action="wait">
+            {{ t('predict.run') }}
+            <template #pending>{{ t('predict.running') }}</template>
+          </AppButton>
+        </template>
+        <template v-else-if="state === 'file'">
+          <template v-if="fileState === 'picking'">
+            <AppButton variant="secondary" @click="fileState = 'none'">{{ t('common.cancel') }}</AppButton>
+            <AppButton @click="fileState = 'loaded'">{{ t('data.tabular.use') }}</AppButton>
+          </template>
+          <template v-else>
+            <AppButton variant="secondary" @click="fileState = 'picking'">{{ fileState === 'loaded' ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}</AppButton>
+            <AppButton v-if="fileState === 'loaded'">{{ t('predict.tabular.download') }}</AppButton>
+          </template>
+        </template>
+        <template v-else-if="isImage">
+          <!-- ImageSourceMenu(사진·폴더·그리기). 빈 상태에서는 가운데 것이 유일한 출처라 여기 없다(ImagePredictPanel). -->
+          <AppPopover v-if="state === 'image'">
+            <template #trigger><AppButton variant="secondary">{{ t('predict.image.add') }}</AppButton></template>
+            <template #default="{ close }">
+              <div class="flex flex-col gap-2">
+                <AppButton v-for="s in imgSources" :key="s.id" :variant="s.variant" @click="close()">{{ s.label }}</AppButton>
+              </div>
+            </template>
+          </AppPopover>
+          <AppButton>
+            {{ t('predict.run') }}
+            <template #pending>{{ t('predict.running') }}</template>
+          </AppButton>
+        </template>
+      </template>
+      <template v-else>
+        <!-- 사진 묶음 조작 — 엄지 바에서 내린 것: 전체 삭제(누르면 danger 확인창) · 준비 취소.
+             늘 있는 [전체 삭제]가 줄 첫 자리 — 준비 문구가 끼어들어도 작업판 첫 요소가 움직이지 않는다(측정기 shift) -->
+        <div class="flex flex-wrap items-center gap-3">
+          <AppButton variant="secondary" @click="clearing = true">{{ t('predict.image.clear') }}</AppButton>
+          <span v-if="baking" class="font-bold tabular-nums" role="status">{{ t('meta.image.preparing', { done: 12, total: 40 }) }}</span>
+          <AppButton v-if="baking" variant="secondary" @click="baking = false">{{ t('common.cancel') }}</AppButton>
+        </div>
+
+<!-- [B] 숫자 칸 넷 (원 282-289) -->
+      <!-- ② 한눈 요약 -->
+      <template v-if="isTabular || state === 'image'" #facts>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('results.model') }}</dt><dd :class="factValue">{{ filterCount }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('results.experiment') }}</dt><dd :class="factValue">{{ onExp.size }}</dd></div>
+        <div v-if="state === 'file'" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.rows') }}</dt><dd :class="factValue">{{ fileState === 'loaded' ? '1,204' : '—' }}</dd></div>
+        <div v-else-if="isImage" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('predict.image.photo') }}</dt><dd :class="factValue">{{ t('meta.image.countUnit', photos.length) }}</dd></div>
+        <div v-else data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('predict.tabular.inputTitle') }}</dt><dd :class="factValue">{{ t('meta.countUnit', fields.length) }}</dd></div>
+      </template>
+
+<!-- [C] 입력 방식: role=radio 단추 카드 (원 309-319) -->
+        <!-- 입력은 양자택일 — 고르는 카드 둘 -->
+        <div class="grid gap-3 md:grid-cols-2" role="radiogroup">
+          <button type="button" role="radio" :aria-checked="state !== 'file'" data-kind="choice" :class="[choice, state !== 'file' ? on : off]" @click="state = 'value'">
+            <span class="flex items-center gap-2 font-bold"><span :class="factValue" aria-hidden="true">✎</span>{{ t('predict.tabular.inputChoiceValue') }}</span>
+            <span class="text-ink-soft break-keep">{{ t('predict.tabular.inputChoiceValueNote') }}</span>
+          </button>
+          <button type="button" role="radio" :aria-checked="state === 'file'" data-kind="choice" :class="[choice, state === 'file' ? on : off]" @click="state = 'file'">
+            <span class="flex items-center gap-2 font-bold"><span :class="factValue" aria-hidden="true">▤</span>{{ t('predict.tabular.inputChoiceFile') }}</span>
+            <span class="text-ink-soft break-keep">{{ t('predict.tabular.inputChoiceFileNote') }}</span>
+          </button>
+        </div>
+
+<!-- [D] 입력 카드 머리의 [전체 삭제] + 입력 칸 범위 눈금 (원 337-355) -->
+              <div :class="cardHead">
+                <h3 :class="cardTitle">{{ t('predict.tabular.inputTitle') }}</h3>
+                <AppButton variant="ghost" @click="values = {}">{{ t('predict.tabular.clear') }}</AppButton>
+              </div>
+              <div>
+                <p class="text-ink-soft">{{ t('predict.tabular.inputLead') }}</p>
+                <p role="status" :class="inputStatus === 'incomplete' ? 'font-bold text-caution' : 'text-ink-soft'">{{ statusText }}</p>
+              </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <label v-for="f in fields" :key="f.name" class="flex flex-col gap-1">
+                <span class="font-bold">{{ f.name }}</span>
+                <input v-model="values[f.name]" type="number" step="any" :class="[input, 'px-3 py-2']" />
+                <!-- 범위는 글 대신 작은 눈금: 입력값이 범위 어디쯤인가 -->
+                <span class="relative h-1.5 rounded-pill bg-surface-sunken" aria-hidden="true">
+                  <span v-if="values[f.name]" class="absolute top-1/2 size-3 -translate-y-1/2 rounded-full bg-brand" :style="{ left: `${Math.min(100, Math.max(0, ((Number(values[f.name]) - f.min) / (f.max - f.min)) * 100))}%` }" />
+                </span>
+                <span class="text-ink-soft tabular-nums">{{ t('predict.tabular.range', { min: f.min, max: f.max }) }}</span>
+              </label>
+
+<!-- [E] 파일 고르는 중을 판 안 상자로, 파일 이름 줄의 [삭제] (원 432-443) -->
+          <div v-if="fileState === 'picking'" data-kind="inner" :class="inner" class="bg-surface-sunken">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <span class="-my-1 font-bold">new-flowers.xlsx</span>
+            <label class="flex items-center gap-2"><span class="font-bold text-ink-soft">{{ t('data.tabular.sheet') }}</span><select v-model="sheet" :class="input"><option>Sheet1</option><option>Sheet2</option></select></label>
+            <label class="-my-1 flex items-center gap-2"><input v-model="hasHeader" type="checkbox" class="size-4 accent-brand" /><span class="font-bold">{{ t('data.tabular.hasHeader') }}</span></label>
+            </div>
+          </div>
+          <div v-if="fileState === 'loaded'" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span class="max-w-56 truncate font-bold">new-flowers.csv</span>
+            <span class="flex items-baseline gap-1.5"><AppBadge>{{ t('meta.tabular.rows') }}</AppBadge><span class="font-bold tabular-nums">1,204</span></span>
+            <AppButton variant="ghost" class="ml-auto" @click="fileState = 'none'">{{ t('predict.tabular.fileRemove') }}</AppButton>
+          </div>
+
+<!-- [F] 군집 이웃 평균을 숫자 칸 격자로 (원 399-404) -->
+                <dl class="grid gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-4">
+                  <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('results.tabular.cluster') }}</dt><dd :class="factValue">{{ t('results.clusterName', { index: 2 }) }}</dd></div>
+                  <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('results.tabular.clusterSize') }}</dt><dd :class="factValue">48</dd></div>
+                  <div data-kind="fact" :class="fact"><dt class="text-ink-soft">petal_length</dt><dd :class="factValue">4.3</dd></div>
+                  <div data-kind="fact" :class="fact"><dt class="text-ink-soft">petal_width</dt><dd :class="factValue">1.3</dd></div>
+                </dl>
+
+<!-- [G] 파일 표 답 색 점 (원 476-483) -->
+                    <td class="px-3 py-2 font-bold">
+                      <span class="flex items-center gap-2"><span class="size-3 rounded-full" :class="tone[r[4]]" aria-hidden="true" />{{ t('predict.tabular.cellWithProbability', { value: r[4], percent: `${r[5]}%` }) }}</span>
+                    </td>
+                    <td class="px-3 py-2 font-bold">
+                      <span class="flex items-center gap-2"><span class="size-3 rounded-full" :class="tone[r[6]]" aria-hidden="true" />{{ t('predict.tabular.cellWithProbability', { value: r[6], percent: `${r[7]}%` }) }}</span>
+                      <span v-if="r[9]" class="block font-normal text-caution">{{ t('predict.tabular.unseenMark') }}</span>
+                    </td>
+                    <td class="px-3 py-2 font-bold" :class="r[8] === '—' ? 'text-danger' : ''">{{ r[8] }}</td>

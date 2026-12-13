@@ -60,6 +60,7 @@ function send(method, params = {}) {
 }
 async function evaluate(expression) {
   const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, timeout: 600000 })
+  if (m.error) throw new Error(JSON.stringify(m.error).slice(0, 600))
   if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 600))
   return m.result?.result?.value
 }
@@ -81,14 +82,56 @@ const projectId = await evaluate(`(async () => {
   return document.manifest.projectId
 })()`)
 
+// 화면마다 새로 연다. 예전엔 한 번 연 페이지에서 화면만 바꿔 가며 쟀는데, 처음 여는 화면의 모듈이 새 의존성을 끌어오면
+// Vite가 의존성을 다시 묶고 페이지를 통째로 다시 싣는다(full reload) — 그 사이 다음 호출이 `__probeScreen is not a function`으로
+// 죽었고, 테마 속성도 날아갔다. 그래서 화면마다: 열고 → `__probeScreen`이 생길 때까지 기다리고 → 테마를 입히고 → 잰다.
+// 재는 도중 페이지가 다시 실리면(실행 문맥이 사라짐) 한 번 더 한다. 그래도 안 되면 그 화면을 FAIL로 적고 다음으로 간다.
+const READY_MS = 20000
+async function ready(url, theme) {
+  await go(url)
+  const t0 = Date.now()
+  while (Date.now() - t0 < READY_MS) {
+    try {
+      if (await evaluate(`typeof window.__probeScreen === 'function' && !!document.querySelector('main')`)) {
+        await evaluate(`document.documentElement.dataset.theme = '${theme}'; 1`)
+        await sleep(300)
+        return true
+      }
+    } catch {}
+    await sleep(250)
+  }
+  return false
+}
 const all = []
+const fails = []
 for (const width of WIDTHS) {
   await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 })
   for (const theme of THEMES) {
-    await go(`${ORIGIN}/#/project/${projectId}/mockup?screen=welcome`)
-    await evaluate(`document.documentElement.setAttribute('data-theme', '${theme}'); 1`)
     for (const screen of SCREENS) {
-      const found = (await evaluate(`window.__probeScreen('${screen}')`)) ?? []
+      let found = null
+      let why = ''
+      for (let attempt = 0; attempt < 3 && found === null; attempt++) {
+        if (!(await ready(`${ORIGIN}/#/project/${projectId}/mockup?screen=${screen}`, theme))) {
+          why = `__probeScreen not ready in ${READY_MS}ms`
+          continue
+        }
+        try {
+          found = (await evaluate(`window.__probeScreen('${screen}')`)) ?? []
+          // 재는 동안 다시 실렸으면 테마가 빠져 있다 — 그 결과는 믿지 않는다
+          const t = await evaluate(`document.documentElement.getAttribute('data-theme')`)
+          if (t !== theme) {
+            found = null
+            why = 'page reloaded during probe'
+          }
+        } catch (e) {
+          why = String(e.message ?? e).slice(0, 300)
+        }
+      }
+      if (found === null) {
+        fails.push({ width, theme, screen, why })
+        process.stdout.write('F')
+        continue
+      }
       for (const f of found) all.push({ width, theme, screen, ...f })
       process.stdout.write(`.`)
     }
@@ -97,7 +140,9 @@ for (const width of WIDTHS) {
 process.stdout.write('\n')
 
 // ── 요약 ──
-const problems = all.filter((f) => f.kind !== 'box' && f.kind !== 'frame')
+// 첫 화면 카드는 '제목↔소개문↔단추 24, 단추 사이·단추↔링크 16'이 승인 값이다(소유자 결정, APPROVED.md 첫 화면) — 그 카드의 보이는 간격 차이는 허용한다
+const approvedInk = (f) => f.kind === 'ink-gap' && f.screen === 'welcome' && /^panel section "Machine Learning/.test(f.where)
+const problems = all.filter((f) => !approvedInk(f) && f.kind !== 'box' && f.kind !== 'frame' && f.kind !== 'task-h' && f.kind !== 'task-h-below' && f.kind !== 'task-gap')
 const uniq = new Map()
 for (const f of problems) {
   const k = `${f.kind} | ${f.screen} | ${f.where}`
@@ -109,6 +154,7 @@ for (const f of problems) {
 // 상자: 종류마다 (테두리 두께·모양, 네 여백, 안쪽 간격) 조합이 몇 가지인가.
 // 목업이 그린 상자는 종류당 1가지가 아니면 문제(variant)다. 실제 앱 부품이 그린 상자(app)는 보고만 한다.
 const boxes = new Map()
+const closedLater = []
 const extra = new Map() // kind@width → { between: Map, rows: Map }
 const tally = (m, k, ex) => {
   const e = m.get(k) ?? { n: 0, ex }
@@ -118,9 +164,16 @@ const tally = (m, k, ex) => {
 for (const f of all.filter((f) => f.kind === 'box' && f.theme === 'light')) {
   const d = JSON.parse(f.detail)
   // 고르는 카드(choice)의 점선은 잠김 상태 표현이다(소유자) — 선 모양만 비교에서 뺀다. 두께·여백·간격은 같아야 한다.
-  const sig = `bw=${d.bw}${d.k === 'choice' ? '' : ` ${d.bs}`} pad=${d.pt}/${d.pr}/${d.pb}/${d.pl} gap=${d.gap}${d.app ? ` [app ${d.app}]` : ''}`
+  const rest = `bw=${d.bw}${d.k === 'choice' ? '' : ` ${d.bs}`} pad=${d.pt}/${d.pr}/${d.pb}/${d.pl}`
+  const sig = `${rest} gap=${d.gap}${d.app ? ` [app ${d.app}]` : ''}`
   const kind = `${d.k}@${f.width}`
   const m = boxes.get(kind) ?? new Map()
+  boxes.set(kind, m)
+  // 닫힌 <details> 상자(결과 실험 기록)의 gap 0은 승인된 `not-open:gap-0`이다(APPROVED.md 결과) — gap만 다른 것은 열린 변형으로 센다.
+  if (d.closedDetails && /^0px/.test(d.gap) && !d.app) {
+    closedLater.push({ kind, rest, ex: `${f.screen}: ${f.where} (closed)` })
+    continue
+  }
   tally(m, sig, `${f.screen}: ${f.where}`)
   boxes.set(kind, m)
   if (!d.app) {
@@ -130,28 +183,41 @@ for (const f of all.filter((f) => f.kind === 'box' && f.theme === 'light')) {
     extra.set(kind, x)
   }
 }
+for (const c of closedLater) {
+  const m = boxes.get(c.kind)
+  const same = [...m.keys()].find((k) => !k.includes('[app ') && k.startsWith(`${c.rest} gap=`))
+  tally(m, same ?? `${c.rest} gap=0px/0px (closed details)`, c.ex)
+}
 for (const [kind, m] of boxes) {
   const own = [...m].filter(([sig]) => !sig.includes('[app '))
   if (own.length > 1) {
     for (const [sig, e] of own) uniq.set(`variant | ${kind} | ${sig}`, { n: e.n, at: new Set([e.ex]) })
   }
 }
-// 카드 제목: 글자 크기 한 가지, 카드 안쪽 시작점 → 제목 글자 윗면 거리 한 가지(폭별, 목업 상자만)
+// 카드 제목: 글자 크기 한 가지(폭별), 그리고 카드마다 테두리 안쪽 → 제목 글자 윗면 = 테두리 안쪽 → 제목 글자 왼쪽(±1, APPROVED.md 공통).
+// 머리줄(cardHead)은 세로 가운데 + 작은 단추라 제목 위 여백이 왼쪽 여백과 같다(소유자 결정) — 화면 사이 한 값이 아니라 카드 안에서 위 = 왼쪽.
 for (const width of WIDTHS) {
   const sizes = new Map()
-  const offsets = new Map()
-  for (const f of all.filter((f) => f.kind === 'box' && f.theme === 'light' && f.width === width)) {
+  for (const f of all.filter((f) => f.kind === 'box' && f.width === width)) {
     const d = JSON.parse(f.detail)
     if (d.app || d.titleOffset == null) continue
-    tally(sizes, d.titleSize, `${f.screen}: ${f.where}`)
-    tally(offsets, d.titleOffset, `${f.screen}: ${f.where}`)
+    if (f.theme === 'light') tally(sizes, d.titleSize, `${f.screen}: ${f.where}`)
+    // 예측의 실험·모델 필터 머리줄은 md 이상에서 제목과 46px 칩이 한 줄이다(소유자 승인, APPROVED.md 예측 필터) — 제목 위 여백이 칩 높이를 따른다
+    const filterHead = f.screen === 'predict' && f.width >= 768 && /^section "(실험|모델)/.test(f.where)
+    if (d.titleLeft != null && !filterHead && Math.abs(d.titleOffset - d.titleLeft) > 1) {
+      const k = `title-offset | ${f.screen} | ${f.where}`
+      const v = uniq.get(k) ?? { n: 0, at: new Set() }
+      v.n += 1
+      v.at.add(`${f.width}${f.theme === 'dark' ? 'd' : ''} ${f.state}: top ${d.titleOffset} ≠ left ${d.titleLeft}`)
+      uniq.set(k, v)
+    }
   }
   if (sizes.size > 1) for (const [k, e] of sizes) uniq.set(`title-size | @${width} | ${k}`, { n: e.n, at: new Set([e.ex]) })
-  if (offsets.size > 1) for (const [k, e] of offsets) uniq.set(`title-offset | @${width} | ${k}px`, { n: e.n, at: new Set([e.ex]) })
 }
 // 카드 사이 간격도 종류당 하나
+// 그림 칸(thumb)은 사진 격자의 칸·답 줄의 그림처럼 놓이는 자리마다 이웃 간격이 다르다 — 카드 사이 간격 비교에서 뺀다
 for (const [kind, x] of extra) {
-  if (x.between.size > 1) for (const [k, e] of x.between) uniq.set(`variant | ${kind} | between=${k}`, { n: e.n, at: new Set([e.ex]) })
+  if (x.between.size > 1 && !kind.startsWith('thumb@')) for (const [k, e] of x.between) uniq.set(`variant | ${kind} | between=${k}`, { n: e.n, at: new Set([e.ex]) })
 }
 // 화면을 넘겨도 제목·할 일 카드·그 안쪽 시작점이 같은 자리(폭·테마마다, 다수결 값과 1px 넘게 다르면 문제)
 const frames = new Map()
@@ -176,8 +242,60 @@ for (const [wt, list] of frames) {
     }
   }
 }
+// 할 일 카드 높이: 같은 폭 안에서 #below가 비어 있고 할 일 문장 줄 수가 같은 모든 화면·상태·테마가 한 값(1px 안), 폭끼리는 달라도 된다
+// (APPROVED.md 할 일 카드 — 평소 슬림, 문장이 감기면 내용 따라 늘어도 된다, 찌그러짐만 금지는 squeeze·clip·task-wrap이 본다).
+// #below가 뜬 상태(task-h-below)는 높이가 늘어도 된다 — 대신 layout-probe가 task-below(전체 폭)로 잰다.
+// 다수결과 다른 것을 문제로 낸다.
+{
+  const byW = new Map()
+  for (const f of all.filter((f) => f.kind === 'task-h')) {
+    const k = `${f.width} ${f.where}`
+    byW.set(k, [...(byW.get(k) ?? []), f])
+  }
+  for (const [wt, list] of byW) {
+    const counts = new Map()
+    for (const f of list) counts.set(f.detail, (counts.get(f.detail) ?? 0) + 1)
+    const major = Number([...counts].sort((a, b) => b[1] - a[1])[0][0])
+    for (const f of list) {
+      if (Math.abs(Number(f.detail) - major) > 1) {
+        const k = `task-height | @${wt} | ${f.screen}: ${f.state} ${f.detail} (others ${major})`
+        const v = uniq.get(k) ?? { n: 0, at: new Set() }
+        v.n += 1
+        v.at.add(`${wt}${f.theme === 'dark' ? 'd' : ''}`)
+        uniq.set(k, v)
+      }
+    }
+  }
+}
+// 할 일 카드 위·아래 간격: 폭·테마마다 모든 화면·상태가 한 값(다수결과 1px 넘게 다르면 문제, 바로 아래 요소를 함께 적는다)
+{
+  const byW = new Map()
+  for (const f of all.filter((f) => f.kind === 'task-gap')) {
+    const k = `${f.width}${f.theme === 'dark' ? 'd' : ''}`
+    byW.set(k, [...(byW.get(k) ?? []), f])
+  }
+  for (const [wt, list] of byW) {
+    for (const side of ['above', 'below']) {
+      const counts = new Map()
+      for (const f of list) {
+        const v = JSON.parse(f.detail)[side]
+        if (v !== undefined) counts.set(v, (counts.get(v) ?? 0) + 1)
+      }
+      if (!counts.size) continue
+      const major = [...counts].sort((a, b) => b[1] - a[1])[0][0]
+      for (const f of list) {
+        const d = JSON.parse(f.detail)
+        if (d[side] !== undefined && Math.abs(d[side] - major) > 1) {
+          const k = `task-gap | @${wt} | ${f.screen}: ${f.state} ${side} ${d[side]} (others ${major})${side === 'below' ? ` next ${d.next}` : ''}`
+          uniq.set(k, { n: 1, at: new Set([wt]) })
+        }
+      }
+    }
+  }
+}
 const states = new Set(all.map((f) => `${f.width}${f.theme}${f.screen}${f.state}`)).size
 console.log(`measured states (width×theme×screen×branch): ${states}`)
+for (const x of fails) uniq.set(`FAIL | ${x.screen} | @${x.width}${x.theme === 'dark' ? 'd' : ''} | ${x.why}`, { n: 1, at: new Set() })
 console.log(`problems: ${uniq.size}`)
 for (const [k, v] of [...uniq].sort()) console.log(`  ${k}  ×${v.n}  [${[...v.at].slice(0, 3).join(' ; ')}]`)
 console.log('box variants (kind@width → border/padding combos):')
@@ -192,7 +310,10 @@ for (const [kind, x] of [...extra].sort()) {
   for (const [k, e] of x.rows) console.log(`     rows ${k}  ×${e.n}  e.g. ${e.ex}`)
 }
 const outFile = process.argv[2]
-if (outFile) writeFileSync(outFile, JSON.stringify(all, null, 1))
+if (outFile) {
+  writeFileSync(outFile, JSON.stringify(all, null, 1))
+  writeFileSync(outFile.replace(/\.json$/, '') + '.fails.json', JSON.stringify(fails, null, 1))
+}
 
 ws.close()
 chrome.kill()

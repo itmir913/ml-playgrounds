@@ -61,7 +61,6 @@ function countDots(text: string): number {
 
 function codeFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
-    if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) return codeFiles(path)
     return /\.(?:ts|vue)$/.test(entry) ? [path] : []

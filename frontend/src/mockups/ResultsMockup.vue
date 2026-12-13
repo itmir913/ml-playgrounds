@@ -1,38 +1,38 @@
 <script setup lang="ts">
 /**
- * 목업 — 결과 화면 리디자인 (#52). 앱 코드가 아니다. 개발 서버에서만 라우트가 선다.
+ * 목업 — 결과 화면 리디자인 (#52). 앱 코드가 아니다. 개발 서버에서만 라우트가 선다. 정본은 `APPROVED.md`.
  *
- * **기존 화면의 항목을 하나도 빼지 않는다.** ResultsView와 views/results/**(ChangeList ·
- * ExperimentDetail · ExperimentList · RunDetail · panels/*)의 단추·표·차트·팝오버·대화상자·안내
- * 문구를 전부 옮겼다. 문구는 실제 로케일 키, (i)는 실제 `TermPopover`다. 값은 지어낸 것이다.
- *
- * 그림으로 바꾼 자리:
- *  - 실험 기록 → 대표 점수 꺾은선(최신이 오른쪽) + 한 줄짜리 목록(최신이 위). 실제 ExperimentList처럼
- *    **순위표가 아니라 변경 이력이다** — 정렬하지 않고, 가장 좋은 실험을 따로 칠하지 않는다.
- *  - 점수 표 → 칸마다 작은 막대(가장 좋은 값은 굵게 + 막대 진하게)
- *  - 혼동 행렬 → 진하기가 개수인 열지도, 대각선은 맞힌 칸
- *  - 범주별 점수 · 특성 중요도 → 가로 막대
- *  - 손실 곡선 · 회귀 산점도 · 결정 경계 · 군집 산점도 → 가벼운 SVG
- *  - 군집 크기 → 비율 막대
+ * 구조·지표·패널 순서·잠금·표는 main(views/ResultsView.vue, views/results/**)을 따른다. 표(점수·혼동 행렬·범주별 점수·
+ * 학습한 값·군집)는 main과 같은 `AppTable`이고, 숫자 칸·색 막대 같은 표시를 더하지 않는다. main과 다른 것은 아래 둘뿐이다 —
+ * 그림(차트) 자리가 SVG 대역이라는 것, 과제별 분기가 그림용 상태 단추로 선다는 것.
+ * 문구는 실제 로케일 키, (i)는 실제 `TermPopover`다. 값은 지어낸 것이다.
+ *  - 점수 표 열은 `METRIC_DISPLAY`(분류는 정확도·F1), 줄을 누르면 그 모델의 속이 열린다(main처럼).
+ *  - 패널 순서는 `ml/metric-panels.ts` 등록부 순서다. 실제 화면은 등록부를 그대로 돈다 — 여기의 과제별 분기는 그림용이다.
+ *  - 차트는 실제 화면에서 지금의 Chart.js 부품을 그대로 쓴다. 여기 그림은 자리만 보이는 대역이다(축·범례·툴팁·점 묶기·나머지 안내문은 부품의 몫).
+ *    표인 것(혼동 행렬·범주별 점수·학습한 값·군집 요약)은 대역이 아니라 main의 표 그대로다.
+ *  - 실험 기록은 변경 이력(최신이 위) 목록이다. 꺾은선 차트는 두지 않는다.
+ * main에 없던 개선안(4열 점수 표, 패널 재배열, ‹ › 넘기기 등)은 `redesign-candidates/results/`에 보관했다.
  */
-import { fact, panel, empty, dashedIdle, cardTitle, cardHead, dialogBox, inner, innerList, factList } from './looks'
-import { computed, nextTick, ref, watch } from 'vue'
+import { fact, panel, cardTitle, cardHead, dialogBox, inner, innerList, factValue } from './looks'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useFormat } from '@/composables/useFormat'
+import { isWeakestPerClass, weakestPerClass } from '@/ml/results'
 
 import './glass.css'
 
+import MockChangeList from './MockChangeList.vue'
 import AppBadge from '@/components/AppBadge.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppPopover from '@/components/AppPopover.vue'
+import AppTable from '@/components/AppTable.vue'
 import TermPopover from '@/components/TermPopover.vue'
-import { NO_FACTS, stepTasks } from '@/router/steps'
 import MockStepFrame from './MockStepFrame.vue'
 
-/** 결과 단계에 들어올 수 있는 사실(학습까지 마침). 할 일 목록은 등록부(stepTasks)에서 온다. */
-const RESULT_FACTS = { ...NO_FACTS, datasetReady: true, targetChosen: true, featuresChosen: true, taskTypeChosen: true, algorithmsChosen: true, trainingDone: true }
-const resultTasks = stepTasks('results', RESULT_FACTS)
 
 const { t, te } = useI18n()
+const format = useFormat()
 
 
 /* ── 목업 상태 ── */
@@ -66,8 +66,6 @@ const displays = computed<Display[]>(() => {
   if (task.value === 'cls')
     return [
       { name: 'accuracy', format: 'percent' },
-      { name: 'precision', format: 'percent' },
-      { name: 'recall', format: 'percent' },
       { name: 'f1', format: 'percent' },
     ]
   if (task.value === 'reg')
@@ -95,10 +93,10 @@ const runs = computed<Run[]>(() => {
   if (view.value === 'failed') return []
   if (task.value === 'cls')
     return [
-      { id: 'a', algorithm: 'decision_tree', runtime: 'mljs', values: [0.933, 0.934, 0.933, 0.933], params: [{ key: 'hyperparams.maxDepth', name: 'maxDepth', text: '10' }, { key: 'hyperparams.minNumSamples', name: 'minNumSamples', text: '3' }] },
-      { id: 'b', algorithm: 'logistic_regression', runtime: 'pyodide-sklearn', values: [0.967, 0.968, 0.967, 0.966], warning: 'client.LOGISTIC_NOT_CONVERGED', params: [{ key: 'hyperparams.C', name: 'C', text: '1' }, { key: 'hyperparams.maxIter', name: 'maxIter', text: '100' }, { key: null, name: 'solver', text: 'lbfgs' }] },
-      { id: 'c', algorithm: 'naive_bayes', runtime: 'mljs', values: [0.9, 0.91, 0.9, 0.899], params: [] },
-      { id: 'd', algorithm: 'neural_network', runtime: 'mljs', values: [0.867, 0.87, 0.867, 0.864], warning: 'client.NEURAL_NOT_CONVERGED', params: [{ key: 'hyperparams.maxIter', name: 'maxIter', text: '200' }] },
+      { id: 'a', algorithm: 'decision_tree', runtime: 'mljs', values: [0.933, 0.933], params: [{ key: 'hyperparams.maxDepth', name: 'maxDepth', text: '10' }, { key: 'hyperparams.minNumSamples', name: 'minNumSamples', text: '3' }] },
+      { id: 'b', algorithm: 'logistic_regression', runtime: 'pyodide-sklearn', values: [0.967, 0.966], warning: 'client.LOGISTIC_NOT_CONVERGED', params: [{ key: 'hyperparams.C', name: 'C', text: '1' }, { key: 'hyperparams.maxIter', name: 'maxIter', text: '100' }, { key: null, name: 'solver', text: 'lbfgs' }] },
+      { id: 'c', algorithm: 'naive_bayes', runtime: 'mljs', values: [0.9, 0.899], params: [] },
+      { id: 'd', algorithm: 'neural_network', runtime: 'mljs', values: [0.867, 0.864], warning: 'client.NEURAL_NOT_CONVERGED', params: [{ key: 'hyperparams.maxIter', name: 'maxIter', text: '200' }] },
     ]
   if (task.value === 'reg')
     return [
@@ -113,17 +111,12 @@ const failedRuns = computed(() =>
     ? [{ algorithm: 'svm', runtime: 'server-sklearn', target: 'species', detail: 'ValueError: The number of classes has to be greater than one; got 1 class' }]
     : [],
 )
-function best(i: number): number {
+/** main `bestByMetric`처럼: 모델이 둘 이상이고 값이 갈릴 때만 가장 좋은 값. 아니면 null. */
+function best(i: number): number | null {
   const d = displays.value[i]
-  const vs = runs.value.map((r) => r.values[i] ?? 0)
+  const vs = runs.value.map((r) => r.values[i]).filter((v): v is number => v !== undefined)
+  if (vs.length < 2 || vs.every((v) => v === vs[0])) return null
   return d?.lowerBetter ? Math.min(...vs) : Math.max(...vs)
-}
-function barRatio(i: number, value: number): number {
-  const d = displays.value[i]
-  if (d?.format === 'percent') return value
-  const vs = runs.value.map((r) => r.values[i] ?? 0)
-  const max = Math.max(...vs)
-  return max === 0 ? 0 : d?.lowerBetter ? Math.min(...vs) / value : value / max
 }
 const opened = ref('a')
 const openedRun = computed(() => runs.value.find((r) => r.id === opened.value) ?? runs.value[0])
@@ -153,36 +146,12 @@ const selected = ref(4)
 watch(many, (m) => (selected.value = m ? 100 : 4))
 /** 기록 목록: 최신이 위. */
 const listed = computed(() => [...experiments.value].reverse())
-/**
- * 흐름 그래프: 실험 수와 상관없이 한 폭에 꺾은선. 점을 누르는 것은 마우스의 지름길일 뿐이고,
- * 주 조작은 아래 ‹ › 단추와 목록이다(점은 키보드로 닿지 않는다).
- */
-const trend = computed(() => {
-  const list = experiments.value
-  const n = list.length
-  const xs = (i: number) => (n === 1 ? 150 : 6 + (i * 288) / (n - 1))
-  const ys = (v: number) => 58 - v * 52
-  const pts = list.map((e, i) => ({ e, x: xs(i), y: e.headline === null ? null : ys(e.headline) }))
-  const line = pts.filter((p) => p.y !== null).map((p) => `${p.x.toFixed(1)},${(p.y as number).toFixed(1)}`).join(' ')
-  return { pts, line, r: n > 30 ? 2 : 4 }
-})
-function step(by: number): void {
-  const i = experiments.value.findIndex((e) => e.index === selected.value) + by
-  const e = experiments.value[i]
-  if (e) selected.value = e.index
-}
-/** 고른 줄이 목록 밖이면 끌어온다 — ‹ ›나 점으로 고르면 목록이 따라온다. */
-const listEl = ref<HTMLElement | null>(null)
-watch(selected, async () => {
-  await nextTick()
-  listEl.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
-})
 const current = computed(() => experiments.value.find((e) => e.index === selected.value) ?? experiments.value.at(-1))
 const historyOpen = ref(true)
 const deleting = ref(false)
 const headlineName = computed(() => displays.value[0]?.name ?? 'accuracy')
-
-/* ── 바뀐 것 (ChangeList) ── */
+/** 숫자 칸 '학습한 모델' — main `meta.runs`의 뜻(실패 포함 전체 run), 모든 실험의 합계. 목업 값은 실험마다 성공·실패 수를 같다고 친다. */
+const totalRuns = computed(() => experiments.value.length * (runs.value.length + failedRuns.value.length))
 
 /* ── 혼동 행렬 ── */
 const labels = ['setosa', 'versicolor', 'virginica']
@@ -191,9 +160,32 @@ const matrix = [
   [0, 9, 1],
   [0, 0, 10],
 ]
+/** 범주별 점수 — 위 혼동 행렬에서 나온 값. 가장 약한 범주는 main의 `weakestPerClass`가 짚는다. */
+const perClass = [
+  { label: 'setosa', precision: 1, recall: 1, specificity: 1, f1: 1, support: 10 },
+  { label: 'versicolor', precision: 1, recall: 0.9, specificity: 1, f1: 0.947, support: 10 },
+  { label: 'virginica', precision: 0.909, recall: 1, specificity: 0.95, f1: 0.952, support: 10 },
+]
+const weakest = weakestPerClass(perClass)
 const cell = ref<[number, number] | null>(null)
 const cellRowsOpen = ref(false)
 const cellPage = ref(1)
+
+/* ── 모델이 학습한 값: main `ParameterPanel`처럼 표는 특성이 세로, 범주(회귀는 '값' 하나)가 가로 ── */
+const paramFeatures = ['sepal_length', 'sepal_width', 'petal_length']
+const paramSections = computed(() => {
+  const ofClass = (): { label: string | null; values: number[]; intercept: number | null }[] =>
+    task.value === 'reg'
+      ? [{ label: null, values: [0.5, -0.84, 2.1], intercept: 1.2 }]
+      : labels.map((label, k) => ({ label, values: [1 + k, 3 - k * 0.2, 1.4 + k * 2.1], intercept: k - 0.8 }))
+  if (openedRun.value?.algorithm === 'naive_bayes')
+    return [
+      { kind: 'means' as const, rows: ofClass().map((r) => ({ ...r, intercept: null })) },
+      { kind: 'variances' as const, rows: ofClass().map((r) => ({ ...r, values: r.values.map((v) => v / 12), intercept: null })) },
+    ]
+  return [{ kind: 'coefficients' as const, rows: ofClass() }]
+})
+const paramTitleKeys = { coefficients: 'results.parametersCoefficients', means: 'results.parametersMeans', variances: 'results.parametersVariances' } as const
 
 /* ── 재생(다시 예측) 패널 ── */
 const boundaryDone = ref(false)
@@ -207,8 +199,12 @@ const importance = computed(() =>
     : [{ f: 'petal_length', m: 0.32, s: 0.03 }, { f: 'petal_width', m: 0.21, s: 0.02 }, { f: 'sepal_length', m: 0.02, s: 0.01 }, { f: 'sepal_width', m: 0, s: 0 }],
 )
 
+const importanceMax = computed(() => Math.max(...importance.value.map((f) => Math.abs(f.m)), Number.EPSILON))
+
 /* ── 손실 곡선 ── */
 const loss = [1.1, 0.82, 0.61, 0.47, 0.38, 0.31, 0.27, 0.24, 0.22, 0.21]
+/** main `LossCurvePanel`처럼 둘 중 하나만 말한다: 내려갔으면 끝 값, 아니면 평평하다는 문장. */
+const lossDescended = loss[loss.length - 1]! < loss[0]! * 0.5
 const lossPath = computed(() => loss.map((v, i) => `${(i / (loss.length - 1)) * 300},${100 - (v / 1.1) * 90}`).join(' '))
 
 /* ── 회귀 ── */
@@ -240,6 +236,9 @@ const clusters = [
   { id: 3, size: 38, means: [6.85, 3.07, 5.74], mode: 'virginica', color: 3 },
 ]
 const clusterAxes = ['sepal_length', 'sepal_width', 'petal_length']
+/** 산점도 축 고르기(X·Y). main `ClusterScatter`처럼 ✕(중심점)는 두 축이 모두 학습에 쓴 수치 열일 때만 그려지고, 안내문도 그에 따라 둘 중 하나다. */
+const axisPick = ref<string[]>(['sepal_length', 'sepal_width'])
+const drawsCentroid = computed(() => axisPick.value.every((a) => clusterAxes.includes(a)))
 const openedCluster = ref<number | null>(1)
 const memberPage = ref(1)
 const clusterPoints = Array.from({ length: 45 }, (_, i) => {
@@ -252,7 +251,6 @@ const imagePages = ref<Record<number, number>>({ 1: 1, 2: 1, 3: 1 })
 
 /* 공통 모양 — StepsMockup과 같다 */
 const seg = 'rounded-field px-3 py-1 font-bold'
-const linkBtn = 'flex items-center gap-1 rounded-control py-2.5 text-brand underline decoration-dotted underline-offset-4 hover:text-brand-strong'
 const chart = (n: number): string => `var(--color-chart-${n})`
 const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
 </script>
@@ -269,108 +267,64 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
       <button v-for="s in replays" :key="s.id" type="button" :class="[seg, replay === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="replay = s.id">{{ s.label }}</button>
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
-      <!-- 전부 켬: 이 화면에서 동시에 켤 수 있는 조건부(문구·경고·잠김 이유·배지·진행 막대 등)를 다 켠다. 배타적인 분기는 가장 긴 쪽 -->
+      <!-- 전부 켬: 실험 100개 + 마지막 실험을 고른다(이 화면에는 잠김 이유·진행 막대가 없다) -->
       <button type="button" :class="[seg, 'text-ink-soft']" @click="view = 'many'; many = true; selected = 4">전부 켬</button>
     </div>
 
     <MockStepFrame
-      thumb-below
-      below-min="min-h-61.5"
       :title="t('steps.results.label')"
       :purpose="t('steps.results.purpose')"
-      :tasks="resultTasks"
-      :task="experiments.length === 0 ? t('results.emptyReason') : undefined"
     >
-      <template #actions>
-        <AppButton v-if="experiments.length > 0" variant="secondary" @click="deleting = true">{{ t('results.deleteExperiment') }} ({{ t('results.experimentName', { index: selected }) }})</AppButton>
-        <AppButton>{{ experiments.length === 0 ? t('steps.train.label') : t('steps.predict.label') }} →</AppButton>
-      </template>
+      <!-- 다음 단계 새 단추([예측 →])는 두지 않는다 — main에 없다(APPROVED.md, redesign-candidates/results/README.md) -->
 
       <!-- ② 한눈 요약 -->
       <template v-if="experiments.length > 0" #facts>
         <div data-kind="fact" :class="fact">
           <dt class="text-ink-soft">{{ t('results.experiment') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('results.experimentCount', experiments.length) }}</dd>
+          <dd :class="factValue">{{ t('results.experimentCount', experiments.length) }}</dd>
         </div>
         <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t(`metrics.${headlineName}`) }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="current?.headline == null ? 'text-ink-faint' : 'text-positive'">
-            {{ current?.headline == null ? t('meta.none') : show(current.headline, 'percent') }}
-          </dd>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('results.model') }}</dt>
-          <dd class="text-2xl font-bold tabular-nums">{{ t('meta.countUnit', { count: runs.length }) }}</dd>
-        </div>
-        <div data-kind="fact" :class="fact">
-          <dt class="text-ink-soft">{{ t('results.failedTitle', failedRuns.length) }}</dt>
-          <dd class="text-2xl font-bold tabular-nums" :class="failedRuns.length ? 'text-danger' : 'text-ink-faint'">{{ failedRuns.length }}</dd>
+          <dt class="text-ink-soft">{{ t('meta.runs') }}</dt>
+          <dd :class="factValue">{{ t('meta.countUnit', { count: totalRuns }) }}</dd>
         </div>
       </template>
 
-      <!-- 빈 상태 (AppEmpty와 같은 두 문장) -->
-      <div v-if="experiments.length === 0" data-kind="empty" :class="[empty, dashedIdle]">
-        <svg viewBox="0 0 120 60" class="h-16 w-32" aria-hidden="true">
-          <rect v-for="i in 5" :key="i" :x="i * 22 - 14" :y="60 - i * 10" width="14" :height="i * 10" rx="3" fill="var(--color-line-strong)" />
-        </svg>
-        <p class="text-lg font-bold">{{ t('results.emptyReason') }}</p>
-        <p class="text-ink-soft">{{ t('results.emptyNext') }}</p>
-      </div>
+      <!-- 빈 상태: main처럼 실제 AppEmpty(테두리 없음) -->
+      <AppEmpty v-if="experiments.length === 0" data-kind="empty" :reason="t('results.emptyReason')" :next="t('results.emptyNext')" />
 
       <!-- ③ 작업판: 왼쪽 실험 기록, 오른쪽 고른 실험 -->
-      <div v-else class="flex flex-col gap-5" >
-        <details :open="historyOpen" data-kind="panel" :class="panel" @toggle="historyOpen = ($event.target as HTMLDetailsElement).open">
-          <summary class="cursor-pointer font-bold text-ink-soft">
+      <!-- 소유자 결정: 실험 기록을 펼치면 넓은 화면에서 2열(왼쪽 기록, 오른쪽 고른 실험), 접으면 기록은 위 한 줄로 접히고
+           고른 실험이 전체 폭 1열로 넓게 선다. 좁은 화면은 늘 1열. 이 전환을 지우지 마라(되풀이된 회귀). -->
+      <div v-else class="flex flex-col gap-5" :class="historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''">
+        <details :open="historyOpen" data-kind="panel" :class="[panel, historyOpen ? 'lg:col-span-1' : '']" class="not-open:gap-0" @toggle="historyOpen = ($event.target as HTMLDetailsElement).open">
+          <!-- 손잡이 글줄의 반행간 상쇄: 위는 늘, 아래는 접혀 카드 끝일 때만(보이는 여백 = 왼쪽, 소유자 결정) -->
+          <summary class="cursor-pointer font-bold text-ink-soft" :class="historyOpen ? '-mt-1' : '-my-1'">
             {{ t('results.experimentTitle') }}
             <span v-if="!historyOpen && current" class="ml-1 text-ink">{{ t('results.experimentName', { index: current.index }) }}</span>
           </summary>
-          <!-- 그림: 대표 점수의 흐름(꺾은선). 실험이 몇 개든 한 폭. 최신이 오른쪽, 고른 실험은 큰 점, 실패는 아래 ✕ -->
-          <svg viewBox="0 0 300 70" class="mt-3 w-full rounded-panel bg-surface-sunken" role="img" :aria-label="t('results.experimentTitle')">
-            <polyline :points="trend.line" fill="none" stroke="var(--color-brand-line)" stroke-width="2" />
-            <template v-for="p in trend.pts" :key="p.e.index">
-              <text v-if="p.y === null" :x="p.x" y="68" text-anchor="middle" font-size="8" fill="var(--color-danger)">✕</text>
-              <circle
-                v-else
-                :cx="p.x"
-                :cy="p.y"
-                :r="p.e.index === selected ? 5 : trend.r"
-                :fill="p.e.index === selected ? 'var(--color-brand)' : 'var(--color-brand-line)'"
-                class="cursor-pointer"
-                @click="selected = p.e.index"
-              >
-                <title>{{ t('results.experimentName', { index: p.e.index }) }}</title>
-              </circle>
-            </template>
-          </svg>
-          <!-- 고른 실험 앞뒤로 넘기기 — 꺾은선의 점 대신 키보드·스크린 리더가 쓰는 주 조작. 이름은 갈 곳의 실험 이름 -->
-          <div class="mt-2 flex flex-wrap items-center gap-2">
-            <AppButton variant="secondary" :disabled="selected === experiments[0]?.index" :aria-label="t('results.experimentName', { index: selected - 1 })" @click="step(-1)">‹</AppButton>
-            <span class="grow text-center font-bold tabular-nums">{{ t('results.experimentName', { index: selected }) }} / {{ experiments.length }}</span>
-            <AppButton variant="secondary" :disabled="selected === experiments.at(-1)?.index" :aria-label="t('results.experimentName', { index: selected + 1 })" @click="step(1)">›</AppButton>
-          </div>
-          <!-- 목록: 한 줄짜리 행, 최신이 위, 정렬하지 않는다. 정해진 높이 안에서 스크롤, 막대는 행 안의 얇은 선 -->
-          <ul ref="listEl" class="mt-2 flex max-h-96 flex-col overflow-y-auto rounded-panel border border-line">
+          <!-- 목록: 한 줄짜리 행, 최신이 위, 정렬하지 않는다. 정해진 높이 안에서 스크롤 -->
+          <ul class="mt-3 flex max-h-96 flex-col overflow-y-auto rounded-panel border border-line">
             <li v-for="e in listed" :key="e.index" class="border-b border-line last:border-b-0">
               <button
                 type="button"
-                class="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-left"
+                class="grid w-full grid-label-value items-center gap-x-3 px-3 py-2 text-left"
                 :class="e.index === selected ? 'bg-brand-soft' : 'hover:bg-surface-sunken'"
                 :aria-pressed="e.index === selected"
                 @click="selected = e.index"
               >
                 <span class="font-bold tabular-nums">{{ t('results.experimentName', { index: e.index }) }}</span>
-                <span v-if="e.headline !== null" class="h-1.5 rounded-full bg-surface-sunken"><span class="block h-full rounded-full bg-brand-line" :style="{ width: `${e.headline * 100}%` }" /></span>
-                <span v-else class="col-span-2 break-keep text-danger">{{ t('results.noSuccess') }}</span>
-                <span v-if="e.headline !== null" class="tabular-nums text-ink-soft">{{ show(e.headline, 'percent') }}</span>
-                <span class="col-span-3 text-ink-faint">{{ e.when }}</span>
+                <span class="text-ink-faint">{{ e.when }}</span>
+                <span v-if="e.headline !== null" class="col-span-2 text-ink-soft"><span>{{ t(`metrics.${headlineName}`) }}</span> <span class="tabular-nums">{{ show(e.headline, displays[0]?.format ?? 'percent') }}</span></span>
+                <span v-else class="col-span-2 break-keep text-ink-soft">{{ t('results.noSuccess') }}</span>
               </button>
             </li>
           </ul>
         </details>
 
-        <div v-if="current" class="flex min-w-0 flex-1 flex-col gap-5">
+        <div v-if="current" class="flex min-w-0 flex-1 flex-col gap-5" :class="historyOpen ? 'lg:col-span-2' : ''">
           <div :class="cardHead">
             <h3 :class="cardTitle">{{ t('results.experimentName', { index: current.index }) }}</h3>
+            <AppButton variant="secondary" @click="deleting = true">{{ t('results.deleteExperiment') }}</AppButton>
           </div>
 
           <!-- 바뀐 것 -->
@@ -378,100 +332,45 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
             <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('results.changeTitle') }}</h3>
             <AppBadge v-if="current.kind === 'first'" class="self-start">{{ t('results.firstRun') }}</AppBadge>
             <AppBadge v-else-if="current.kind === 'same'" class="self-start break-keep">{{ t('results.noChange') }}</AppBadge>
-            <ul v-else class="flex list-outside list-disc flex-col gap-3 pl-5 marker:text-ink-faint">
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t(`algorithms.${'decision_tree'}`) }}</AppBadge>
-                <AppBadge>{{ t(`runtimes.${'mljs'}`) }}</AppBadge>
-                <AppBadge>{{ t('hyperparams.maxDepth') }}</AppBadge>
-                <span class="font-bold tabular-nums">{{ t('results.change', { from: '5', to: '10' }) }}</span>
-              </div></li>
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t('preprocess.tabular.scaling') }}</AppBadge>
-                <span>{{ t('results.change', { from: t('meta.none'), to: t('meta.countUnit', { count: 2 }) }) }}</span>
-              </div></li>
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t('preprocess.tabular.columnOverrides') }}</AppBadge>
-                <span>{{ t('results.changedColumnsNamed', 1, { named: { count: 1, names: 'species' } }) }}</span>
-              </div></li>
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t('preprocess.tabular.missing') }}</AppBadge>
-                <span>{{ t('results.changedColumns', 3, { named: { count: 3 } }) }}</span>
-                <AppPopover size="wide" side="top">
-                  <template #trigger="{ open }">
-                    <button type="button" :class="linkBtn" :aria-expanded="open">{{ t('results.whatChanged') }} ⓘ</button>
-                  </template>
-                  <h4 class="font-bold">{{ t('preprocess.tabular.missing') }}</h4>
-                  <ul class="mt-2 flex flex-wrap gap-1.5"><li v-for="n in ['age', 'fare', 'deck']" :key="n"><AppBadge>{{ n }}</AppBadge></li></ul>
-                </AppPopover>
-              </div></li>
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t('preprocess.tabular.roleFeature') }}</AppBadge>
-                <span>{{ t('results.change', { from: t('meta.countUnit', { count: 2 }), to: t('meta.countUnit', { count: 4 }) }) }}</span>
-                <AppPopover size="wide" side="top">
-                  <template #trigger="{ open }">
-                    <button type="button" :class="linkBtn" :aria-expanded="open">{{ t('results.whatChanged') }} ⓘ</button>
-                  </template>
-                  <div class="grid gap-3 sm:grid-cols-2">
-                  <h4 class="font-bold sm:col-span-2">{{ t('preprocess.tabular.roleFeature') }}</h4>
-                  <div class="rounded-panel border-l-4 border-positive pl-3">
-                    <p class="font-bold text-positive">+ {{ t('results.membersAdded') }}</p>
-                    <ul class="mt-1 flex flex-wrap gap-1.5"><li v-for="n in ['petal_length', 'petal_width']" :key="n"><AppBadge>{{ n }}</AppBadge></li></ul>
-                  </div>
-                  <div class="rounded-panel border-l-4 border-danger pl-3">
-                    <p class="font-bold text-danger">− {{ t('results.membersRemoved') }}</p>
-                    <ul class="mt-1 flex flex-wrap gap-1.5"><li><AppBadge>{{ t('predict.modelName', { algorithm: t('algorithms.knn'), runtime: t('runtimes.mljs') }) }}</AppBadge></li></ul>
-                  </div>
-                  </div>
-                </AppPopover>
-              </div></li>
-              <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
-                <AppBadge>{{ t('results.unknownChange', { path: 'settings.future.option' }) }}</AppBadge>
-              </div></li>
-            </ul>
+            <MockChangeList v-else />
           </section>
 
           <!-- 점수 -->
           <section v-if="runs.length > 0" data-kind="panel" :class="panel">
             <div>
               <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('results.scoreTitle') }}</h3>
-              <p class="text-ink-faint">{{ t('results.detailLead') }}</p>
+              <p class="text-ink-soft">{{ t('results.detailLead') }}</p>
             </div>
-            <!-- 모델 = 줄(누르면 아래에 속이 열림), 지표 = 머리글 옆 (i) + 칸 안의 막대 -->
-            <div class="overflow-x-auto rounded-panel border border-line">
-              <table class="w-full tabular-nums text-left [&_th]:text-left">
-                <thead>
-                  <tr class="bg-surface-sunken text-left">
-                    <th class="px-3 py-2">{{ t('results.model') }} · {{ t('results.where') }}</th>
-                    <th v-for="d in displays" :key="d.name" class="px-3 py-2 whitespace-nowrap">
-                      <span class="inline-flex items-center gap-1">
-                        <TermPopover :title="t(`metrics.${d.name}`)" :body="t(`metricHelp.${d.name}`)" :numerator="formulaOf(d.name, 'top')" :denominator="formulaOf(d.name, 'bottom')" />
-                      </span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="run in runs" :key="run.id" class="border-t border-line" :class="run.id === openedRun?.id ? 'bg-brand-soft' : ''">
-                    <td class="px-3 py-2">
-                      <button type="button" class="flex flex-col items-start text-left font-bold break-keep hover:underline" :aria-pressed="run.id === openedRun?.id" @click="opened = run.id">
-                        {{ t(`algorithms.${run.algorithm}`) }}
-                        <span class="flex items-center gap-2 font-normal text-ink-soft"><AppBadge class="whitespace-nowrap">{{ t(`runtimes.${run.runtime}`) }}</AppBadge><span v-if="run.warning" class="font-bold text-caution">⚠</span></span>
-                      </button>
-                    </td>
-                    <td v-for="(d, i) in displays" :key="d.name" class="min-w-24 px-3 py-2">
-                      <span :class="run.values[i] === best(i) ? 'font-bold text-ink' : 'text-ink-soft'">{{ show(run.values[i] ?? 0, d.format) }}</span>
-                      <span class="mt-1 block h-1.5 rounded-full bg-surface-sunken"><span class="block h-full rounded-full" :class="run.values[i] === best(i) ? 'bg-brand' : 'bg-brand-line'" :style="{ width: `${barRatio(i, run.values[i] ?? 0) * 100}%` }" /></span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <!-- 모델 = 줄(줄을 누르면 아래에 속이 열림, main처럼), 지표 = 머리글 (i) -->
+            <AppTable>
+              <thead>
+                <tr>
+                  <th>{{ t('results.model') }}</th>
+                  <th>{{ t('results.where') }}</th>
+                  <th v-for="d in displays" :key="d.name" class="whitespace-normal">
+                    <TermPopover :title="t(`metrics.${d.name}`)" :body="t(`metricHelp.${d.name}`)" :numerator="formulaOf(d.name, 'top')" :denominator="formulaOf(d.name, 'bottom')" />
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="run in runs" :key="run.id" class="cursor-pointer" :class="run.id === openedRun?.id ? 'bg-brand-soft font-bold' : ''" @click="opened = run.id">
+                  <th class="text-left">{{ t(`algorithms.${run.algorithm}`) }}</th>
+                  <td class="whitespace-nowrap">{{ t(`runtimes.${run.runtime}`) }}</td>
+                  <td v-for="(d, i) in displays" :key="d.name" :class="run.values[i] === best(i) ? 'font-bold' : ''">
+                    {{ run.values[i] === undefined ? t('meta.none') : show(run.values[i]!, d.format) }}
+                  </td>
+                </tr>
+              </tbody>
+            </AppTable>
             <p v-if="task === 'clu'" class="text-ink-faint">{{ t('results.tabular.silhouetteSampled', { used: 2000, total: 8124 }) }}</p>
             <p v-if="task === 'img'" class="text-ink-faint">{{ t('results.image.silhouetteSampled', { used: 500, total: 1200 }) }}</p>
           </section>
 
-          <section v-else data-kind="panel" :class="[panel, 'border-danger/40 break-keep']">
-            <p class="font-bold">{{ t('results.noSuccess') }}</p>
-            <p class="text-ink-soft">{{ t('results.noSuccessNext') }}</p>
+          <section v-else data-kind="panel" :class="[panel, 'break-keep']">
+            <div>
+              <p class="font-bold">{{ t('results.noSuccess') }}</p>
+              <p class="text-ink-soft">{{ t('results.noSuccessNext') }}</p>
+            </div>
           </section>
 
           <!-- 고른 run의 속 -->
@@ -486,111 +385,179 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
               <section class="flex flex-col gap-2">
                 <h4 class="font-bold">{{ t('results.paramTitle') }}</h4>
                 <p v-if="openedRun.params.length === 0" class="text-ink-soft">{{ t('train.noTuning') }}</p>
-                <dl v-else class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" :class="factList">
-                  <div v-for="p in openedRun.params" :key="p.name" data-kind="fact" :class="fact">
+                <dl v-else class="flex flex-wrap gap-x-6 gap-y-2">
+                  <div v-for="p in openedRun.params" :key="p.name" class="flex items-baseline gap-2">
                     <dt class="text-ink-soft">{{ p.key ? t(p.key) : p.name }}</dt>
-                    <dd class="text-xl font-bold tabular-nums">{{ p.text }}</dd>
+                    <dd class="font-bold tabular-nums">{{ p.text }}</dd>
                   </div>
                 </dl>
               </section>
 
-              <!-- ═══ 분류 ═══ -->
+              <!-- 패널 순서는 등록부(ml/metric-panels.ts) 순서: 혼동 행렬 → 범주별 → 학습한 값 → 손실 → 중요도 → 결정 경계 → 회귀 -->
               <template v-if="task === 'cls'">
-                <!-- 범주별 점수 -->
-                <section class="flex flex-col gap-2">
-                  <h4 class="font-bold">{{ t('results.perClass') }}</h4>
-                  <div class="overflow-x-auto rounded-panel border border-line">
-                    <table class="w-full tabular-nums text-left [&_th]:text-left">
-                      <thead>
-                        <tr class="bg-surface-sunken text-left">
-                          <th class="px-3 py-2">{{ t('results.label') }}</th>
-                          <th class="px-3 py-2 whitespace-nowrap"><TermPopover :title="t('metrics.precision')" :body="t('metricHelp.precision')" :numerator="t('metricFormula.precision.top')" :denominator="t('metricFormula.precision.bottom')" /></th>
-                          <th class="px-3 py-2 whitespace-nowrap"><TermPopover :title="t('metrics.recall')" :body="t('metricHelp.recall')" :numerator="t('metricFormula.recall.top')" :denominator="t('metricFormula.recall.bottom')" /></th>
-                          <th class="px-3 py-2 whitespace-nowrap"><TermPopover :title="t('metrics.specificity')" :body="t('metricHelp.specificity')" :numerator="t('metricFormula.specificity.top')" :denominator="t('metricFormula.specificity.bottom')" /></th>
-                          <th class="px-3 py-2 whitespace-nowrap"><TermPopover :title="t('metrics.f1')" :body="t('metricHelp.f1')" :numerator="t('metricFormula.f1.top')" :denominator="t('metricFormula.f1.bottom')" /></th>
-                          <th class="px-3 py-2 whitespace-nowrap"><TermPopover :title="t('results.support')" :body="t('metricHelp.support')" /></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="(l, i) in labels" :key="l" class="border-t border-line">
-                          <td class="px-3 py-2 font-bold"><span class="inline-flex items-center gap-2"><span class="size-3 rounded-full" :style="{ background: chart(i + 1) }" />{{ l }}</span></td>
-                          <td v-for="j in 4" :key="j" class="min-w-20 px-3 py-2">
-                            {{ [100, 90, 95][i]! - (j - 1) * 2 }}%
-                            <span class="mt-1 block h-1.5 rounded-full bg-surface-sunken"><span class="block h-full rounded-full" :style="{ width: `${[100, 90, 95][i]! - (j - 1) * 2}%`, background: chart(i + 1) }" /></span>
-                          </td>
-                          <td class="px-3 py-2">10</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-
-                <!-- 혼동 행렬: 열지도 -->
+                <!-- 혼동 행렬: main처럼 표 — 맞힌 칸(대각선)은 초록 면, 0이면 굵기만 뺀다 -->
                 <section class="flex flex-col gap-2">
                   <h4 class="font-bold">{{ t('results.confusion') }}</h4>
-                  <p class="text-ink-soft break-keep">{{ t('results.confusionLead') }}</p>
-                  <div class="overflow-x-auto">
-                    <table class="border-separate border-spacing-1 text-left [&_th]:text-left">
-                      <thead>
-                        <tr><th :rowspan="2" class="align-bottom text-left text-ink-soft">{{ t('results.actual') }}</th><th :colspan="3" class="text-ink-soft">{{ t('results.cellPredicted') }}</th></tr>
-                        <tr><th v-for="l in labels" :key="l" class="px-2 font-normal whitespace-nowrap">{{ l }}</th></tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="(row, r) in matrix" :key="r">
-                          <th class="pr-2 text-left font-normal whitespace-nowrap">{{ labels[r] }}</th>
-                          <td v-for="(count, c) in row" :key="c" class="p-0">
-                            <AppPopover side="top">
-                              <template #trigger="{ open }">
-                                <button
-                                  type="button"
-                                  :aria-expanded="open"
-                                  class="grid size-16 place-items-center rounded-panel border-2 text-lg font-bold tabular-nums sm:size-20"
-                                  :class="[r === c ? 'border-positive' : count > 0 ? 'border-danger' : 'border-transparent', cell?.[0] === r && cell?.[1] === c ? 'ring-2 ring-brand' : '']"
-                                  :style="{ background: `color-mix(in oklch, var(--color-brand) ${count * 8}%, var(--color-surface-sunken))`, color: count > 5 ? 'var(--color-ink-invert)' : 'var(--color-ink)' }"
-                                  @click="cell = [r, c]; cellRowsOpen = false"
-                                >{{ count }}</button>
-                              </template>
-                              <template #default="{ close }">
-                                <div class="flex flex-col gap-2 text-left font-normal">
-                                  <h4 class="font-bold">{{ t('results.cellTitle') }}</h4>
-                                  <dl class="grid grid-cols-[auto_1fr] items-center gap-2">
-                                    <dt><AppBadge>{{ t('results.cellActual') }}</AppBadge></dt><dd class="font-bold">{{ labels[r] }}</dd>
-                                    <dt><AppBadge>{{ t('results.cellPredicted') }}</AppBadge></dt><dd class="font-bold">{{ labels[c] }}</dd>
-                                    <dt><AppBadge>{{ t('results.cellCount') }}</AppBadge></dt><dd class="font-bold tabular-nums">{{ count }}</dd>
-                                  </dl>
-                                  <p :class="r === c ? 'text-positive' : 'text-danger'">{{ r === c ? t('results.cellCorrect') : t('results.cellWrong') }}</p>
-                                  <AppButton variant="secondary" :action="async () => { await wait(); cellRowsOpen = true; close() }">
-                                    {{ t('results.cellRowsOpen', { count }) }}
-                                    <template #pending>{{ t('results.replay.computing') }}</template>
-                                  </AppButton>
-                                </div>
-                              </template>
-                            </AppPopover>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <p v-if="replay === 'mismatch'" class="text-caution">{{ t('results.cellRowsMismatch') }}</p>
-                  <p v-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
-                  <div v-if="cell && cellRowsOpen && replay === 'ok'" class="flex flex-col gap-2">
-                    <h4 class="font-bold">{{ t('results.cellRowsTitle') }}</h4>
-                    <p class="flex flex-wrap gap-2"><AppBadge>{{ t('results.cellActual') }}</AppBadge>{{ labels[cell[0]] }} <AppBadge>{{ t('results.cellPredicted') }}</AppBadge>{{ labels[cell[1]] }}</p>
-                    <div class="overflow-x-auto rounded-panel border border-line">
-                      <table class="data-table w-full">
-                        <thead><tr><th>{{ t('results.cellRowNumber') }}</th><th v-for="a in clusterAxes" :key="a">{{ a }}</th></tr></thead>
+                  <p class="text-ink-soft">{{ t('results.confusionLead') }}</p>
+                  <AppTable>
+                    <thead>
+                      <tr>
+                        <th :rowspan="2" class="align-bottom">{{ t('results.actual') }}</th>
+                        <th :colspan="labels.length" class="text-center">{{ t('results.cellPredicted') }}</th>
+                      </tr>
+                      <tr><th v-for="l in labels" :key="l" class="whitespace-normal">{{ l }}</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(row, r) in matrix" :key="r">
+                        <th class="text-left">{{ labels[r] }}</th>
+                        <td v-for="(count, c) in row" :key="c" :class="[r === c ? 'bg-positive-soft' : '', r === c && count > 0 ? 'font-bold' : '']">
+                          <AppPopover size="wide">
+                            <template #trigger="{ open }">
+                              <button type="button" :aria-expanded="open" class="w-full rounded-control text-left transition-colors hover:text-ink" @click="cell = [r, c]; cellRowsOpen = false">{{ format.count(count) }}</button>
+                            </template>
+                            <template #default="{ close }">
+                              <h4 class="font-bold text-ink">{{ t('results.cellTitle') }}</h4>
+                              <dl class="mt-1.5 flex flex-wrap gap-x-6 gap-y-1.5">
+                                <div class="flex items-baseline gap-1.5"><dt><AppBadge>{{ t('results.cellActual') }}</AppBadge></dt><dd class="font-bold text-ink">{{ labels[r] }}</dd></div>
+                                <div class="flex items-baseline gap-1.5"><dt><AppBadge>{{ t('results.cellPredicted') }}</AppBadge></dt><dd class="font-bold text-ink">{{ labels[c] }}</dd></div>
+                                <div class="flex items-baseline gap-1.5"><dt><AppBadge>{{ t('results.cellCount') }}</AppBadge></dt><dd class="font-bold tabular-nums text-ink">{{ format.count(count) }}</dd></div>
+                              </dl>
+                              <p class="mt-1.5 text-ink-soft">{{ r === c ? t('results.cellCorrect') : t('results.cellWrong') }}</p>
+                              <!-- 행이 0인 칸에는 단추가 없다(main `canOpen && count > 0`) -->
+                              <AppButton v-if="count > 0" variant="secondary" class="mt-2" :action="async () => { await wait(); cellRowsOpen = true; close() }">
+                                {{ t('results.cellRowsOpen', { count }) }}
+                                <template #pending>{{ t('results.replay.computing') }}</template>
+                              </AppButton>
+                            </template>
+                          </AppPopover>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </AppTable>
+                  <template v-if="cell && cellRowsOpen">
+                    <p v-if="replay === 'mismatch'" class="text-ink-soft">{{ t('results.cellRowsMismatch') }}</p>
+                    <p v-else-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
+                    <div v-else class="mt-2 flex min-w-0 flex-col gap-1.5">
+                      <h4 class="font-bold">{{ t('results.cellRowsTitle') }}</h4>
+                      <dl class="flex flex-wrap gap-x-6 gap-y-1.5">
+                        <div class="flex items-baseline gap-1.5"><dt><AppBadge>{{ t('results.cellActual') }}</AppBadge></dt><dd class="font-bold text-ink">{{ labels[cell[0]] }}</dd></div>
+                        <div class="flex items-baseline gap-1.5"><dt><AppBadge>{{ t('results.cellPredicted') }}</AppBadge></dt><dd class="font-bold text-ink">{{ labels[cell[1]] }}</dd></div>
+                      </dl>
+                      <AppTable>
+                        <thead><tr><th>{{ t('results.cellRowNumber') }}</th><th v-for="a in paramFeatures" :key="a" class="whitespace-normal">{{ a }}</th></tr></thead>
                         <tbody><tr v-for="n in 5" :key="n"><td class="tabular-nums">{{ n * 3 + cellPage * 10 }}</td><td>5.1</td><td>3.5</td><td>1.4</td></tr></tbody>
-                      </table>
+                      </AppTable>
+                      <p class="text-ink-faint">{{ t('results.cellRowsCount', { total: 9, shown: 5 }, 9) }}</p>
+                      <div class="flex items-center justify-between gap-4">
+                        <AppButton variant="secondary" @click="cellPage = Math.max(1, cellPage - 1)">{{ t('common.prevPage') }}</AppButton>
+                        <p class="tabular-nums text-ink-soft">{{ cellPage }} / 2</p>
+                        <AppButton variant="secondary" @click="cellPage = Math.min(2, cellPage + 1)">{{ t('common.nextPage') }}</AppButton>
+                      </div>
                     </div>
-                    <p class="text-ink-faint">{{ t('results.cellRowsCount', { total: 9, shown: 5 }) }}</p>
-                    <div class="flex items-center gap-2">
-                      <AppButton variant="secondary" @click="cellPage = Math.max(1, cellPage - 1)">{{ t('common.prevPage') }}</AppButton>
-                      <span class="tabular-nums">{{ cellPage }} / 2</span>
-                      <AppButton variant="secondary" @click="cellPage = Math.min(2, cellPage + 1)">{{ t('common.nextPage') }}</AppButton>
-                    </div>
-                  </div>
+                  </template>
                 </section>
 
+                <!-- 범주별 점수: main처럼 표 — 가장 약한 범주를 지표마다 주의색 면으로 짚는다 -->
+                <section class="flex flex-col gap-2">
+                  <h4 class="font-bold">{{ t('results.perClass') }}</h4>
+                  <AppTable>
+                    <thead>
+                      <tr>
+                        <th>{{ t('results.label') }}</th>
+                        <th class="whitespace-normal"><TermPopover :title="t('metrics.precision')" :body="t('metricHelp.precision')" :numerator="t('metricFormula.precision.top')" :denominator="t('metricFormula.precision.bottom')" /></th>
+                        <th class="whitespace-normal"><TermPopover :title="t('metrics.recall')" :body="t('metricHelp.recall')" :numerator="t('metricFormula.recall.top')" :denominator="t('metricFormula.recall.bottom')" /></th>
+                        <th class="whitespace-normal"><TermPopover :title="t('metrics.specificity')" :body="t('metricHelp.specificity')" :numerator="t('metricFormula.specificity.top')" :denominator="t('metricFormula.specificity.bottom')" /></th>
+                        <th class="whitespace-normal"><TermPopover :title="t('metrics.f1')" :body="t('metricHelp.f1')" :numerator="t('metricFormula.f1.top')" :denominator="t('metricFormula.f1.bottom')" /></th>
+                        <th class="whitespace-normal"><TermPopover :title="t('results.support')" :body="t('metricHelp.support')" /></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="entry in perClass" :key="entry.label">
+                        <th class="text-left">{{ entry.label }}</th>
+                        <td :class="isWeakestPerClass(weakest, entry.label, 'precision') ? 'bg-caution-soft font-bold' : ''">{{ format.percent(entry.precision) }}</td>
+                        <td :class="isWeakestPerClass(weakest, entry.label, 'recall') ? 'bg-caution-soft font-bold' : ''">{{ format.percent(entry.recall) }}</td>
+                        <td :class="isWeakestPerClass(weakest, entry.label, 'specificity') ? 'bg-caution-soft font-bold' : ''">{{ format.percent(entry.specificity) }}</td>
+                        <td :class="isWeakestPerClass(weakest, entry.label, 'f1') ? 'bg-caution-soft font-bold' : ''">{{ format.percent(entry.f1) }}</td>
+                        <td>{{ format.count(entry.support) }}</td>
+                      </tr>
+                    </tbody>
+                  </AppTable>
+                </section>
+              </template>
+
+              <!-- 모델이 학습한 값: main ParameterPanel — 머리와 표는 다른 덩어리(gap-5), 표마다 제목, 절편은 계수 표에만 -->
+              <section v-if="openedRun.algorithm === 'logistic_regression' || openedRun.algorithm === 'linear_regression' || openedRun.algorithm === 'naive_bayes'" class="flex min-w-0 flex-col gap-5">
+                <div class="flex flex-col gap-1.5">
+                  <h4 class="font-bold">{{ t('results.parametersTitle') }}</h4>
+                  <p>{{ t('results.parametersLead') }}</p>
+                  <p class="text-caution">{{ t('results.parametersScaleCaution') }}</p>
+                </div>
+                <div v-for="sec in paramSections" :key="sec.kind" class="flex min-w-0 flex-col gap-1.5">
+                  <h5 class="font-bold">{{ t(paramTitleKeys[sec.kind]) }}</h5>
+                  <AppTable>
+                    <thead>
+                      <tr>
+                        <th>{{ t('results.parametersFeature') }}</th>
+                        <th v-for="(row, k) in sec.rows" :key="k">{{ row.label ?? t('results.parametersValue') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(name, col) in paramFeatures" :key="name">
+                        <th class="text-left">{{ name }}</th>
+                        <td v-for="(row, k) in sec.rows" :key="k">{{ format.stat(row.values[col] ?? 0) }}</td>
+                      </tr>
+                      <tr v-if="sec.rows.some((row) => row.intercept !== null)">
+                        <th class="text-left">{{ t('results.parametersIntercept') }}</th>
+                        <td v-for="(row, k) in sec.rows" :key="k">{{ row.intercept === null ? '' : format.stat(row.intercept) }}</td>
+                      </tr>
+                    </tbody>
+                  </AppTable>
+                </div>
+              </section>
+
+              <!-- 손실 곡선 -->
+              <section v-if="openedRun.algorithm === 'neural_network'" class="flex flex-col gap-2">
+                <h4 class="font-bold">{{ t('results.lossCurve') }}</h4>
+                <p class="text-ink-soft break-keep">{{ t('results.lossCurveLead') }}</p>
+                <svg viewBox="-24 0 334 118" class="w-full max-w-xl" role="img" :aria-label="t('results.lossCurve')">
+                  <line x1="0" y1="100" x2="300" y2="100" stroke="var(--color-line-strong)" />
+                  <line x1="0" y1="0" x2="0" y2="100" stroke="var(--color-line-strong)" />
+                  <polyline :points="lossPath" fill="none" :stroke="chart(1)" stroke-width="2.5" />
+                  <text x="150" y="116" text-anchor="middle" fill="var(--color-ink-soft)" font-size="9">{{ t('results.lossCurveEpoch') }}</text>
+                  <text x="-6" y="8" text-anchor="end" fill="var(--color-ink-soft)" font-size="9">{{ t('results.lossCurveAxis') }}</text>
+                </svg>
+                <p class="text-ink-soft">{{ lossDescended ? t('results.lossCurveDescended', { epochs: 200, loss: '0.21' }) : t('results.lossCurveFlat', { epochs: 200 }) }}</p>
+              </section>
+
+              <!-- 특성 중요도 (분류·회귀) -->
+              <section v-if="task === 'cls' || task === 'reg'" class="flex flex-col gap-2">
+                <h4 class="font-bold">{{ t('results.importance.title') }}</h4>
+                <p class="text-ink-soft break-keep">{{ t('results.importance.lead', { count: 5 }) }}</p>
+                <AppButton v-if="!importanceDone" variant="secondary" class="self-start" :action="async () => { await wait(); importanceDone = true }">
+                  {{ t('results.replay.start') }}
+                  <template #pending>{{ t('results.replay.measuring', { done: 2, total: 4 }) }}</template>
+                </AppButton>
+                <p v-else-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
+                <p v-else-if="replay === 'mismatch'" class="text-ink-soft">{{ t('results.importance.mismatch') }}</p>
+                <template v-else>
+                  <p class="text-ink-faint">{{ task === 'reg' ? t('results.importance.axisR2') : t('results.importance.axisAccuracy') }}</p>
+                  <p v-if="importance.every((f) => f.m <= 0)" class="text-ink-soft break-keep">{{ t('results.importance.scoreUnchanged') }}</p>
+                  <!-- 음수 감소도 그린다(main PermutationImportancePanel) — 0이 가운데, 왼쪽이 음수 -->
+                  <ul class="flex flex-col gap-2">
+                    <li v-for="f in importance" :key="f.f" class="grid grid-importance items-center gap-2" :title="t('results.importance.point', { mean: f.m, std: f.s, feature: f.f })">
+                      <span class="truncate">{{ f.f }}</span>
+                      <span class="grid h-3 grid-cols-2 rounded-full bg-surface-sunken">
+                        <span class="flex justify-end"><span v-if="f.m < 0" class="block h-full rounded-l-full bg-chart-2" :style="{ width: `${(-f.m / importanceMax) * 100}%` }" /></span>
+                        <span class="flex"><span v-if="f.m > 0" class="block h-full rounded-r-full bg-chart-2" :style="{ width: `${(f.m / importanceMax) * 100}%` }" /></span>
+                      </span>
+                      <span class="tabular-nums" :class="f.m <= 0 ? 'text-ink-faint' : ''">{{ f.m.toFixed(2) }}</span>
+                    </li>
+                  </ul>
+                  <p class="text-ink-soft">{{ t('results.importance.baseline', { score: '96.7%' }) }}</p>
+                </template>
+              </section>
+
+              <template v-if="task === 'cls'">
                 <!-- 결정 경계 -->
                 <section class="flex flex-col gap-2">
                   <h4 class="font-bold">{{ t('results.boundary.title') }}</h4>
@@ -600,8 +567,8 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
                     <template #pending>{{ t('results.replay.computing') }}</template>
                   </AppButton>
                   <p v-else-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
-                  <p v-else-if="replay === 'mismatch'" class="text-caution">{{ t('results.boundary.mismatch') }}</p>
-                  <template v-else>
+                  <p v-else-if="replay === 'mismatch'" class="text-ink-soft">{{ t('results.boundary.mismatch') }}</p>
+                  <div v-else class="relative flex flex-col gap-4">
                     <svg viewBox="0 0 120 80" class="w-full max-w-xl rounded-panel" role="img" :aria-label="t('results.boundary.title')">
                       <rect v-for="(b, i) in boundaryCells" :key="i" :x="b.x * 10" :y="b.y * 10" width="10" height="10" :fill="chartSoft(b.c)" />
                       <circle v-for="(p, i) in boundaryPoints" :key="'p' + i" :cx="p.x" :cy="p.y" r="1.8" :fill="chart(i % 9 === 0 ? (p.c % 3) + 1 : p.c)" stroke="var(--color-surface)" stroke-width="0.4">
@@ -609,20 +576,19 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
                       </circle>
                     </svg>
                     <p class="sr-only">{{ t('data.charts.scatter.pointMany', { count: 3, name: 'setosa', x: 1.4, y: 0.2 }) }}</p>
-                    <p class="text-ink-faint">{{ t('results.boundary.rows', { count: 30 }) }} {{ t('data.charts.scatter.merged') }}</p>
-                  </template>
+                    <p class="text-ink-soft">{{ t('results.boundary.rows', { count: 30 }) }} {{ t('data.charts.scatter.merged') }}</p>
+                  </div>
                 </section>
               </template>
 
               <!-- ═══ 회귀 ═══ -->
               <section v-if="task === 'reg'" class="flex flex-col gap-2">
                 <h4 class="font-bold">{{ t('results.regression.title') }}</h4>
-                <p v-if="replay === 'mismatch'" class="text-caution">{{ t('results.regression.mismatch') }}</p>
-                <p v-else-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
+                <p v-if="replay === 'mismatch'" class="text-ink-soft">{{ t('results.regression.mismatch') }}</p>
                 <template v-else>
                   <p class="text-ink-soft break-keep">{{ t('results.regression.lead') }}</p>
                   <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    <figure v-for="v in regViews" :key="v" data-kind="fact" :class="fact">
+                    <figure v-for="v in regViews" :key="v" data-kind="inner" :class="inner">
                       <figcaption class="font-bold break-keep">
                         {{ v === 'actualVsPredicted' ? t('results.regression.actualVsPredicted') : v === 'residualVsPredicted' ? t('results.regression.residualVsPredicted') : t('results.regression.line', { feature: 'rooms' }) }}
                       </figcaption>
@@ -644,145 +610,75 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
                           :fill="chart(1)"
                         />
                       </svg>
-                      <p class="text-ink-faint">
-                        {{ v === 'actualVsPredicted' ? t('results.regression.axisPredicted') + ' / ' + t('results.regression.axisActual') + ' · ' + t('results.regression.diagonal') : v === 'residualVsPredicted' ? t('results.regression.axisResidual') + ' · ' + t('results.regression.zero') : t('results.regression.curve') }}
+                      <p class="text-ink-soft">
+                        <template v-if="v === 'actualVsPredicted'"><span class="block">{{ t('results.regression.axisPredicted') }}</span><span class="block">{{ t('results.regression.axisActual') }}</span><span class="block">{{ t('results.regression.diagonal') }}</span></template>
+                        <template v-else-if="v === 'residualVsPredicted'"><span class="block">{{ t('results.regression.axisResidual') }}</span><span class="block">{{ t('results.regression.zero') }}</span></template>
+                        <span v-else class="block">{{ t('results.regression.curve') }}</span>
                       </p>
                     </figure>
                   </div>
-                  <p class="text-ink-faint">{{ t('results.regression.rows', { count: 24 }) }} {{ t('data.charts.scatter.merged') }}</p>
+                  <p class="text-ink-soft">{{ t('results.regression.rows', { count: 24 }) }} {{ t('data.charts.scatter.merged') }}</p>
                 </template>
-              </section>
-
-              <!-- 특성 중요도 (분류·회귀) -->
-              <section v-if="task === 'cls' || task === 'reg'" class="flex flex-col gap-2">
-                <h4 class="font-bold">{{ t('results.importance.title') }}</h4>
-                <p class="text-ink-soft break-keep">{{ t('results.importance.lead', { count: 5 }) }}</p>
-                <AppButton v-if="!importanceDone" variant="secondary" class="self-start" :action="async () => { await wait(); importanceDone = true }">
-                  {{ t('results.replay.start') }}
-                  <template #pending>{{ t('results.replay.measuring', { done: 2, total: 4 }) }}</template>
-                </AppButton>
-                <p v-else-if="replay === 'failed'" class="text-ink-soft">{{ t('results.replay.failed') }}</p>
-                <p v-else-if="replay === 'mismatch'" class="text-caution">{{ t('results.importance.mismatch') }}</p>
-                <template v-else>
-                  <p class="text-ink-faint">{{ task === 'reg' ? t('results.importance.axisR2') : t('results.importance.axisAccuracy') }}</p>
-                  <ul class="flex flex-col gap-2">
-                    <li v-for="f in importance" :key="f.f" class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_3.5rem] items-center gap-2" :title="t('results.importance.point', { mean: f.m, std: f.s, feature: f.f })">
-                      <span class="truncate">{{ f.f }}</span>
-                      <span class="h-3 rounded-full bg-surface-sunken"><span class="block h-full rounded-full bg-chart-2" :style="{ width: `${Math.max(0, f.m) * 200}%` }" /></span>
-                      <span class="text-right tabular-nums" :class="f.m <= 0 ? 'text-ink-faint' : ''">{{ f.m.toFixed(2) }}</span>
-                    </li>
-                  </ul>
-                  <p class="text-ink-faint break-keep">{{ t('results.importance.scoreUnchanged') }}</p>
-                  <p class="text-ink-faint">{{ t('results.importance.baseline', { score: '96.7%' }) }}</p>
-                </template>
-              </section>
-
-              <!-- 모델이 학습한 값 -->
-              <section v-if="openedRun.algorithm === 'logistic_regression' || openedRun.algorithm === 'linear_regression' || openedRun.algorithm === 'naive_bayes'" class="flex flex-col gap-2">
-                <h4 class="font-bold">{{ t('results.parametersTitle') }}</h4>
-                <p class="text-muted text-ink-soft">{{ t('results.parametersLead') }}</p>
-                <p class="text-caution">{{ t('results.parametersScaleCaution') }}</p>
-                <h5 class="font-bold">{{ openedRun.algorithm === 'naive_bayes' ? t('results.parametersMeans') : t('results.parametersCoefficients') }}</h5>
-                <p v-if="openedRun.algorithm === 'naive_bayes'" class="text-ink-faint">{{ t('results.parametersVariances') }}</p>
-                <div class="overflow-x-auto rounded-panel border border-line">
-                  <table class="data-table w-full">
-                    <thead><tr><th>{{ t('results.parametersFeature') }}</th><th>{{ task === 'reg' ? t('results.parametersValue') : 'setosa' }}</th></tr></thead>
-                    <tbody>
-                      <tr v-for="(a, i) in clusterAxes" :key="a">
-                        <th class="text-left">{{ a }}</th>
-                        <td class="tabular-nums">
-                          <span class="inline-flex items-center gap-2"><span class="inline-block h-2 rounded-full" :class="i === 1 ? 'bg-danger' : 'bg-positive'" :style="{ width: `${(i + 1) * 18}px` }" />{{ i === 1 ? '−0.84' : (0.5 + i).toFixed(2) }}</span>
-                        </td>
-                      </tr>
-                      <tr><th class="text-left">{{ t('results.parametersIntercept') }}</th><td class="tabular-nums">1.20</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <!-- 손실 곡선 -->
-              <section v-if="openedRun.algorithm === 'neural_network'" class="flex flex-col gap-2">
-                <h4 class="font-bold">{{ t('results.lossCurve') }}</h4>
-                <p class="text-ink-soft break-keep">{{ t('results.lossCurveLead') }}</p>
-                <svg viewBox="-24 0 334 118" class="w-full max-w-xl" role="img" :aria-label="t('results.lossCurve')">
-                  <line x1="0" y1="100" x2="300" y2="100" stroke="var(--color-line-strong)" />
-                  <line x1="0" y1="0" x2="0" y2="100" stroke="var(--color-line-strong)" />
-                  <polyline :points="lossPath" fill="none" :stroke="chart(1)" stroke-width="2.5" />
-                  <text x="150" y="116" text-anchor="middle" fill="var(--color-ink-soft)" font-size="9">{{ t('results.lossCurveEpoch') }}</text>
-                  <text x="-6" y="8" text-anchor="end" fill="var(--color-ink-soft)" font-size="9">{{ t('results.lossCurveAxis') }}</text>
-                </svg>
-                <p class="font-bold">{{ t('results.lossCurveDescended', { epochs: 200, loss: '0.21' }) }}</p>
-                <p class="text-ink-faint">{{ t('results.lossCurveFlat', { epochs: 200 }) }}</p>
               </section>
 
               <!-- ═══ 군집(표) ═══ -->
               <template v-if="task === 'clu'">
                 <section class="flex flex-col gap-2">
                   <h4 class="font-bold">{{ t('results.tabular.clusterScatter') }}</h4>
-                  <p class="text-ink-soft">{{ t('results.tabular.clusterScatterLead') }}</p>
-                  <p class="text-ink-faint">{{ t('results.tabular.clusterScatterLeadPlain') }}</p>
+                  <p class="text-ink-soft">{{ drawsCentroid ? t('results.tabular.clusterScatterLead') : t('results.tabular.clusterScatterLeadPlain') }}</p>
                   <!-- 축 고르기 — 실제 components/ClusterScatter의 X·Y <select>(특성 / 그 밖의 열 묶음) -->
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <label v-for="(axis, i) in (['results.tabular.clusterAxisX', 'results.tabular.clusterAxisY'] as const)" :key="axis" class="flex items-center gap-2">
                       <span class="font-bold text-ink-soft">{{ t(axis) }}</span>
-                      <select class="rounded-field border border-line-strong bg-surface px-3 py-2.5">
+                      <select v-model="axisPick[i]" class="rounded-field border border-line-strong bg-surface px-3 py-2.5">
                         <optgroup :label="t('results.tabular.clusterAxisFeatures')">
-                          <option v-for="(a, j) in clusterAxes" :key="a" :selected="i === j">{{ a }}</option>
+                          <option v-for="a in [...clusterAxes, 'species']" :key="a" :value="a">{{ a }}</option>
                         </optgroup>
                         <optgroup :label="t('results.tabular.clusterAxisOthers')">
-                          <option>species</option>
+                          <option value="id">id</option>
                         </optgroup>
                       </select>
                     </label>
                   </div>
                   <svg viewBox="0 0 300 150" class="w-full max-w-xl rounded-panel bg-surface-sunken" role="img" :aria-label="t('results.tabular.clusterScatter')">
                     <circle v-for="(p, i) in clusterPoints" :key="i" :cx="p.x + 20" :cy="p.y + 20" r="4" :fill="chart(p.c)" opacity="0.8" />
-                    <text v-for="c in clusters" :key="c.id" :x="[0, 70, 170, 260][c.id]" :y="[0, 64, 124, 84][c.id]" text-anchor="middle" font-size="14" font-weight="bold" fill="var(--color-ink)">✕</text>
+                    <path v-for="c in drawsCentroid ? clusters : []" :key="c.id" :d="`M${([0, 70, 170, 260][c.id] ?? 0) - 5},${([0, 59, 119, 79][c.id] ?? 0) - 5} l10,10 m0,-10 l-10,10`" stroke="var(--color-ink)" stroke-width="2.5" />
                   </svg>
                 </section>
                 <section class="flex flex-col gap-2">
                   <h4 class="font-bold">{{ t('results.tabular.clusterSummary') }}</h4>
-                  <p class="text-ink-soft break-keep">{{ t('results.tabular.clusterSummaryLead') }}</p>
-                  <!-- 군집 = 줄(누르면 소속 데이터), 열 머리 = 특성 이름 + (i). 크기는 비율 막대 -->
-                  <div class="overflow-x-auto rounded-panel border border-line">
-                    <table class="w-full tabular-nums text-left [&_th]:text-left">
-                      <thead>
-                        <tr class="bg-surface-sunken text-left">
-                          <th class="px-3 py-2">{{ t('results.tabular.cluster') }}</th>
-                          <th class="px-3 py-2">{{ t('results.tabular.clusterSize') }}</th>
-                          <th v-for="a in clusterAxes" :key="a" class="px-3 py-2 whitespace-nowrap"><TermPopover :title="a" :body="t('results.tabular.clusterMeanHelp', { overall: 5.84, min: 4.3, max: 7.9 })" /></th>
-                          <th class="px-3 py-2">species</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="c in clusters" :key="c.id" class="border-t border-line" :class="openedCluster === c.id ? 'bg-brand-soft' : ''">
-                          <td class="px-3 py-2">
-                            <button type="button" class="inline-flex items-center gap-2 py-2.5 font-bold hover:underline" :aria-pressed="openedCluster === c.id" @click="openedCluster = c.id; memberPage = 1">
-                              <span class="size-3 rounded-full" :style="{ background: chart(c.color) }" />{{ t('results.clusterName', { index: c.id }) }}
-                            </button>
-                          </td>
-                          <td class="min-w-24 px-3 py-2">{{ c.size }}<span class="mt-1 block h-1.5 rounded-full bg-surface-sunken"><span class="block h-full rounded-full" :style="{ width: `${(c.size / 150) * 100}%`, background: chart(c.color) }" /></span></td>
-                          <td v-for="(m, i) in c.means" :key="i" class="px-3 py-2">{{ m }}</td>
-                          <td class="px-3 py-2"><AppBadge>{{ c.mode }}</AppBadge></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <p class="text-ink-faint">{{ t('results.tabular.clusterModeHelp', { count: 3 }) }}</p>
+                  <p class="text-ink-soft">{{ t('results.tabular.clusterSummaryLeadMixed') }}</p>
+                  <!-- main ClusterResultPanel: 줄 전체가 눌림(구성원이 아래에 펼쳐진다). 범주 축(species)은 평균 대신 최빈 범주 이름을 평문으로 -->
+                  <AppTable>
+                    <thead>
+                      <tr>
+                        <th>{{ t('results.tabular.cluster') }}</th>
+                        <th>{{ t('results.tabular.clusterSize') }}</th>
+                        <th v-for="a in clusterAxes" :key="a" class="whitespace-normal"><TermPopover :title="a" :body="t('results.tabular.clusterMeanHelp', { overall: 5.84, min: 4.3, max: 7.9 })" /></th>
+                        <th class="whitespace-normal"><TermPopover title="species" :body="t('results.tabular.clusterModeHelp', { count: 3 })" /></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="c in clusters" :key="c.id" class="cursor-pointer" :class="openedCluster === c.id ? 'bg-brand-soft font-bold' : ''" @click="openedCluster = c.id; memberPage = 1">
+                        <th class="text-left whitespace-nowrap">{{ t('results.clusterName', { index: c.id }) }}</th>
+                        <td class="tabular-nums">{{ format.count(c.size) }}</td>
+                        <td v-for="(m, i) in c.means" :key="i" class="tabular-nums">{{ m }}</td>
+                        <td>{{ c.mode }}</td>
+                      </tr>
+                    </tbody>
+                  </AppTable>
                 </section>
                 <section v-if="openedCluster" class="flex flex-col gap-2">
                   <h4 class="font-bold">{{ t('results.tabular.clusterMembers', { name: t('results.clusterName', { index: openedCluster }) }) }}</h4>
                   <p class="text-ink-soft">{{ t('results.tabular.clusterMembersLead') }}</p>
-                  <div class="overflow-x-auto rounded-panel border border-line">
-                    <table class="data-table w-full">
-                      <thead><tr><th v-for="a in clusterAxes" :key="a">{{ a }}</th><th>species</th></tr></thead>
-                      <tbody><tr v-for="n in 5" :key="n"><td class="tabular-nums">5.{{ n }}</td><td class="tabular-nums">3.{{ n }}</td><td class="tabular-nums">1.{{ n }}</td><td>{{ n === 3 ? t('meta.none') : 'setosa' }}</td></tr></tbody>
-                    </table>
-                  </div>
-                  <p class="text-ink-faint">{{ t('results.tabular.clusterMemberCount', { total: 50, shown: 5 }) }}</p>
-                  <div class="flex items-center gap-2">
+                  <AppTable>
+                    <thead><tr><th>id</th><th v-for="a in [...clusterAxes, 'species']" :key="a" class="whitespace-normal">{{ a }}</th></tr></thead>
+                    <tbody><tr v-for="n in 5" :key="n"><td>{{ n }}</td><td>5.{{ n }}</td><td>3.{{ n }}</td><td>1.{{ n }}</td><td>{{ n === 3 ? t('meta.none') : 'setosa' }}</td></tr></tbody>
+                  </AppTable>
+                  <p class="text-ink-faint">{{ t('results.tabular.clusterMemberCount', { total: 50, shown: 5 }, 50) }}</p>
+                  <div class="flex items-center justify-between gap-4">
                     <AppButton variant="secondary" @click="memberPage = Math.max(1, memberPage - 1)">{{ t('common.prevPage') }}</AppButton>
-                    <span class="tabular-nums">{{ memberPage }} / 10</span>
+                    <p class="tabular-nums text-ink-soft">{{ memberPage }} / 10</p>
                     <AppButton variant="secondary" @click="memberPage = Math.min(10, memberPage + 1)">{{ t('common.nextPage') }}</AppButton>
                   </div>
                 </section>
@@ -796,7 +692,7 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
                     <AppBadge>{{ t('meta.image.count', c.id === 3 ? 0 : c.size) }}</AppBadge>
                   </div>
                   <template v-if="c.id !== 3">
-                    <p class="text-ink-faint break-keep">{{ t('results.image.clusterRepresentative') }}</p>
+                    <p class="text-ink-soft break-keep">{{ t('results.image.clusterRepresentative') }}</p>
                     <div class="grid grid-cols-4 gap-1.5">
                       <div
                         v-for="n in 8"
@@ -820,15 +716,15 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
             </div>
           </div>
 
-          <!-- ④ 세부: 실패한 모델 -->
-          <details v-if="failedRuns.length > 0" data-kind="panel" :class="panel">
-            <summary class="cursor-pointer font-bold text-danger">{{ t('results.failedTitle', failedRuns.length) }}</summary>
-            <ul class="flex flex-col gap-3 border-t border-line pt-4">
+          <!-- ④ 세부: 실패한 모델. main처럼 접어 둔 무색 상자 — 배지·위험색 없음 -->
+          <details v-if="failedRuns.length > 0" class="rounded-panel border border-line bg-surface">
+            <summary class="cursor-pointer px-4 py-2.5 font-bold text-ink-soft">{{ t('results.failedTitle', failedRuns.length) }}</summary>
+            <ul class="flex flex-col gap-3 border-t border-line p-3">
               <li v-for="r in failedRuns" :key="r.algorithm" class="flex flex-col gap-1">
-                <span class="font-bold">{{ t(`algorithms.${r.algorithm}`) }} <AppBadge>{{ t(`runtimes.${r.runtime}`) }}</AppBadge></span>
+                <span class="font-bold">{{ t(`algorithms.${r.algorithm}`) }}</span>
                 <span class="text-ink-soft">{{ t('errors.TARGET_SINGLE_CLASS', { target: r.target }) }}</span>
                 <details class="text-ink-faint">
-                  <summary class="cursor-pointer py-2.5">{{ t('results.failureDetail') }}</summary>
+                  <summary class="cursor-pointer">{{ t('results.failureDetail') }}</summary>
                   <p class="mt-1 break-words">{{ r.detail }}</p>
                 </details>
               </li>
@@ -839,7 +735,7 @@ const chartSoft = (n: number): string => `var(--color-chart-${n}-soft)`
     </MockStepFrame>
 
     <!-- 지우기 대화상자 -->
-    <dialog v-if="deleting" open class="fixed inset-0 z-50 m-auto w-[min(32rem,90vw)]" :class="dialogBox" data-solid>
+    <dialog v-if="deleting" open class="fixed inset-0 z-50 m-auto w-11/12 max-w-lg" :class="dialogBox" data-solid>
       <h3 :class="cardTitle">{{ t('results.deleteTitle') }}</h3>
       <p class="text-ink-soft break-keep">{{ t('results.deleteLead') }}</p>
       <div class="flex justify-end gap-2">
