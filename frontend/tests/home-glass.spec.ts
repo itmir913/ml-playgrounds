@@ -1,7 +1,8 @@
 /**
  * **첫 화면과 대시보드의 겉은 유리 질감의 판이다** (#52, `open-decisions.md` 123).
  *
- * - 첫 화면: 제목·소개·단추·예시 링크가 `AppPanel` 하나에 담기고, 법적 링크는 판 밖 맨 아래다. 좁은 화면(sm 미만)에서는
+ * - 첫 화면: 제목·소개·단추·예시 링크가 유리 판 없이 한 묶음(`data-welcome-intro`)에 담기고(소유자 실측 결정),
+ *   법적 링크는 그 밖 맨 아래다. 좁은 화면(sm 미만)에서는
  *   링크가 아이콘이고 이름은 `aria-label`·`title`이 말한다. 프로젝트 목록 팝오버는 main의 popover 그대로 겉만 바뀌어
  *   lg에서 넓고 md부터 2열이다.
  * - 대시보드: 머리 아래에 할 일 카드(`StepActionBar`의 `current`)와 숫자 칸 셋(데이터 종류·학습한 모델·크기)이 서고,
@@ -25,14 +26,17 @@ function template(code: string): string {
 describe('첫 화면의 겉', () => {
   const welcome = template(source('views/WelcomeView.vue'))
 
-  it('제목·소개·단추·예시 링크는 판 하나에 담기고 법적 링크는 그 밖의 푸터다', () => {
-    const panel = welcome.slice(welcome.indexOf('<AppPanel'), welcome.indexOf('</AppPanel>'))
+  it('제목·소개·단추·예시 링크는 유리 판 없이 한 묶음에 담기고 법적 링크는 그 밖의 푸터다', () => {
+    expect(welcome).not.toContain('AppPanel')
+    const start = welcome.search(/<section\s+data-welcome-intro/)
+    expect(start).toBeGreaterThan(-1)
+    const panel = welcome.slice(start, welcome.indexOf('</section>', start))
     expect(panel).toContain('app.name')
     expect(panel).toContain('app.tagline')
     expect(panel).toContain('projects.new')
     expect(panel).toContain('datasets.demo')
     expect(panel).not.toContain('legal.')
-    expect(welcome.indexOf('<footer')).toBeGreaterThan(welcome.indexOf('</AppPanel>'))
+    expect(welcome.indexOf('<footer')).toBeGreaterThan(welcome.indexOf('</section>', start))
   })
 
   it('소개문은 lead 조합이고 제목은 페이지 제목 조합이다', () => {

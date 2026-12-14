@@ -21,7 +21,6 @@ import AppButton from '@/components/AppButton.vue'
 import AppChoices from '@/components/AppChoices.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppField from '@/components/AppField.vue'
-import AppPanel from '@/components/AppPanel.vue'
 import GitHubMark from '@/components/GitHubMark'
 import ProjectPicker from '@/components/ProjectPicker.vue'
 import { DATA_KINDS, DEFAULT_DATA_TYPE } from '@/data/kinds'
@@ -398,7 +397,10 @@ onMounted(refresh)
   -->
   <div class="flex min-h-full flex-col p-4 sm:p-6">
     <div v-if="ready" class="mx-auto flex w-full flex-1 flex-col items-center justify-center gap-5">
-      <AppPanel class="w-full max-w-2xl items-center text-center lg:px-10 lg:py-10">
+      <section
+        data-welcome-intro
+        class="flex w-full max-w-2xl flex-col items-center gap-4 text-center ink-trim"
+      >
         <div>
           <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ t('app.name') }}</h2>
           <p class="mt-4.5 -mb-1 pb-2 text-lg leading-relaxed text-ink-soft break-keep">
@@ -469,7 +471,7 @@ onMounted(refresh)
           {{ t('datasets.demo') }}
           <component :is="ACTION_ICONS.externalLink" :size="18" aria-hidden="true" />
         </a>
-      </AppPanel>
+      </section>
       <input ref="openInput" type="file" :accept="MLPX_ACCEPT" class="hidden" @change="openFile" />
 
       <AppDialog
