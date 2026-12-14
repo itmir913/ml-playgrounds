@@ -1,51 +1,50 @@
 # Allowed freeze failures (#52, decision 123). One failure message per line, then `  # reason`.
-logic file changed: frontend/src/router/index.ts  # mockup dev route (#52), removed before merge
 logic file changed: CLAUDE.md  # decision 123 pointer (96258d4), docs-first rule, not app logic
 logic file changed: frontend/index.html  # <html data-glass> turns the glass tokens on (decision 123)
 logic file changed: frontend/package.json  # lint script only (--cache, tools/), version untouched
 logic file changed: .claude/hooks/lint-before-commit.mjs  # commit hook that runs lint (f4ec7bf), dev tooling, not app logic
 logic file changed: .claude/settings.json  # registers the lint hook (f4ec7bf), dev tooling, not app logic
 logic file changed: .gitignore  # ignores frontend/welcome-shots*/ (untracked mockup screenshots), not app logic
-logic file changed: frontend/redesign-candidates/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/dashboard-welcome/DashboardMockup.orig.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/dashboard-welcome/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/dashboard-welcome/WelcomeMockup.orig.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/data-category-header-ghost-remove.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/data-chart-scatter-lock-and-bin-auto-button.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/data-facts-unlabeled-and-category-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/data-reading-batch-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/data-sketch-dialog.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/prep-category-split-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/prep-facts-train-test-bar.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/prep-loaded-category-chips.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/prep-test-choice-role-radio-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/prep-test-folder-pictures.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/train-category-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/train-facts-five-and-preparing-panel.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/train-lock-line.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/train-locked-choice-reason-always.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/image-steps/train-prep-stop-gauge-row-badges.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/inspect-portfolio/InspectMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/inspect-portfolio/MockChangeList.before.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/inspect-portfolio/PortfolioMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/inspect-portfolio/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/predict/MockPredictFilters.original.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/predict/PredictMockup.fragments.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/predict/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/results/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/results/ResultsMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/01-data-column-cards-minibars.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/02-preprocess-facts.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/03-column-picker-target-lock-and-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/04-feature-summary-targetrule-rowsusable.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/05-split-ratio-bar.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/06-choice-buttons-sampling-testdata.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/07-train-row-status-after-run.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/08-train-lock-line-and-task-issue.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/09-train-model-cards-reason-always-and-add.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/10-train-facts.vue.txt  # redesign candidate material kept for review (#52), not app code, removed before merge
-logic file changed: frontend/redesign-candidates/steps-tabular/README.md  # redesign candidate material kept for review (#52), not app code, removed before merge
+logic file changed: frontend/redesign-candidates/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/dashboard-welcome/DashboardMockup.orig.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/dashboard-welcome/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/dashboard-welcome/WelcomeMockup.orig.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/data-category-header-ghost-remove.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/data-chart-scatter-lock-and-bin-auto-button.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/data-facts-unlabeled-and-category-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/data-reading-batch-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/data-sketch-dialog.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/prep-category-split-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/prep-facts-train-test-bar.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/prep-loaded-category-chips.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/prep-test-choice-role-radio-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/prep-test-folder-pictures.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/train-category-bars.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/train-facts-five-and-preparing-panel.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/train-lock-line.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/train-locked-choice-reason-always.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/image-steps/train-prep-stop-gauge-row-badges.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/inspect-portfolio/InspectMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/inspect-portfolio/MockChangeList.before.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/inspect-portfolio/PortfolioMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/inspect-portfolio/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/predict/MockPredictFilters.original.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/predict/PredictMockup.fragments.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/predict/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/results/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/results/ResultsMockup.before.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/01-data-column-cards-minibars.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/02-preprocess-facts.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/03-column-picker-target-lock-and-cards.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/04-feature-summary-targetrule-rowsusable.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/05-split-ratio-bar.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/06-choice-buttons-sampling-testdata.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/07-train-row-status-after-run.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/08-train-lock-line-and-task-issue.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/09-train-model-cards-reason-always-and-add.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/10-train-facts.vue.txt  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
+logic file changed: frontend/redesign-candidates/steps-tabular/README.md  # redesign candidate material kept for review (#52), not app code, kept by the owner (decision 123)
 logic file changed: frontend/src/icons.ts  # two icons (privacyLink, noticesLink) for the first-screen link row (#52), no logic
 logic file changed: frontend/src/locales/ko.json  # tasks.allDone wording moved into the task card (#52 stage 2): reworded, same key
 script line removed in frontend/src/components/AppButton.vue: * **꺼진 것만으로는 도는 중인지 모른다** (2026-08-14, 사용자). 회색 버튼은 "지금 하는  # AppButton comments rewritten for the glass skin (#52); no logic change
@@ -206,3 +205,4 @@ logic file changed: frontend/src/router/steps.ts  # currentTaskNumber: the 1-bas
 script line removed in frontend/src/components/ProjectSummary.vue: const allRuns = runs.experiments.flatMap((experiment) => experiment.runs)  # replaced by runCountOf(runs.experiments) in project/facts.ts: same count (all runs of all experiments, failures included), one shared place
 script line removed in frontend/src/components/ProjectSummary.vue: runs: allRuns.length,  # replaced by runs: runCountOf(runs.experiments): same value as main's allRuns.length
 script line removed in frontend/src/views/ResultsView.vue: )  # closing line of the removed detailDivider computed (#52, stage 5), see the lines above; no behaviour of its own
+logic file changed: frontend/redesign-candidates/APPROVED.md  # the owner-approved design record, kept beside the candidates when src/mockups/ was removed (git mv from src/mockups/APPROVED.md); a decision record, not app code
