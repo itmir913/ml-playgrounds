@@ -54,6 +54,12 @@ describe('점검 화면의 겉', () => {
     expect(inspect.match(/<AppPanel\b/g)?.length).toBeGreaterThanOrEqual(5)
   })
 
+  /** 모드 스위치·학번 수정은 머리줄의 제 크기 단추다. `card-head`는 단추 위아래 여백을 0으로 깎는다(소유자 실측). */
+  it('점검 화면의 머리줄은 card-head가 아니다 — 모드·학번 단추가 쪼그라들지 않는다', () => {
+    const header = inspect.match(/<header class="([^"]*)">[\s\S]*?inspect\.viewMode/)
+    expect(header?.[1]).toBe('flex flex-wrap items-center justify-between gap-3')
+  })
+
   it('왼쪽 판 셋은 스스로 AppPanel이다 — 화면이 한 번 더 두르지 않는다', () => {
     for (const file of ['IntegrityPanel', 'SameProjectPanel', 'ReproducePanel']) {
       const code = template(source(`views/inspect/${file}.vue`))

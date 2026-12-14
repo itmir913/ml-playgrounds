@@ -1119,7 +1119,7 @@ function reasonOf(code: string): string {
           생기는 드문 일이라, 폼으로 상시 자리를 먹지 않고 팝오버로 접어 둔다
           (2026-09-18, 사용자).
         -->
-          <header class="flex flex-wrap items-center justify-between gap-3 card-head">
+          <header class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex min-w-0 flex-col gap-1">
               <!--
                 **제목은 파일 이름이다** (2026-09-18, 사용자). 점검에서 줄의 정체는 파일이고,
