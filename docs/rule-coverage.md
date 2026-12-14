@@ -72,7 +72,7 @@
 | §4 배색이 바뀌면 그림이 **토큰을 다시 읽는다** | `cluster-scatter.spec.ts` · `chart-tokens.spec.ts` · `ui-rules.spec.ts` |
 | §4 붙박이 바는 **떠날 때 자기 높이를 치운다** | `shell.spec.ts` · `step-action-bar.spec.ts` |
 | §4 폭에 따라 글자를 숨기는 손잡이(버튼·링크)는 **이름을 따로 가진다** | `ui-rules.spec.ts` |
-| §4 휴대폰에서 동작 바는 **예측 화면만 통째로 붙고** 나머지는 게이지 줄만 붙는다 (`open-decisions.md` 59) | `ui-rules.spec.ts` · `step-action-bar.spec.ts` |
+| §4 동작 바는 `lg`부터 위에 붙고 그 아래에서는 **엄지 바**다 — 같은 단추가 두 벌 서지 않고 화면은 붙박이를 정하지 않는다 (`open-decisions.md` 59) | `ui-rules.spec.ts` · `step-action-bar.spec.ts` |
 | §4 아이콘 세트를 **화면이 직접 들여오지 않는다** | `ui-rules.spec.ts` · `icons.ts` · `icons.spec.ts` |
 | §1.5 상한은 `limits.ts`가 유일한 출처 | `limits-rules.spec.ts` |
 | §4 버전은 지시 없이 안 움직인다 | `versions.spec.ts` · `schema-version.spec.ts` |

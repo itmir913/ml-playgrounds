@@ -129,7 +129,7 @@
  * 더하는 `1.25rem`은 칸 사이 간격(`gap-5`)이다 - 바 아래에 딱 붙지 않고 한 칸
  * 띄워야 도착한 것이 바에 눌린 것처럼 보이지 않는다.
  *
- * 기본값 `5.25rem`은 한 줄짜리 바의 높이다(`pt-4` + 테두리 + `py-2.5` + 버튼 한 줄).
+ * 기본값 `5.25rem`은 한 줄짜리 단추 줄이 덮는 높이다(위 간격 + 테두리 + `p-3` + 버튼 한 줄).
  * **JS가 못 돌아도 지금 데스크톱과 같은 자리에 선다.**
  */
 @utility under-step-bar {
@@ -144,13 +144,14 @@
  * **붙박이 칸이 화면 안에 들어가는 최대 높이.** 넘치면 그 칸이 자기 안에서 스크롤한다 -
  * 목록이 길어졌다고 붙박이가 화면 아래로 흘러나가면 아래쪽 항목에 닿을 방법이 없다.
  *
- * 빼는 것 넷: 툴바(`--shell-top`), 동작 바(`--step-bar-height`), 화면 위에 뜨는
- * 것들이 덮는 아래쪽(`--overlay-bottom`), 그리고 위아래 한 칸씩(`gap-5` 두 번).
+ * 빼는 것 다섯: 툴바(`--shell-top`), 위에 붙는 카드·단추 줄(`--step-bar-height`), 화면 위에 뜨는
+ * 것들이 덮는 아래쪽(`--overlay-bottom`)과 엄지 바(`--thumb-bar-h`), 그리고 위아래 한 칸씩(`gap-5` 두 번).
  * **`dvh`인 이유는 휴대폰 주소창이 접혔다 펴지기 때문이다** - `vh`는 그때 안 따라온다.
  */
 @utility fit-under-step-bar {
   max-height: calc(
-    100dvh - var(--shell-top) - var(--step-bar-height, 5.25rem) - var(--overlay-bottom) - 2.5rem
+    100dvh - var(--shell-top) - var(--step-bar-height, 5.25rem) - var(--overlay-bottom) -
+      var(--thumb-bar-h, 0px) - 2.5rem
   );
 }
 
@@ -166,23 +167,20 @@
   top: var(--shell-top);
 }
 
-/**
- * **`md` 미만에서 동작 바의 게이지 줄만 붙인다** (`open-decisions.md` 59, architecture.md
- * §8.13.1). 그 폭에서 바는 붙지 않는데, 학습 진행 게이지(`below` 자리)는 화면에 남아야 한다
- * — 안 보이면 학생은 아무 일도 안 일어난 줄 알고 다시 누르러 올라간다.
- *
- * 바를 통째로 붙이되 **게이지 위쪽 높이(`--step-bar-hidden`)만큼 위로 올려 붙인다.** 그 부분은
- * 툴바 뒤로 들어가고 게이지 줄만 보인다. 높이는 `StepActionBar`가 재서 바 자신에 둔다.
- * 게이지를 따로 붙이지 않는 이유는 붙박이가 자기 부모 안에서만 붙기 때문이다.
- *
- * `--step-bar-strip`은 `StepActionBar`가 읽는 표시다 — 이 규칙이 걸려 있으면 바가 덮는
- * 높이는 게이지 줄뿐이다. 폭의 경계를 스크립트에 다시 적지 않으려고 CSS가 알려 준다.
- */
-@utility stick-step-bar-strip {
-  @media (width < theme(--breakpoint-md)) {
-    position: sticky;
-    top: calc(var(--shell-top) - var(--step-bar-hidden, 0px));
-    --step-bar-strip: on;
+/** 할 일 카드와 단추 줄이 붙는 자리 — 붙었을 때의 위 간격이 옆 간격(화면 바깥 여백)과 같다. */
+@utility stick-task-card {
+  top: calc(var(--shell-top) + var(--spacing) * 5);
+}
+
+/** 엄지 바는 하단 단계 바(`--shell-bottom`) 바로 위에 붙는다. */
+@utility stick-thumb {
+  bottom: var(--shell-bottom);
+}
+
+/** 단추 줄에 그릴 것이 없으면(빈 상태 화면) 빈 상자도 세우지 않는다. */
+@utility bar-collapse {
+  &:not(:has(> :not([data-bar-below]:empty))) {
+    display: none;
   }
 }
 
@@ -206,8 +204,8 @@
  * 뜻이 아니다 — 상태 표시줄은 그 폭에서도 화면 맨 아래에 있다.
  */
 @utility toast-stack {
-  bottom: var(--overlay-bottom);
-  max-height: calc(100dvh - var(--overlay-bottom));
+  bottom: calc(var(--overlay-bottom) + var(--thumb-bar-h, 0px));
+  max-height: calc(100dvh - var(--overlay-bottom) - var(--thumb-bar-h, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -932,7 +930,7 @@
   }
 }
 
-/* 엄지 바의 단추 줄: 한 줄에 같은 폭으로 늘어난다. 비면 바 전체가 서지 않는다. */
+/* 엄지 바(`StepActionBar`)의 단추 줄: 한 줄에 같은 폭으로 늘어난다. 비면 바 전체가 서지 않는다. */
 @utility thumb-bar {
   &:has(> [data-thumb-actions]:empty) {
     display: none;
@@ -947,7 +945,7 @@
   }
 }
 
-/* 붙는 막대가 하단 셸 바와 엄지 바(`--thumb-bar-h`, 목업 틀이 잰다) 위에 붙는다. 엄지 바가 없으면 0이다. */
+/* 붙는 막대가 하단 셸 바와 엄지 바(`--thumb-bar-h`, `StepActionBar`가 잰다) 위에 붙는다. 엄지 바가 없으면 0이다. */
 @utility stick-above-thumb {
   bottom: calc(var(--shell-bottom) + var(--thumb-bar-h, 0px) + 1rem);
 }

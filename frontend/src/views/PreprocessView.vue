@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
-import StepChecklist from '@/components/StepChecklist.vue'
+import StepActionBar from '@/components/StepActionBar.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useFormat } from '@/composables/useFormat'
 import { dataKindFor, stepTextKey } from '@/data/kinds'
@@ -147,7 +147,7 @@ function reseed(): void {
       </template>
     </StepHeader>
 
-    <StepChecklist step="preprocess" />
+    <StepActionBar step="preprocess" />
 
     <!--
       **무엇을 그릴지 여기서 정하지 않는다** (architecture.md §9.1). 표의 열 고르기와

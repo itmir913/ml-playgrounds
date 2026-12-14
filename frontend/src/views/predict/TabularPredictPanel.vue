@@ -563,7 +563,7 @@ async function run(): Promise<void> {
         **누르는 것은 전부 바에 모인다** (architecture.md §8.13.1 "동작 바는 화면들이
         함께 쓴다"). 이미지 경로와 같은 컴포넌트이고 같은 자리다.
       -->
-      <StepActionBar v-if="inputMode === 'value'" sticky>
+      <StepActionBar v-if="inputMode === 'value'">
         <!-- 좁은 폭에서는 짧은 이름표로 — 바가 두 줄로 접히지 않게. 낭독기는 긴 이름을 읽는다. -->
         <AppButton
           variant="secondary"
@@ -597,14 +597,14 @@ async function run(): Promise<void> {
         계산한다. 그래서 오른쪽 끝에 서는 것은 "예측"이 아니라 **이 모드의 결론**이고,
         여기서는 내려받기다.
       -->
-      <StepActionBar v-else sticky>
+      <StepActionBar v-else>
         <!--
           **고르는 중에는 바가 그 파일을 든다.** 이때 [파일 선택]을 그대로 두면 바가
           엉뚱한 버튼을 들고 있게 된다 — 눌러야 하는 것은 [이 데이터 사용]이다.
           머리글 여부를 여기 함께 두는 이유는, 정하는 것과 확정하는 것이 갈리면 학생이
           체크를 바꾸고 다른 자리로 눈을 옮겨야 하기 때문이다.
         -->
-        <template v-if="picking">
+        <template v-if="picking" #more>
           <span class="max-w-56 truncate font-bold" :title="picking.fileName">{{
             picking.fileName
           }}</span>
@@ -633,7 +633,7 @@ async function run(): Promise<void> {
           </label>
         </template>
 
-        <template v-else>
+        <template v-if="!picking">
           <AppButton variant="secondary" :lock="batchLock" @click="pickPredictFile">
             {{ hasPredictFile ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}
           </AppButton>
@@ -753,7 +753,7 @@ async function run(): Promise<void> {
             아래로 늘어난다.
 
             **붙는 자리는 동작 바가 정한다** (`styles/utilities.css`의
-            `stick-under-step-bar`). 여기 숫자를 적어 두면 좁은 화면에서 바가 두 줄이
+            `stick-under-step-bar`). 여기 숫자를 적어 두면 바가 두 줄이
             되는 순간 그만큼 어긋나 바가 이 칸의 머리를 덮는다.
           -->
           <div

@@ -27,7 +27,6 @@ import AppEmpty from '@/components/AppEmpty.vue'
 import AppField from '@/components/AppField.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
-import StepChecklist from '@/components/StepChecklist.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { canonicalizeImages } from '@/data/image/client'
 import type { PickImages } from '@/data/image/sources'
@@ -718,11 +717,9 @@ async function commitRemoveCategory(): Promise<void> {
       </template>
     </StepHeader>
 
-    <StepChecklist step="data" />
-
     <!--
-      **전체에 걸리는 동작은 (`md` 이상에서) 위에 붙어 따라온다** (§8.13.1 "동작 바는 화면들이 함께
-      쓴다"). 표 경로·학습·예측과 같은 컴포넌트다.
+      **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께 쓴다"). 표 경로·학습·예측과
+      같은 컴포넌트다.
 
       **판 전체의 동작이 여기 모인다** (§8.9). 머리에 있던 [사진 추가]가 내려와, 범주 카드의
       [여기에 사진 추가](그 범주로 들어간다)와 자리로 구별된다. 빈 상태와 같은 순서,
@@ -733,34 +730,10 @@ async function commitRemoveCategory(): Promise<void> {
       감싼 겹을 벗기는 판정은 구조만으로 답이 없는 자리이고, 이 줄이 그것을 시끄럽게
       만든다 — 표 경로가 시트와 머리글을 바에서 확인시키는 것과 같다.
 
-      **아무것도 없을 때는 안 뜬다.** 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
+      **아무것도 없을 때는 단추가 안 선다** (카드만 선다). 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
     -->
-    <StepActionBar v-if="pending || entries.length > 0 || categories.length > 0">
-      <template v-if="shownBatch">
-        <span class="font-bold">{{ t('data.image.readTitle', shownBatch.length) }}</span>
-        <!--
-          **판에 선 것과 도는 것이 갈리면 따로 말한다** (§8.10.4, R22 C-1). 굽는 동안
-          새로 놓은 묶음은 이 줄이 되고, 위의 요약과 오른쪽 [취소]는 **도는 묶음**의
-          것이다. 한 수만 보이면 학생은 [취소]가 방금 놓은 것을 물릴 줄 안다.
-        -->
-        <span v-if="waiting" class="text-ink-soft">
-          {{ t('data.image.readWaiting', waiting.length) }}
-        </span>
-        <ul class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
-            <span class="max-w-40 truncate font-bold text-ink-soft" :title="labelOf(one.category)">
-              {{ labelOf(one.category) }}
-            </span>
-            <!--
-              **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
-              모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
-            -->
-            <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
-          </li>
-        </ul>
-      </template>
-
-      <template v-else>
+    <StepActionBar step="data">
+      <template v-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
         <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
           {{ t('data.image.newCategory') }}
         </AppButton>
@@ -775,9 +748,6 @@ async function commitRemoveCategory(): Promise<void> {
 
       <template #end>
         <template v-if="shownBatch">
-          <span v-if="progress" class="tabular-nums text-ink-soft">
-            {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
-          </span>
           <!--
             **이름은 하나다.** 굽는 중에는 이 단추가 도는 준비를 끊고 아닐 때는 확인 판을
             접지만, 그 차이를 **단추 이름으로 말하지 않는다** — 상태에 따라 글자가 바뀌는
@@ -789,6 +759,39 @@ async function commitRemoveCategory(): Promise<void> {
           </AppButton>
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
         </template>
+      </template>
+
+      <!-- 읽은 묶음의 요약과 굽기 진행 — 상태 자리다. 좁은 폭에서는 엄지 바의 단추 아래 행이다. -->
+      <template v-if="shownBatch" #below>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="font-bold">{{ t('data.image.readTitle', shownBatch.length) }}</span>
+          <!--
+            **판에 선 것과 도는 것이 갈리면 따로 말한다** (§8.10.4, R22 C-1). 굽는 동안
+            새로 놓은 묶음은 이 줄이 되고, 위의 요약과 오른쪽 [취소]는 **도는 묶음**의
+            것이다. 한 수만 보이면 학생은 [취소]가 방금 놓은 것을 물릴 줄 안다.
+          -->
+          <span v-if="waiting" class="text-ink-soft">
+            {{ t('data.image.readWaiting', waiting.length) }}
+          </span>
+          <ul class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
+              <span
+                class="max-w-40 truncate font-bold text-ink-soft"
+                :title="labelOf(one.category)"
+              >
+                {{ labelOf(one.category) }}
+              </span>
+              <!--
+                **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
+                모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
+              -->
+              <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
+            </li>
+          </ul>
+          <span v-if="progress" class="tabular-nums text-ink-soft">
+            {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
+          </span>
+        </div>
       </template>
     </StepActionBar>
 

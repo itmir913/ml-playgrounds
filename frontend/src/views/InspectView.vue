@@ -909,25 +909,27 @@ function reasonOf(code: string): string {
       <!--
         **누르는 것은 동작 바에 모인다** (`StepActionBar`, §8.13.1). 학습·예측 화면 셋이
         쓰는 그 바이고, 점검만 단추를 본문에 흩어 두면 교사가 화면마다 다른 곳을 찾게
-        된다. **기본 자리에는 명렬을 채우는 것**이, **`end`에는 이 화면의 결론**이 선다 —
+        된다. **`more`에는 명렬을 채우는 것과 [멈추기]**가, **`end`에는 이 화면의 결론**이 선다(좁은 폭의 엄지 바에는 결론만) —
         교사가 가져가는 것이 포트폴리오 묶음이다.
       -->
       <StepActionBar>
-        <AppButton variant="secondary" @click="folderInput?.click()">
-          <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
-          {{ t('inspect.pickFolder') }}
-        </AppButton>
-        <AppButton variant="secondary" @click="fileInput?.click()">
-          <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
-          {{ t('inspect.pickFiles') }}
-        </AppButton>
-        <DeadlineSetter :deadline="deadline" @set="setDeadline" />
-
-        <template #end>
-          <!-- 맨 앞이라 맨 끝의 채점 단추 자리에 안 선다 — 두 번 눌러도 안 끊긴다. -->
+        <template #more>
+          <AppButton variant="secondary" @click="folderInput?.click()">
+            <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
+            {{ t('inspect.pickFolder') }}
+          </AppButton>
+          <AppButton variant="secondary" @click="fileInput?.click()">
+            <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
+            {{ t('inspect.pickFiles') }}
+          </AppButton>
+          <DeadlineSetter :deadline="deadline" @set="setDeadline" />
+          <!-- 결론 앞이라 맨 끝의 채점 단추 자리에 안 선다 — 두 번 눌러도 안 끊긴다. -->
           <AppButton v-if="grading" variant="secondary" @click="grading.cancel()">
             {{ t('train.stop') }}
           </AppButton>
+        </template>
+
+        <template #end>
           <AppButton variant="secondary" :lock="busyLock" :action="downloadPortfolios">
             <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
             {{

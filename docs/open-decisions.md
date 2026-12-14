@@ -69,7 +69,7 @@
 | `th-left` | `AppTable`의 `data-table` — `table-align.spec.ts`를 함께 고친다 |
 | `belowTrim`·`below-trim` | 할 일 카드와 단추 줄의 잠김 이유·진행 줄 |
 | `thumb-bar`·`thumb-actions`·`stick-above-thumb` | `StepActionBar`의 `lg` 미만 모양. `--thumb-bar-h`는 바가 재서 내놓는다 |
-| `MockStepFrame`의 할 일 카드 | `StepChecklist`와 `StepActionBar` — 카드가 있는 화면은 단추가 카드 안에 선다 |
+| `MockStepFrame`의 할 일 카드 | `components/StepActionBar.vue`가 `step`을 받아 그린다 — 카드가 있는 화면은 단추가 카드 안에 선다 |
 | `stick-under-task`(`glass.css`) | 예측 입력과 `portfolio/SectionIndex.vue`(`stick-under-step-bar`를 대신한다) |
 | `prep-groups` | `views/preprocess/TabularPrepPanel.vue` |
 | `grid-label-value`·`grid-importance` | `dl` 두 칸 줄, `PermutationImportancePanel` |
@@ -99,6 +99,7 @@
 **[미정]** 경위: `docs/cases/open-decisions.md`의 같은 제목. 94를 세우며 잰 값이다 — 흰 바탕에서 `#e69f00` 2.25·`#56b4e9` 2.31,
 `#f8fafc` 위의 `#cc79a7` 2.93(WCAG 1.4.11 비텍스트 대비). 모든 그림에 걸린 기존 문제이고, Okabe-Ito를 고른 근거(#18)와
 맞서는 결정이라 코드 소유자가 정한다. 색의 기준선은 코드 소유자의 시뮬레이터다.
+유리 면 위에서는 7번 색이 2.73이다 — 예외를 두고 색은 안 바꾼다(`chart-tokens.spec.ts`가 미달 목록이 `[1, 2, 7]`과 정확히 같은지로 잰다).
 
 ### 95. 범주 축의 값 종류가 많으면 눈금을 몇 개 세우는가
 **[미정]** 경위: `docs/cases/open-decisions.md`의 같은 제목. 범주 축은 값마다 눈금을 세운다(`data/category-axis.ts`의

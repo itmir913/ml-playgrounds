@@ -3412,55 +3412,55 @@ describe('도착 지점은 붙박이 바를 비켜선다', () => {
    * 그 속성을 쓰는 화면을 전부 센다. 읽는 높이와 게이지가 실제로 보이는지는 브라우저로 잰
    * 것이다(사람 확인) — 여기서는 규칙이 선 자리만 문다.
    */
-  it('동작 바는 md 이상에서만 붙고, 좁은 폭에서는 게이지 줄만 붙는다', () => {
+  it('동작 바는 lg 이상에서 위에 붙고, 그 아래에서는 엄지 바다', () => {
     const bar = readFileSync(join(SRC, 'components', 'StepActionBar.vue'), 'utf-8')
-    // 여는 태그 전체 — 정적 `class`와 `:class` 바인딩을 함께 본다.
-    const root = new RegExp(String.raw`<div\s+ref="barEl"${ATTRS}>`).exec(bar)
-    expect(root, 'StepActionBar root not found').not.toBeNull()
-    // 정적 `class`의 붙는 계열 클래스는 전부 `md:`만 달아야 한다. 접두 없는 것도 `max-md:`도
-    // 휴대폰에서 붙는다.
-    const staticClass = /\sclass="([^"]*)"/.exec(root![0])
-    expect(staticClass, 'StepActionBar static class not found').not.toBeNull()
-    const sticky = (staticClass![1] ?? '').match(/[\w:-]*(?:sticky|stick-below-shell)\b/g) ?? []
-    expect(sticky.length, 'the bar never sticks').toBeGreaterThan(0)
-    for (const one of sticky) {
-      expect(one, 'the bar sticks on phones again').toMatch(/^md:/)
+    const template = bar.slice(bar.indexOf('<template>'))
+    const open = (kind: string): string => {
+      const found = [...template.matchAll(new RegExp(String.raw`<(?:div|section)${ATTRS}>`, 'g'))]
+        .map((one) => one[0])
+        .filter((one) => one.includes(`data-kind="${kind}"`))
+      expect(found, `${kind} block not found exactly once`).toHaveLength(1)
+      return found[0]!
     }
-    // 휴대폰에서 통째로 붙는 길은 `sticky` 속성 하나뿐이고, 없으면 게이지 줄만 붙는다.
-    // 바인딩 값 **전체**가 이 삼항이어야 한다 — 어딘가에 있기만 보면 옆에 붙는 클래스를
-    // 덧붙여도 조용하다.
-    const bound = /\s:class="([^"]*)"/.exec(root![0])
-    expect(bound, 'StepActionBar :class not found').not.toBeNull()
-    expect((bound![1] ?? '').replace(/\s+/g, ' ').trim(), 'the bar sticks on phones again').toBe(
-      "sticky ? 'sticky stick-below-shell' : { 'stick-step-bar-strip': $slots.below }",
-    )
+    const classes = (tag: string): string[] =>
+      (/\sclass="([^"]*)"/.exec(tag)?.[1] ?? '').split(/\s+/).filter(Boolean)
 
-    // 그 속성을 쓰는 화면은 예측 화면뿐이다 (open-decisions.md 59의 예외). 예외는 화면에
-    // 따라 정해지므로 정적이어야 한다 — 바인딩(`:sticky`)은 표기부터 막는다.
-    // 세는 것은 파일이 아니라 여는 태그다 — 한 파일에 바가 둘이면(표·값, 표·파일) 하나만 빠져도
-    // 파일 단위로는 조용하다. Vue가 받는 케밥 표기도 같은 바다.
+    // 할 일 카드는 좁은 폭에서 흐름에 선다 — 붙는 계열은 전부 `lg:`다.
+    const card = classes(open('task-card'))
+    const sticking = card.filter((one) => /(?:sticky|stick-[\w-]+)$/.test(one))
+    expect(sticking.sort(), 'the task card must stick only from lg').toEqual([
+      'lg:stick-task-card',
+      'lg:sticky',
+    ])
+    // 카드 없는 화면의 단추 줄과 엄지 바는 저마다 한 폭에만 그린다 — `wide` 판정이 가른다.
+    expect(open('action-row')).toMatch(/\sv-else-if="wide"/)
+    expect(open('thumb-bar')).toMatch(/\sv-if="!wide"/)
+    expect(bar).toContain("window.matchMedia('(min-width: 64rem)')")
+    // 엄지 바는 바닥에 붙고 화면의 마지막 칸이다. 단추가 없으면 서지 않는다.
+    expect(classes(open('thumb-bar'))).toEqual(
+      expect.arrayContaining(['sticky', 'stick-thumb', 'order-last', 'mt-auto', 'thumb-bar']),
+    )
+    expect(utility('stick-thumb')).toContain('bottom: var(--shell-bottom)')
+    expect(utility('stick-task-card')).toContain('--shell-top')
+    expect(utility('thumb-bar')).toContain('[data-thumb-actions]:empty')
+    // 붙는 것은 비치지 않는다 (`styles/glass.css`의 `[data-solid]`).
+    for (const kind of ['task-card', 'action-row', 'thumb-bar']) {
+      expect(open(kind), `${kind} is see-through`).toMatch(/\sdata-solid\b/)
+    }
+
+    // 폭은 화면이 정하지 않는다 — 어느 화면도 바에 붙박이 속성을 주지 않는다.
     const tag = new RegExp(String.raw`<(?:StepActionBar|step-action-bar)\b${ATTRS}>`, 'g')
-    const users: Record<string, number> = {}
+    let seen = 0
     for (const file of sourceFiles(SRC).filter((one) => one.endsWith('.vue'))) {
       const name = relative(SRC, file).split(sep).join('/')
-      for (const [open] of readFileSync(file, 'utf-8').matchAll(tag)) {
-        expect(open, `bound sticky on the action bar (${name})`).not.toMatch(
-          /\s(?::|v-bind:)sticky\b/,
+      for (const [one] of readFileSync(file, 'utf-8').matchAll(tag)) {
+        seen++
+        expect(one, `a screen decides the bar's stickiness (${name})`).not.toMatch(
+          /\s(?::|v-bind:)?(?:sticky|class|style)\b/,
         )
-        if (/\ssticky\b/.test(open)) users[name] = (users[name] ?? 0) + 1
       }
     }
-    expect(users, 'sticky bars differ from the predict screens').toEqual({
-      'views/predict/ImagePredictPanel.vue': 1,
-      'views/predict/TabularPredictPanel.vue': 2,
-    })
-
-    const strip = utility('stick-step-bar-strip')
-    expect(strip).toMatch(/@media \(width < theme\(--breakpoint-md\)\)/)
-    expect(strip).toContain('position: sticky')
-    expect(strip).toContain('--step-bar-hidden')
-    // `StepActionBar`가 덮는 높이를 고르는 표지다. 없으면 게이지 줄만 붙어도 바 전체를 비켜선다.
-    expect(strip).toContain('--step-bar-strip: on')
+    expect(seen, 'no screen uses the action bar').toBeGreaterThan(5)
   })
 })
 

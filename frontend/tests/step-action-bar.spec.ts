@@ -1,51 +1,190 @@
 // @vitest-environment jsdom
 /**
- * **동작 바가 휴대폰에서 붙는지는 `sticky` 속성이 정한다** (`open-decisions.md` 59와 그 예외).
+ * **동작 바가 폭과 단계에 따라 어디에 그려지는가** (`open-decisions.md` 59·123, architecture.md §8.13.1).
  *
- * `ui-rules.spec.ts`의 *"동작 바는 md 이상에서만 붙고, …"*는 템플릿 표기를 센다 — 그래서 속성의
- * **기본값**이 켜지면 표기는 그대로인 채 모든 화면이 다시 붙는데도 조용했다. 여기서는 바를
- * 실제로 띄워 붙는 클래스가 속성에 따라 갈리는지를 본다. 붙어 보이는지는 레이아웃이라
- * 여기서도 못 본다(architecture.md §8.13.1, 사람 확인).
+ * `ui-rules.spec.ts`의 *"동작 바는 lg 이상에서 위에 붙고, …"*는 템플릿 표기를 센다. 여기서는 바를 실제로
+ * 띄워 단추가 어느 상자에 서는지, 같은 단추가 두 벌 서지 않는지를 본다. 폭은 `matchMedia`를 흉내 낸다 —
+ * jsdom은 레이아웃을 안 하므로 붙어 보이는지, 겹치는지는 사람 확인이다.
  */
 
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import StepActionBar from '../src/components/StepActionBar.vue'
+import { i18n, setLocale } from '../src/i18n'
+import type { StepId } from '../src/router/steps'
+import { useProjectStore } from '../src/stores/project'
+import { projectFile } from './fixtures/project'
 
-/** 접두 없이 붙는 클래스 — 폭을 가리지 않고 붙는다. */
-const UNPREFIXED = ['sticky', 'stick-below-shell']
+let wide = true
+const listeners = new Set<() => void>()
 
-function rootClasses(props: Record<string, unknown>): string[] {
-  const wrapper = mount(StepActionBar, { props })
-  // 템플릿이 주석으로 시작해 루트가 조각이다 — 첫 `div`가 바의 바깥 칸이다.
-  const classes = wrapper.find('div').classes()
-  wrapper.unmount()
-  return classes
+/** 폭을 바꾸고 매체 질의의 감시자를 깨운다. */
+async function resize(next: boolean): Promise<void> {
+  wide = next
+  for (const listener of listeners) listener()
+  await nextTick()
 }
 
-describe('동작 바의 붙박이', () => {
-  it('속성이 없으면 휴대폰에서 통째로 붙지 않는다', () => {
-    const classes = rootClasses({})
-    for (const one of UNPREFIXED) {
-      expect(classes, `unprefixed ${one} without the sticky prop`).not.toContain(one)
-    }
-    expect(classes).toContain('md:sticky')
-  })
+const SLOTS = {
+  default: '<button data-probe="fill">채우기</button>',
+  end: '<button data-probe="end">결론</button>',
+  more: '<button data-probe="more">거들기</button>',
+  below: '<p data-probe="status">상태</p>',
+}
 
-  /** 안 치우면 그 값이 문서에 남아 다음 화면의 도착 지점이 없는 바를 비켜선다. */
-  it('떠날 때 자기 높이를 치운다', () => {
-    const wrapper = mount(StepActionBar, { props: { sticky: true } })
-    const root = document.documentElement.style
-    expect(root.getPropertyValue('--step-bar-height'), 'height not published').not.toBe('')
+function bar(step?: StepId, slots: Record<string, string> = SLOTS) {
+  return mount(StepActionBar, {
+    props: step === undefined ? {} : { step },
+    slots,
+    global: { plugins: [i18n] },
+    attachTo: document.body,
+  })
+}
+
+type Bar = ReturnType<typeof bar>
+
+/** 그 단추가 선 상자의 종류. 두 벌이면 던진다. */
+function home(wrapper: Bar, probe: string): string {
+  const found = wrapper.findAll(`[data-probe="${probe}"]`)
+  expect(found, `${probe} drawn ${found.length} times`).toHaveLength(1)
+  return found[0]!.element.closest('[data-kind]')?.getAttribute('data-kind') ?? 'none'
+}
+
+const rootVar = (name: string): string => document.documentElement.style.getPropertyValue(name)
+
+beforeEach(async () => {
+  setActivePinia(createPinia())
+  await setLocale('ko')
+  wide = true
+  listeners.clear()
+  vi.stubGlobal('matchMedia', () => ({
+    get matches() {
+      return wide
+    },
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('할 일이 없는 화면', () => {
+  it('넓으면 단추 줄 하나에 전부 선다 — more, 채우기, 결론의 순서다', () => {
+    const wrapper = bar()
+    for (const probe of ['fill', 'end', 'more', 'status']) {
+      expect(home(wrapper, probe)).toBe('action-row')
+    }
+    expect(wrapper.findAll('button').map((one) => one.attributes('data-probe'))).toEqual([
+      'more',
+      'fill',
+      'end',
+    ])
+    expect(wrapper.find('[data-kind="thumb-bar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-kind="task-card"]').exists()).toBe(false)
     wrapper.unmount()
-    expect(root.getPropertyValue('--step-bar-height'), 'height left behind').toBe('')
   })
 
-  it('sticky를 주면 폭을 가리지 않고 붙는다', () => {
-    const classes = rootClasses({ sticky: true })
-    for (const one of UNPREFIXED) {
-      expect(classes, `missing ${one} with the sticky prop`).toContain(one)
+  it('좁으면 채우기와 결론은 엄지 바에, more는 본문에, 상태는 엄지 바의 아래 행에 선다', () => {
+    wide = false
+    const wrapper = bar()
+    expect(home(wrapper, 'fill')).toBe('thumb-bar')
+    expect(home(wrapper, 'end')).toBe('thumb-bar')
+    expect(home(wrapper, 'status')).toBe('thumb-bar')
+    expect(home(wrapper, 'more')).toBe('more-row')
+    const actions = wrapper.find('[data-thumb-actions]')
+    expect(actions.findAll('button').map((one) => one.attributes('data-probe'))).toEqual([
+      'fill',
+      'end',
+    ])
+    expect(actions.find('[data-probe="status"]').exists()).toBe(false)
+    expect(wrapper.find('[data-kind="action-row"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('단추가 없으면 엄지 바의 단추 칸에 아무것도 없다 — CSS가 바를 걷는 조건이다', () => {
+    wide = false
+    const wrapper = bar(undefined, {})
+    const actions = wrapper.find('[data-thumb-actions]')
+    expect(actions.element.children).toHaveLength(0)
+    expect(actions.element.textContent).toBe('')
+    expect(wrapper.find('[data-kind="more-row"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('할 일이 없는 단계는 step을 줘도 카드가 없다', () => {
+    useProjectStore().file = projectFile()
+    const wrapper = bar('results')
+    expect(wrapper.find('[data-kind="task-card"]').exists()).toBe(false)
+    expect(home(wrapper, 'end')).toBe('action-row')
+    wrapper.unmount()
+  })
+})
+
+describe('할 일이 있는 단계', () => {
+  beforeEach(() => {
+    useProjectStore().file = projectFile()
+  })
+
+  it('넓으면 단추와 상태가 카드 안에 선다', () => {
+    const wrapper = bar('preprocess')
+    for (const probe of ['fill', 'end', 'more', 'status']) {
+      expect(home(wrapper, probe)).toBe('task-card')
     }
+    expect(wrapper.find('[data-kind="action-row"]').exists()).toBe(false)
+    expect(wrapper.find('[data-kind="thumb-bar"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('좁으면 카드에는 단추가 없고 엄지 바에 선다', () => {
+    wide = false
+    const wrapper = bar('preprocess')
+    expect(wrapper.find('[data-kind="task-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-kind="task-card"] button').exists()).toBe(false)
+    expect(home(wrapper, 'end')).toBe('thumb-bar')
+    expect(home(wrapper, 'status')).toBe('thumb-bar')
+    expect(home(wrapper, 'more')).toBe('more-row')
+    wrapper.unmount()
+  })
+
+  it('폭이 바뀌면 단추가 옮겨 서고, 여전히 한 벌이다', async () => {
+    const wrapper = bar('preprocess')
+    await resize(false)
+    expect(home(wrapper, 'end')).toBe('thumb-bar')
+    await resize(true)
+    expect(home(wrapper, 'end')).toBe('task-card')
+    wrapper.unmount()
+    expect(listeners.size, 'media listener left behind').toBe(0)
+  })
+})
+
+describe('덮는 높이', () => {
+  /** 안 치우면 그 값이 문서에 남아 다음 화면의 도착 지점이 없는 바를 비켜선다. */
+  it('내놓고, 떠날 때 치운다', () => {
+    const wrapper = bar()
+    expect(rootVar('--step-bar-height'), 'top height not published').not.toBe('')
+    expect(rootVar('--thumb-bar-h'), 'bottom height not published').not.toBe('')
+    wrapper.unmount()
+    expect(rootVar('--step-bar-height'), 'top height left behind').toBe('')
+    expect(rootVar('--thumb-bar-h'), 'bottom height left behind').toBe('')
+  })
+
+  it('좁은 폭에서는 위를 덮지 않는다', async () => {
+    useProjectStore().file = projectFile()
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80)
+    const wrapper = bar('preprocess')
+    expect(rootVar('--step-bar-height')).toBe('80px')
+    expect(rootVar('--thumb-bar-h')).toBe('0px')
+    await resize(false)
+    await nextTick()
+    expect(rootVar('--step-bar-height')).toBe('0px')
+    expect(rootVar('--thumb-bar-h')).toBe('80px')
+    wrapper.unmount()
+    height.mockRestore()
   })
 })

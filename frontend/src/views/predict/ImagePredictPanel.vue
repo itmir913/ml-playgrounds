@@ -822,7 +822,7 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
       **진행 표시가 바 안에 서는 이유**는 짧기 때문이다. 긴 문장은 바를 두 줄로 만든다
       (`StepActionBar` 주석).
     -->
-    <StepActionBar sticky>
+    <StepActionBar>
       <!--
         **빈 상태에서는 이 버튼이 없다** (architecture.md §8.9). 화면 가운데 빈 상태가
         이미 같은 버튼을 들고 있고, **그것이 그 동작의 유일한 출처여야** 학생이 "둘이
@@ -836,9 +836,6 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
         :pick="pickPhotos"
         :lock="photosLocked"
       />
-      <span v-if="progress" class="tabular-nums font-bold" role="status">
-        {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
-      </span>
       <!--
         **굽는 동안만 선다** (§8.10.4, 코드 소유자 결정 11). 깨진 사진에 워커가 붙들려도 떠나지
         않고 물릴 수 있다. 이름은 데이터 화면의 굽기 [취소]와 같다.
@@ -858,6 +855,12 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
       >
         {{ t('predict.image.clear') }}
       </AppButton>
+
+      <template v-if="progress" #below>
+        <span v-if="progress" class="tabular-nums font-bold" role="status">
+          {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
+        </span>
+      </template>
 
       <template #end>
         <AppButton :lock="busyLock" :action="() => run()">

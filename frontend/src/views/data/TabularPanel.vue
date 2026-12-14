@@ -32,7 +32,6 @@ import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppTable from '@/components/AppTable.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
-import StepChecklist from '@/components/StepChecklist.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns, toDataset, type ColumnSummary } from '@/data/columns'
@@ -405,21 +404,19 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
       </template>
     </StepHeader>
 
-    <StepChecklist step="data" />
-
     <!--
-      **전체에 걸리는 동작은 (`md` 이상에서) 위에 붙어 따라온다** (§8.13.1 "동작 바는 화면들이 함께
+      **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께
       쓴다"). 학습·예측 화면과 같은 컴포넌트다 — 네 화면이 같은 자리에서 같은 문법으로
       동작을 갖는다.
 
-      **데이터가 있을 때만 뜬다.** 없을 때 이 동작의 유일한 출처는 화면 가운데 빈
+      **단추는 데이터가 있을 때만 선다** (카드는 늘 선다). 없을 때 이 동작의 유일한 출처는 화면 가운데 빈
       상태이고, 둘 다 두면 같은 동작의 버튼이 둘이 된다.
 
       **고르는 중에는 바가 그 파일을 든다** (예측 화면의 파일 모드와 같다). 확정 전의
       조작 줄을 따로 두면 눌러야 할 [이 데이터 사용]이 바 밖에 있게 된다.
     -->
-    <StepActionBar v-if="saved || opened">
-      <template v-if="opened">
+    <StepActionBar step="data">
+      <template v-if="opened" #more>
         <span class="max-w-64 truncate font-bold" :title="opened.fileName">{{
           opened.fileName
         }}</span>
@@ -444,7 +441,12 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         <span v-if="!hasHeader" class="text-ink-soft">{{ t('data.tabular.noHeaderNote') }}</span>
       </template>
 
-      <AppButton v-else variant="secondary" :lock="busyLock" @click="fileInput?.click()">
+      <AppButton
+        v-if="saved && !opened"
+        variant="secondary"
+        :lock="busyLock"
+        @click="fileInput?.click()"
+      >
         {{ busy ? t('data.tabular.reading') : t('data.tabular.change') }}
       </AppButton>
 
