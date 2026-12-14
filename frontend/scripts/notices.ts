@@ -96,7 +96,7 @@ export interface Vendored {
 export const VENDORED: Readonly<Record<string, Vendored>> = {
   'src/components/GitHubMark.ts': {
     name: 'Primer Octicons (mark-github-16 icon)',
-    version: null,
+    version: '19.43.0',
     spdx: 'MIT',
     file: 'primer-octicons.txt',
   },
