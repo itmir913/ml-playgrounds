@@ -74,7 +74,6 @@
 | `belowTrim`·`below-trim` | 할 일 카드와 단추 줄의 잠김 이유·진행 줄 |
 | `thumb-bar`·`thumb-actions`·`stick-above-thumb` | `StepActionBar`의 `lg` 미만 모양. `--thumb-bar-h`는 바가 재서 내놓는다 |
 | `MockStepFrame`의 할 일 카드 | `components/StepActionBar.vue`가 `step`을 받아 그린다 — 카드가 있는 화면은 단추가 카드 안에 선다 |
-| `stick-under-task`(`glass.css`) | 예측 입력과 `portfolio/SectionIndex.vue`(`stick-under-step-bar`를 대신한다) |
 | `prep-groups` | `views/preprocess/TabularPrepPanel.vue` |
 | `grid-label-value`·`grid-importance` | `dl` 두 칸 줄, `PermutationImportancePanel` |
 | `showToasts` | 목업 전용. 입히지 않는다 |

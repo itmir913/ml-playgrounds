@@ -51,6 +51,38 @@ describe('동작 바의 상태 줄', () => {
   })
 })
 
+/** 동작 바를 쓰는 화면에서 하단 셸 바 위에만 붙는 막대(`stick-above-shell`)를 쓴 파일. 좁은 폭의 엄지 바 뒤로 가려진다. */
+function shellOnlyStickers(files: Record<string, string>): string[] {
+  return Object.entries(files)
+    .filter(([, text]) => /<StepActionBar\b/.test(text) && /\bstick-above-shell\b/.test(text))
+    .map(([name]) => name)
+}
+
+describe('동작 바 화면의 붙는 막대', () => {
+  it('엄지 바 높이를 더하는 stick-above-thumb을 쓴다', () => {
+    const files = Object.fromEntries(
+      vueFiles(SRC).map((file) => [
+        relative(SRC, file).replaceAll('\\', '/'),
+        readFileSync(file, 'utf8'),
+      ]),
+    )
+    const withBar = Object.values(files).filter((text) => /<StepActionBar\b/.test(text))
+    expect(withBar.length).toBeGreaterThan(0)
+    expect(shellOnlyStickers(files)).toEqual([])
+  })
+
+  it('자기 검사: 동작 바와 stick-above-shell이 한 화면이면 잡고, thumb이나 동작 바 없는 화면은 안 잡는다', () => {
+    const bar = '<StepActionBar step="data"></StepActionBar>'
+    expect(shellOnlyStickers({ a: `${bar}<div class="sticky stick-above-shell"></div>` })).toEqual([
+      'a',
+    ])
+    expect(shellOnlyStickers({ a: `${bar}<div class="sticky stick-above-thumb"></div>` })).toEqual(
+      [],
+    )
+    expect(shellOnlyStickers({ a: '<div class="sticky stick-above-shell"></div>' })).toEqual([])
+  })
+})
+
 describe('AppPanel의 flow', () => {
   it('전처리 화면 밖에서는 쓰지 않는다', () => {
     const users = vueFiles(SRC)

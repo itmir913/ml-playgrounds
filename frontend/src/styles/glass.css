@@ -179,27 +179,3 @@
 :root[data-glass] main .overflow-x-auto :is(th, td) {
   white-space: nowrap;
 }
-
-/* 붙는 할 일 카드 또는 카드 없는 화면의 단추 줄(lg~) 아래에 같이 붙는 판(예측 입력·포트폴리오 목차) — 그 높이(--task-card-h, MockStepFrame이 잼) + 간격 둘만큼 내려 선다. 겹침 금지(소유자). */
-/* 최대 높이는 붙는 기준 상자(md~에서는 툴바 아래 작업 공간)의 보이는 높이에서 잰다 — 100dvh에서 툴바를 빼지 않으면 판 아래가 화면 밖으로 잘린다. */
-@media (width >= 64rem) {
-  .stick-under-task {
-    top: calc(var(--shell-top) + var(--spacing) * 10 + var(--task-card-h, 6rem));
-    max-height: calc(
-      100dvh - var(--spacing-toolbar) - var(--spacing) * 15 - var(--task-card-h, 6rem) -
-        var(--overlay-bottom, 0px)
-    );
-    overflow-y: auto;
-  }
-}
-/* 태블릿(md~lg): 할 일 카드는 붙지 않고 판만 위에 붙는다(md:top-4). 아래에는 엄지 바가 붙는다 — 그 높이(--thumb-bar-h, MockStepFrame이 잼)와
-   같은 간격을 빼서 판이 엄지 바 밑으로 들어가지 않는다(겹침 금지, 소유자). */
-@media (48rem <= width < 64rem) {
-  .stick-under-task {
-    max-height: calc(
-      100dvh - var(--spacing-toolbar) - var(--overlay-bottom, 0px) - var(--spacing) * 8 -
-        var(--thumb-bar-h, 0px)
-    );
-    overflow-y: auto;
-  }
-}

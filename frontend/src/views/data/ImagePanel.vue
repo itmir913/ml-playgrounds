@@ -888,7 +888,7 @@ async function commitRemoveCategory(): Promise<void> {
     -->
     <div
       v-if="selected.size > 0"
-      class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-shell"
+      class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-thumb"
     >
       <span class="font-bold">{{ t('data.image.selected', selected.size) }}</span>
       <!--
