@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
     data-kind="task-card"
     data-solid
     :aria-label="t('tasks.title')"
-    class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-panel border-2 bg-surface p-5 shadow-card lg:sticky lg:z-20 lg:stick-task-card"
+    class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-panel border-2 bg-surface p-5 shadow-card lg:sticky lg:z-20 lg:bg-surface/80 lg:backdrop-blur-lg lg:stick-task-card"
     :class="done ? 'border-positive' : 'border-brand-line'"
   >
     <span
@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
     :ref="actionRowRef"
     data-kind="action-row"
     data-solid
-    class="bar-collapse sticky z-20 flex w-fit max-w-full flex-wrap items-center gap-3 self-end rounded-panel border border-line-strong bg-surface p-3 shadow-card stick-task-card"
+    class="bar-collapse sticky z-20 flex w-fit max-w-full flex-wrap items-center gap-3 self-end rounded-panel border border-line-strong bg-surface/80 p-3 shadow-card backdrop-blur-lg stick-task-card"
   >
     <div
       v-if="$slots.below"
