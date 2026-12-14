@@ -129,7 +129,7 @@
  * 더하는 `1.25rem`은 칸 사이 간격(`gap-5`)이다 - 바 아래에 딱 붙지 않고 한 칸
  * 띄워야 도착한 것이 바에 눌린 것처럼 보이지 않는다.
  *
- * 기본값 `5.25rem`은 한 줄짜리 바의 높이다(`pt-4` + 테두리 + `py-2.5` + 버튼 한 줄).
+ * 기본값 `5.25rem`은 한 줄짜리 단추 줄이 덮는 높이다(위 간격 + 테두리 + `p-3` + 버튼 한 줄).
  * **JS가 못 돌아도 지금 데스크톱과 같은 자리에 선다.**
  */
 @utility under-step-bar {
@@ -144,13 +144,14 @@
  * **붙박이 칸이 화면 안에 들어가는 최대 높이.** 넘치면 그 칸이 자기 안에서 스크롤한다 -
  * 목록이 길어졌다고 붙박이가 화면 아래로 흘러나가면 아래쪽 항목에 닿을 방법이 없다.
  *
- * 빼는 것 넷: 툴바(`--shell-top`), 동작 바(`--step-bar-height`), 화면 위에 뜨는
- * 것들이 덮는 아래쪽(`--overlay-bottom`), 그리고 위아래 한 칸씩(`gap-5` 두 번).
+ * 빼는 것 다섯: 툴바(`--shell-top`), 위에 붙는 카드·단추 줄(`--step-bar-height`), 화면 위에 뜨는
+ * 것들이 덮는 아래쪽(`--overlay-bottom`)과 엄지 바(`--thumb-bar-h`), 그리고 위아래 한 칸씩(`gap-5` 두 번).
  * **`dvh`인 이유는 휴대폰 주소창이 접혔다 펴지기 때문이다** - `vh`는 그때 안 따라온다.
  */
 @utility fit-under-step-bar {
   max-height: calc(
-    100dvh - var(--shell-top) - var(--step-bar-height, 5.25rem) - var(--overlay-bottom) - 2.5rem
+    100dvh - var(--shell-top) - var(--step-bar-height, 5.25rem) - var(--overlay-bottom) -
+      var(--thumb-bar-h, 0px) - 2.5rem
   );
 }
 
@@ -166,23 +167,37 @@
   top: var(--shell-top);
 }
 
-/**
- * **`md` 미만에서 동작 바의 게이지 줄만 붙인다** (`open-decisions.md` 59, architecture.md
- * §8.13.1). 그 폭에서 바는 붙지 않는데, 학습 진행 게이지(`below` 자리)는 화면에 남아야 한다
- * — 안 보이면 학생은 아무 일도 안 일어난 줄 알고 다시 누르러 올라간다.
- *
- * 바를 통째로 붙이되 **게이지 위쪽 높이(`--step-bar-hidden`)만큼 위로 올려 붙인다.** 그 부분은
- * 툴바 뒤로 들어가고 게이지 줄만 보인다. 높이는 `StepActionBar`가 재서 바 자신에 둔다.
- * 게이지를 따로 붙이지 않는 이유는 붙박이가 자기 부모 안에서만 붙기 때문이다.
- *
- * `--step-bar-strip`은 `StepActionBar`가 읽는 표시다 — 이 규칙이 걸려 있으면 바가 덮는
- * 높이는 게이지 줄뿐이다. 폭의 경계를 스크립트에 다시 적지 않으려고 CSS가 알려 준다.
+/** 할 일 카드와 단추 줄이 붙는 자리 — 붙었을 때의 위 간격이 옆 간격(화면 바깥 여백)과 같다. */
+@utility stick-task-card {
+  top: calc(var(--shell-top) + var(--spacing) * 5);
+}
+
+/** 붙은 판 안의 목록은 화면 안에서 끝나야 맨 아래까지 굴릴 수 있다: 위 자리·아래 셸·판 안 여백을 뺀 높이. */
+@utility stick-fit-list {
+  max-height: calc(100dvh - var(--shell-top) - var(--shell-bottom) - var(--spacing) * 24);
+}
+
+/** 엄지 바는 하단 단계 바(`--shell-bottom`) 바로 위에 붙는다. */
+@utility stick-thumb {
+  bottom: var(--shell-bottom);
+}
+
+/** 단추 줄에 그릴 것이 없으면(빈 상태 화면) 빈 상자도 세우지 않는다. */
+@utility bar-collapse {
+  &:not(:has(> [data-slot-holder]:not(:empty))):not(
+      :has([data-bar-below] > [data-slot-holder]:not(:empty))
+    ) {
+    display: none;
+  }
+}
+
+/*
+ * 슬롯 상자(StepActionBar의 data-slot-holder)가 하나도 안 그리면 그 자리도 서지 않는다.
+ * 상자가 들어가 있으므로 :empty가 아니라 이것이 empty:hidden의 몫을 한다.
  */
-@utility stick-step-bar-strip {
-  @media (width < theme(--breakpoint-md)) {
-    position: sticky;
-    top: calc(var(--shell-top) - var(--step-bar-hidden, 0px));
-    --step-bar-strip: on;
+@utility slot-spot {
+  &:not(:has(> [data-slot-holder]:not(:empty))) {
+    display: none;
   }
 }
 
@@ -206,8 +221,8 @@
  * 뜻이 아니다 — 상태 표시줄은 그 폭에서도 화면 맨 아래에 있다.
  */
 @utility toast-stack {
-  bottom: var(--overlay-bottom);
-  max-height: calc(100dvh - var(--overlay-bottom));
+  bottom: calc(var(--overlay-bottom) + var(--thumb-bar-h, 0px));
+  max-height: calc(100dvh - var(--overlay-bottom) - var(--thumb-bar-h, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -226,6 +241,14 @@
  */
 @utility scroll-below-shell {
   scroll-margin-top: calc(var(--shell-top) + var(--step-bar-height, 0px) + 1.25rem);
+}
+
+/**
+ * 판(`AppPanel`) **안쪽** 첫 자식이 도착 지점일 때: 판의 안쪽 여백(`p-5`)만큼 더 띄워야
+ * 판 테두리가 셸 밑으로 들어가지 않고, 위 간격이 붙은 판들의 간격(20px)과 같아진다(소유자 실측).
+ */
+@utility scroll-below-shell-in-panel {
+  scroll-margin-top: calc(var(--shell-top) + var(--step-bar-height, 0px) + 1.25rem + 1.25rem);
 }
 
 /**
@@ -793,4 +816,183 @@
   .flow-fade {
     transition: none;
   }
+}
+
+/*
+ * ── 리디자인 목업이 쓰는 이름 있는 유틸리티 (#52) ───────────────────────────────
+ * 목업의 `looks.ts`·화면에 흩어져 있던 임의 변형(`[&_th]:…` 등)을 여기 이름으로 모은다 — 화면 규칙 검사가
+ * 임의 값을 막고(`tests/ui-rules.spec.ts`), 값은 한 곳에서만 바뀌게 하려는 것이다. 보이는 간격은 그대로다.
+ */
+
+/* 표 머리 칸의 왼쪽 정렬. `:where()` 안이라 특정도가 0이다 — 칸에 붙인 정렬 유틸리티가 이긴다(`data-table`과 같은 이유). */
+@utility th-left {
+  :where(&) th {
+    text-align: left;
+  }
+}
+
+/*
+ * **세로로 쌓는 상자의 보이는 간격을 gap 하나로.** 본문 줄(leading-normal)은 글자 위아래에 보이지 않는 반행간 4px이
+ * 붙어, gap으로 쌓는 자리의 글 문단은 위아래 반행간을 상쇄해야 카드 위·아래 안쪽 여백이 왼쪽과 같아진다.
+ * 제목(leading-tight)은 2px. 면·선이 있는 문단(data-kind)과 잘리는 문단(truncate — 상자가 보이는 끝)은 뺀다.
+ */
+@utility ink-trim {
+  & > p:not([data-kind], .truncate) {
+    margin-block: calc(var(--spacing) * -1);
+  }
+  & .flex-col > p:not([data-kind], .truncate, [class*='mt-'], [class*='mb-']) {
+    margin-block: calc(var(--spacing) * -1);
+  }
+  & > :is(h2, h3).leading-tight {
+    margin-top: calc(var(--spacing) * -0.25);
+    margin-bottom: calc(var(--spacing) * -0.5);
+  }
+  & fieldset {
+    margin-top: calc(var(--spacing) * -1);
+  }
+  & .flex-col > h4 {
+    margin-block: calc(var(--spacing) * -1);
+  }
+  & > div:is(:not(.flex), .flex-col) > p:first-child:not([data-kind], .truncate, [class*='mt-']) {
+    margin-top: calc(var(--spacing) * -1);
+  }
+  &
+    > div:is(:not(.flex), .flex-col)
+    > p:last-child:not([data-kind], .truncate, [class*='mb-'], [class*='pb-']) {
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+  & > div:is(:not(.flex), .flex-col) > :is(h2, h3).leading-tight:first-child {
+    margin-top: calc(var(--spacing) * -0.25);
+  }
+}
+
+/* 숫자 칸(dt·dd)의 글 상쇄 — 네 변 여백이 같아 보이게. */
+@utility fact-trim {
+  & > :is(dt, dd):first-child {
+    margin-top: calc(var(--spacing) * -1);
+  }
+  & > dd:last-child:not(.truncate, [class*='mt-']) {
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+}
+
+/* 할 일 카드 #below 줄: 글이 카드 끝에 서면 아래 반행간을 상쇄한다. */
+@utility below-trim {
+  & > p,
+  & > div > p:only-child {
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+}
+
+/*
+ * 카드 머리줄: 오른쪽에 단추가 있어도 제목 높이를 지킨다(보이는 높이 = 제목). 단추는 글자 높이로 작게 하되,
+ * **누르는 자리는 44px을 지킨다** — 보이지 않는 가상 요소가 위아래로 10px씩 넓힌다(`views/data/ImageGrid.vue`가 음수
+ * 여백으로 같은 일을 한다).
+ */
+@utility card-head {
+  & button {
+    position: relative;
+    min-height: 0;
+    padding-block: 0;
+  }
+  & button::after {
+    content: '';
+    position: absolute;
+    /* 단추 높이가 얼마든 누르는 자리가 44px이 되도록 min-height로 채우고 가운데에 둔다 */
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, calc(var(--spacing) * 11));
+    transform: translateY(-50%);
+  }
+  & > span {
+    padding-block: 0;
+  }
+  & > :is(h2, h3).leading-tight {
+    margin-top: calc(var(--spacing) * -0.25);
+    margin-bottom: calc(var(--spacing) * -0.5);
+  }
+  & > div > :is(h2, h3).leading-tight:first-child {
+    margin-top: calc(var(--spacing) * -0.25);
+  }
+  & > div > p:last-child {
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+}
+
+/* 표 전처리의 세 묶음(결측치·스케일링·인코딩): 넓으면 세로 선으로, 좁으면 가로 선으로 가른다. 선의 위아래·양옆 간격이 같다. */
+@utility prep-groups {
+  display: grid;
+  gap: calc(var(--spacing) * 4);
+  & > * {
+    min-width: 0;
+    margin-block: 0;
+  }
+  /* 선은 묶음(fieldset)을 감싼 div의 위 테두리다 — fieldset의 위 테두리는 `<legend>` 자리를 지나 다음 묶음 제목을 관통했다.
+     첫 묶음에는 선이 없어 `ink-trim`이 fieldset에 준 위쪽 -4px(범례 반행간 상쇄)를 받쳐 줄 여백이 없다: 4px을 따로 준다. */
+  & > :first-child {
+    padding-top: calc(var(--spacing) * 0.75);
+  }
+  & > * + * {
+    border-top: 1px solid var(--color-line);
+    padding-top: calc(var(--spacing) * 4);
+  }
+  @media (width >= 64rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0;
+    & > * {
+      padding-inline: calc(var(--spacing) * 4);
+    }
+    & > :first-child {
+      padding-left: 0;
+    }
+    & > :last-child {
+      padding-right: 0;
+    }
+    & > * + * {
+      border-top: 0;
+      padding-top: calc(var(--spacing) * 0.75);
+      border-left: 1px solid var(--color-line);
+    }
+  }
+}
+
+/*
+ * 엄지 바(`StepActionBar`)의 단추 줄: 한 줄에 같은 폭으로 늘어난다. 단추도 상태·진행도 없으면 바 전체가
+ * 서지 않는다. **단추가 없어도 상태·진행 줄(`[data-bar-below]`)이 차 있으면 바는 남는다** — 진행을 보이는
+ * 것이 바의 몫이다.
+ */
+@utility thumb-bar {
+  &:not(:has([data-slot-holder]:not(:empty))) {
+    display: none;
+  }
+}
+@utility thumb-actions {
+  & > *,
+  & > [data-slot-holder] > * {
+    flex-grow: 1;
+    flex-basis: calc(var(--spacing) * 36);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 붙는 막대가 하단 셸 바와 엄지 바(`--thumb-bar-h`, `StepActionBar`가 잰다) 위에 붙는다. 엄지 바가 없으면 0이다. */
+@utility stick-above-thumb {
+  bottom: calc(var(--shell-bottom) + var(--thumb-bar-h, 0px) + 1rem);
+}
+
+/* 잠긴 단추의 점선(`AppButton`). 선 모양 변수까지 바꿔 `border`와의 순서에 안 걸린다. */
+@utility lock-outline {
+  --tw-border-style: dashed;
+  border-style: dashed;
+}
+
+/* 이름표와 값 두 칸(dl): 이름표는 내용 폭, 값은 남는 폭. */
+@utility grid-label-value {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* 중요도 줄: 열 이름 · 막대 · 값. */
+@utility grid-importance {
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 3.5rem;
 }

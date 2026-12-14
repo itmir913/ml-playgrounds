@@ -1,0 +1,2 @@
+        <p v-if="running" data-kind="lock-line" class="flex items-center gap-2 rounded-panel border border-dashed border-line-strong bg-surface-sunken px-3 py-2 font-bold text-ink-soft">🔒 {{ t('stages.TRAINING') }} — {{ t('train.progress', { completed: 0, total: trainable }, trainable) }}</p>
+        <div class="flex flex-col gap-4" :inert="running">

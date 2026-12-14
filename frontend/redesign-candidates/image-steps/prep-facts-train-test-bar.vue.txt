@@ -1,0 +1,15 @@
+const testCount = computed(() => (state.value === 'holdout' ? Math.round((photos * ratio.value) / 100) : state.value === 'clustering' ? 0 : testPhotos))
+const trainCount = computed(() => (state.value === 'holdout' ? photos - testCount.value : photos))
+<!-- … template #facts … -->
+        <!-- 글 대신 그림: 훈련/테스트로 나뉜 막대 -->
+        <div data-kind="fact" :class="fact" class="col-span-2">
+          <dt class="text-ink-soft">{{ t('preprocess.testDataTitle') }}</dt>
+          <dd class="mt-2 flex h-6 overflow-hidden rounded-field" aria-hidden="true">
+            <span class="bg-chart-2" :style="{ flex: trainCount }" />
+            <span v-if="testCount" class="bg-chart-5" :style="{ flex: testCount }" />
+          </dd>
+          <dd class="mt-2 -mb-1 flex justify-between tabular-nums">
+            <span>{{ t('meta.image.countUnit', trainCount) }}</span>
+            <span v-if="testCount">{{ t('meta.image.countUnit', testCount) }}</span>
+          </dd>
+        </div>

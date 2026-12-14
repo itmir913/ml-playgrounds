@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   currentTask,
+  currentTaskNumber,
   DERIVED_FACTS,
   FIRST_STEP,
   isStepId,
@@ -324,6 +325,30 @@ describe('지금 할 일', () => {
       key: 'taskTypeChosen',
       labelKey: 'tasks.taskTypeChosen',
     })
+  })
+
+  it('지금 할 일의 번호는 모든 사실 조합에서 전체 목록 안에서 찾아진다 - 못 찾아 1로 둘러대지 않는다', () => {
+    const keys = Object.keys(NO_FACTS) as FactKey[]
+    for (const taskType of [undefined, ...TASK_TYPES]) {
+      for (const dataType of [undefined, 'tabular', 'image'] as const) {
+        for (let bits = 0; bits < 2 ** keys.length; bits += 1) {
+          const combo = facts(
+            Object.fromEntries(keys.map((key, i) => [key, (bits >> i) % 2 === 1])),
+          )
+          const number = currentTaskNumber(combo, taskType, dataType)
+          const current = currentTask(combo, taskType, dataType)
+          if (current === null) {
+            expect(number).toBeNull()
+          } else {
+            const all = STEP_IDS.flatMap((step) => stepTasks(step, combo, taskType, dataType))
+            expect(number, `${String(taskType)}/${String(dataType)}/${String(bits)}`).toBe(
+              all.findIndex((task) => task.key === current.key) + 1,
+            )
+            expect(number).toBeGreaterThanOrEqual(1)
+          }
+        }
+      }
+    }
   })
 
   it('잠긴 단계의 할 일은 고르지 않는다', () => {

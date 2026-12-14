@@ -11,6 +11,18 @@
             "statusMessage": "힙독 확인"
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/lint-before-commit.mjs"],
+            "timeout": 300,
+            "statusMessage": "커밋 전 lint"
+          }
+        ]
       }
     ]
   }

@@ -1,0 +1,69 @@
+              <template v-for="c in columns" :key="c.name">
+              <tr class="border-t border-line align-top" :class="target === c.name ? 'bg-brand-soft' : ''">
+                <td v-if="usesTargetNow" class="px-3 py-2">
+                  <label class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
+                    <input type="radio" name="mock-target" class="size-4 accent-brand" :checked="roles[c.name] === 'target'" :aria-label="c.name" @change="setRole(c.name, 'target')" />
+                  </label>
+                </td>
+                <td class="px-3 py-2">
+                  <span v-if="featureLock(c)" class="flex items-center gap-1 whitespace-nowrap text-ink-soft" :title="featureLock(c)!">🔒 {{ featureLock(c) }}</span>
+                  <label v-else class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
+                    <input type="checkbox" class="size-4 accent-brand" :checked="roles[c.name] === 'feature'" :aria-label="c.name" @change="setRole(c.name, ($event.target as HTMLInputElement).checked ? 'feature' : 'none')" />
+                  </label>
+                </td>
+                <td class="w-full min-w-60 px-3 py-2">
+                  <span class="block font-bold">{{ c.name }}</span>
+                </td>
+                <td class="px-3 py-2 whitespace-nowrap">{{ t(`columnKind.${c.kind}`) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap" :class="c.missing ? 'font-bold text-caution' : ''">{{ c.missing }}</td>
+                <td class="px-3 py-2 whitespace-nowrap">{{ c.unique }}</td>
+                <td class="px-3 py-2 whitespace-nowrap text-ink-soft">
+                  <span v-for="line in effectLines(c)" :key="line" class="block">{{ line }}</span>
+                  <span v-if="overridden.has(c.name)" class="block font-bold text-brand">{{ t('preprocess.tabular.columnOverrides') }}</span>
+                  <AppButton v-if="roles[c.name] === 'feature' && c.kind === 'categorical'" class="mt-1" variant="secondary" @click="openEncoding(c.name)">{{ t('preprocess.tabular.changeEncoding') }}</AppButton>
+                </td>
+              </tr>
+              <!-- 행에 붙는 경고는 그 행 바로 아래 한 줄, 표 전체 폭(소유자). 위 행과 한 묶음: 사이 선 없음, 같은 배경, 칸 안쪽 여백에서 시작 -->
+              <tr v-if="noteOf(c)" :class="target === c.name ? 'bg-brand-soft' : ''">
+                <td :colspan="usesTargetNow ? 7 : 6" class="px-3 pb-2" :class="noteOf(c)!.tone">{{ noteOf(c)!.text }}</td>
+              </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+<!-- 좁은 폭 카드 목록 -->
+        <!-- 좁은 폭: 열 하나 = 카드 하나. 이름표의 (i)는 카드 안 같은 이름표 옆에 -->
+        <div class="flex flex-col gap-3 md:hidden">
+          <article
+            v-for="c in columns"
+            :key="c.name"
+            data-kind="choice" :class="[choice, target === c.name ? on : 'border-line']"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate font-bold">{{ c.name }}</span>
+              <span class="flex items-center gap-1"><AppBadge>{{ t(`columnKind.${c.kind}`) }}</AppBadge><TermPopover :title="t('data.tabular.kind')" :body="t('columnHelp.kind')" /></span>
+            </div>
+            <p v-if="noteOf(c)" :class="noteOf(c)!.tone">{{ noteOf(c)!.text }}</p>
+            <div class="-my-2.5 flex flex-wrap items-center gap-x-5 gap-y-1">
+              <label v-if="usesTargetNow" class="flex min-h-11 items-center gap-2">
+                <input type="radio" name="mock-target-card" class="size-4 accent-brand" :checked="roles[c.name] === 'target'" @change="setRole(c.name, 'target')" />
+                <TermPopover :title="t('preprocess.tabular.roleTarget')" :body="t('columnHelp.target')" />
+              </label>
+              <span v-if="featureLock(c)" class="flex min-h-11 items-center gap-1 text-ink-soft">🔒 {{ t('preprocess.tabular.roleFeature') }} ({{ featureLock(c) }})</span>
+              <label v-else class="flex min-h-11 items-center gap-2">
+                <input type="checkbox" class="size-4 accent-brand" :checked="roles[c.name] === 'feature'" @change="setRole(c.name, ($event.target as HTMLInputElement).checked ? 'feature' : 'none')" />
+                <TermPopover :title="t('preprocess.tabular.roleFeature')" :body="t('columnHelp.feature')" />
+              </label>
+            </div>
+            <dl class="-my-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 tabular-nums">
+              <dt><TermPopover :title="t('data.tabular.missing')" :body="t('columnHelp.missing')" /></dt><dd class="text-right font-bold" :class="c.missing ? 'text-caution' : ''">{{ c.missing }}</dd>
+              <dt><TermPopover :title="t('data.tabular.unique')" :body="t('columnHelp.unique')" /></dt><dd class="text-right font-bold">{{ c.unique }}</dd>
+              <dt class="col-span-2"><TermPopover :title="t('preprocess.tabular.effect')" :body="t('columnHelp.effect')" /></dt><dd class="col-span-2 font-bold"><span v-for="line in effectLines(c)" :key="line" class="block">{{ line }}</span><span v-if="!effectLines(c).length" class="text-ink-soft">—</span></dd>
+            </dl>
+            <div v-if="roles[c.name] === 'feature' && c.kind === 'categorical'" class="flex items-center justify-between gap-2 rounded-field bg-surface-sunken px-2 py-1">
+              <span v-if="overridden.has(c.name)" class="font-bold text-brand">{{ t('preprocess.tabular.columnOverrides') }}</span>
+              <AppButton variant="secondary" class="ml-auto" @click="openEncoding(c.name)">{{ t('preprocess.tabular.changeEncoding') }}</AppButton>
+            </div>
+          </article>
+        </div>

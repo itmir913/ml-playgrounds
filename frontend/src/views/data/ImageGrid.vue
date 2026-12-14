@@ -114,14 +114,14 @@ const shown = computed(() =>
     올린다"). `stop`이 없으면 판의 드롭까지 함께 터져 같은 사진이 두 번 들어온다.
   -->
   <section
-    class="flex flex-col gap-2 rounded-panel border bg-surface p-4 transition-colors"
+    class="flex flex-col gap-4 rounded-card border bg-surface p-4 shadow-card transition-colors ink-trim sm:p-5"
     :class="hovering ? 'border-brand bg-brand-soft' : 'border-line'"
     @dragover.prevent.stop="hovering = true"
     @dragleave.stop="hovering = false"
     @drop.prevent.stop="onDrop"
   >
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <h3 class="min-w-0 truncate font-bold text-ink">{{ props.label }}</h3>
+      <h3 class="min-w-0 truncate text-xl leading-tight font-bold text-ink">{{ props.label }}</h3>
       <AppBadge>{{ t('meta.image.count', props.entries.length) }}</AppBadge>
 
       <!--

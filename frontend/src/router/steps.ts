@@ -459,6 +459,27 @@ export function currentTask(
 }
 
 /**
+ * 지금 할 일이 프로젝트 전체 할 일(`stepTasks`를 단계 순서로 이은 것) 중 몇 번째인가 — 1부터. 할 일이 없으면 null.
+ *
+ * **못 찾는 일은 없어야 한다** — `currentTask`가 고르는 줄은 `stepTasks`의 줄이기 때문이다. 어긋나면 조용히 1을
+ * 돌려주지 않고 던진다(`tests/steps.spec.ts`가 모든 사실 조합에서 이 불변식을 문다).
+ */
+export function currentTaskNumber(
+  facts: ProjectFacts,
+  taskType?: TaskType | undefined,
+  dataType?: DataType | undefined,
+): number | null {
+  const current = currentTask(facts, taskType, dataType)
+  if (current === null) return null
+  const all = STEP_IDS.flatMap((step) => stepTasks(step, facts, taskType, dataType))
+  const index = all.findIndex((task) => task.key === current.key)
+  if (index < 0) {
+    throw new Error(`The current task "${current.key}" is not in the task list.`)
+  }
+  return index + 1
+}
+
+/**
  * 요청한 단계가 잠겨 있으면 **그 앞에서 가장 가까운 열린 단계**를 돌려준다.
  *
  * 프로젝트 목록으로 쫓아내지 않는 이유는, 학생이 주소를 직접 치는 경우보다 **아직

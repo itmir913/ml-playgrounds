@@ -31,5 +31,6 @@
 
 @import './theme.css';
 @import './dark.css';
+@import './glass.css';
 @import './utilities.css';
 @import './base.css';

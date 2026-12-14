@@ -1,0 +1,19 @@
+          <header class="flex flex-wrap items-center gap-2 [&_button]:min-h-0 [&_button]:py-0 [&>span]:py-0">
+            <h3 :class="[cardTitle, 'min-w-0 truncate']">{{ c.name }}</h3>
+            <AppBadge>{{ t('meta.image.count', c.count) }}</AppBadge>
+            <div class="ml-auto flex flex-wrap gap-1">
+              <!-- ImageSourceMenu — 누른 칸에서 여는 팝오버, 판의 [사진 추가]와 같은 메뉴 -->
+              <AppPopover>
+                <template #trigger><AppButton variant="ghost">{{ t('data.image.addHere') }}</AppButton></template>
+                <template #default="{ close }">
+                  <div class="flex flex-col gap-2">
+                    <AppButton v-for="s in sources" :key="s.id" :variant="s.variant" @click="close(); chooseSource(s.id)">{{ s.label }}</AppButton>
+                  </div>
+                </template>
+              </AppPopover>
+              <AppButton v-if="c.count > 0" variant="ghost" @click="pickAll(c.name, c.count)">{{ everyPicked(c.name, c.count) ? t('common.clearAll') : t('common.selectAll') }}</AppButton>
+              <template v-if="!('unlabeled' in c)">
+                <AppButton variant="ghost" @click="nameTried = false; naming = { mode: 'rename', value: c.name }">{{ t('data.image.rename') }}</AppButton>
+                <AppButton variant="ghost" @click="removing = { name: c.name, test: 0 }">{{ t('data.image.removeCategory') }}</AppButton>
+              </template>
+            </div>

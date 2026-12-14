@@ -12,7 +12,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '@/composables/useFormat'
 
-import AppBadge from '@/components/AppBadge.vue'
+import StepFact from '@/components/StepFact.vue'
 import { readDataset } from '@/project/dataset'
 import { useProjectStore } from '@/stores/project'
 
@@ -26,17 +26,9 @@ const dataset = computed(() => readDataset(project.file))
 
 <template>
   <template v-if="dataset">
-    <div class="flex items-baseline gap-1.5">
-      <dt>
-        <AppBadge>{{ t('meta.tabular.rows') }}</AppBadge>
-      </dt>
-      <dd class="font-bold tabular-nums text-ink">{{ format.count(dataset.rows.length) }}</dd>
-    </div>
-    <div class="flex items-baseline gap-1.5">
-      <dt>
-        <AppBadge>{{ t('meta.tabular.columns') }}</AppBadge>
-      </dt>
-      <dd class="font-bold tabular-nums text-ink">{{ format.count(dataset.columns.length) }}</dd>
-    </div>
+    <StepFact :label="t('meta.tabular.rows')">{{ format.count(dataset.rows.length) }}</StepFact>
+    <StepFact :label="t('meta.tabular.columns')">{{
+      format.count(dataset.columns.length)
+    }}</StepFact>
   </template>
 </template>

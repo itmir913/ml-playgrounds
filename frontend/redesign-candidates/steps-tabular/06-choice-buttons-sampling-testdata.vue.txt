@@ -1,0 +1,30 @@
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-2 font-bold">{{ t('preprocess.tabular.sampleTitle') }}</legend>
+            <p class="text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
+            <button type="button" data-kind="choice" :class="[choice, amount === 'all' ? on : off]" @click="amount = 'all'">
+              <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
+              <span class="text-ink-soft">{{ t('preprocess.tabular.sampleAllNote') }}</span>
+            </button>
+            <!-- 실제 `samplingLock`(lockFor('sampling')): 타깃을 쓰는 유형에서 타깃을 고르기 전에만 잠긴다. 이유는 잠겼을 때만 -->
+            <button
+              type="button"
+              :disabled="isLocked(samplingLock)"
+              data-kind="choice" :class="[choice, isLocked(samplingLock) ? locked : amount === 'sample' ? on : off]"
+              @click="amount = 'sample'"
+            >
+              <span class="font-bold">{{ isLocked(samplingLock) ? '🔒 ' : '' }}{{ t('preprocess.tabular.samplePart') }}</span>
+              <span class="text-ink-soft">{{ t('preprocess.tabular.samplePartNote') }}</span>
+            </button>
+            <p v-if="isLocked(samplingLock)" class="text-caution">{{ t('preprocess.tabular.sampleNeedsTarget') }}</p>
+
+            <template v-if="splitsNow">
+              <button type="button" data-kind="choice" :class="[choice, testMode === 'split' ? on : off]" @click="chooseHoldout">
+                <span class="font-bold">{{ t('preprocess.testDataHoldout') }}</span>
+                <span class="text-ink-soft">{{ t('preprocess.tabular.testDataHoldoutNote') }}</span>
+              </button>
+
+              <button type="button" data-kind="choice" :class="[choice, testMode === 'file' ? on : off]" @click="testMode = 'file'">
+                <span class="font-bold">{{ t('preprocess.tabular.testDataProvided') }}</span>
+                <span class="text-ink-soft">{{ t('preprocess.tabular.testDataProvidedNote') }}</span>
+              </button>
+              <p v-if="!target" class="text-caution">{{ t('preprocess.tabular.testDataNeedsTarget') }}</p>

@@ -20,14 +20,14 @@ import { useI18n } from 'vue-i18n'
 
 import { dataKindFor, stepTextKey } from '@/data/kinds'
 
-import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppField from '@/components/AppField.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
-import StepChecklist from '@/components/StepChecklist.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { canonicalizeImages } from '@/data/image/client'
 import type { PickImages } from '@/data/image/sources'
@@ -695,34 +695,11 @@ async function commitRemoveCategory(): Promise<void> {
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)">
-      <template #context>
-        <template v-if="entries.length > 0">
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.image.photos') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ t('meta.image.countUnit', entries.length) }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.image.categories') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ t('meta.countUnit', categories.length) }}
-            </dd>
-          </div>
-        </template>
-      </template>
-    </StepHeader>
-
-    <StepChecklist step="data" />
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
 
     <!--
-      **전체에 걸리는 동작은 (`md` 이상에서) 위에 붙어 따라온다** (§8.13.1 "동작 바는 화면들이 함께
-      쓴다"). 표 경로·학습·예측과 같은 컴포넌트다.
+      **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께 쓴다"). 표 경로·학습·예측과
+      같은 컴포넌트다.
 
       **판 전체의 동작이 여기 모인다** (§8.9). 머리에 있던 [사진 추가]가 내려와, 범주 카드의
       [여기에 사진 추가](그 범주로 들어간다)와 자리로 구별된다. 빈 상태와 같은 순서,
@@ -733,51 +710,15 @@ async function commitRemoveCategory(): Promise<void> {
       감싼 겹을 벗기는 판정은 구조만으로 답이 없는 자리이고, 이 줄이 그것을 시끄럽게
       만든다 — 표 경로가 시트와 머리글을 바에서 확인시키는 것과 같다.
 
-      **아무것도 없을 때는 안 뜬다.** 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
+      **아무것도 없을 때는 단추가 안 선다** (카드만 선다). 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
     -->
-    <StepActionBar v-if="pending || entries.length > 0 || categories.length > 0">
-      <template v-if="shownBatch">
-        <span class="font-bold">{{ t('data.image.readTitle', shownBatch.length) }}</span>
-        <!--
-          **판에 선 것과 도는 것이 갈리면 따로 말한다** (§8.10.4, R22 C-1). 굽는 동안
-          새로 놓은 묶음은 이 줄이 되고, 위의 요약과 오른쪽 [취소]는 **도는 묶음**의
-          것이다. 한 수만 보이면 학생은 [취소]가 방금 놓은 것을 물릴 줄 안다.
-        -->
-        <span v-if="waiting" class="text-ink-soft">
-          {{ t('data.image.readWaiting', waiting.length) }}
-        </span>
-        <ul class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
-            <span class="max-w-40 truncate font-bold text-ink-soft" :title="labelOf(one.category)">
-              {{ labelOf(one.category) }}
-            </span>
-            <!--
-              **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
-              모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
-            -->
-            <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
-          </li>
-        </ul>
-      </template>
-
-      <template v-else>
-        <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
-          {{ t('data.image.newCategory') }}
-        </AppButton>
-        <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->
-        <ImageSourceMenu
-          :label="t('data.image.add')"
-          :context="sources"
-          :pick="pickUnlabeled"
-          :lock="busyLock"
-        />
-      </template>
-
+    <StepActionBar step="data">
+      <!--
+        **단추는 한 사슬이다.** 읽은 묶음이 서 있으면 [취소]·[이 사진 사용]이고, 아니면 [범주 만들기]·[사진 추가]다
+        — 둘이 한꺼번에 서지 않는다. main의 바깥 조건(`pending || entries || categories`)과 `shownBatch`를 한 사슬로 합쳤다.
+      -->
       <template #end>
-        <template v-if="shownBatch">
-          <span v-if="progress" class="tabular-nums text-ink-soft">
-            {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
-          </span>
+        <template v-if="shownBatch && (pending || entries.length > 0 || categories.length > 0)">
           <!--
             **이름은 하나다.** 굽는 중에는 이 단추가 도는 준비를 끊고 아닐 때는 확인 판을
             접지만, 그 차이를 **단추 이름으로 말하지 않는다** — 상태에 따라 글자가 바뀌는
@@ -789,12 +730,66 @@ async function commitRemoveCategory(): Promise<void> {
           </AppButton>
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
         </template>
+        <template v-else-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
+          <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
+            {{ t('data.image.newCategory') }}
+          </AppButton>
+          <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->
+          <ImageSourceMenu
+            :label="t('data.image.add')"
+            :context="sources"
+            :pick="pickUnlabeled"
+            :lock="busyLock"
+          />
+        </template>
+      </template>
+
+      <!-- 읽은 묶음의 요약과 굽기 진행 — 상태 자리다. 좁은 폭에서는 엄지 바의 단추 아래 행이다. -->
+      <template v-if="shownBatch" #below>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="font-bold">{{ t('data.image.readTitle', shownBatch.length) }}</span>
+          <!--
+            **판에 선 것과 도는 것이 갈리면 따로 말한다** (§8.10.4, R22 C-1). 굽는 동안
+            새로 놓은 묶음은 이 줄이 되고, 위의 요약과 오른쪽 [취소]는 **도는 묶음**의
+            것이다. 한 수만 보이면 학생은 [취소]가 방금 놓은 것을 물릴 줄 안다.
+          -->
+          <span v-if="waiting" class="text-ink-soft">
+            {{ t('data.image.readWaiting', waiting.length) }}
+          </span>
+          <span v-if="progress" class="tabular-nums text-ink-soft">
+            {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
+          </span>
+        </div>
       </template>
     </StepActionBar>
 
+    <!-- 범주별 개수는 본문의 몫이다 — 엄지 바에는 상태·진행 한 줄까지만 선다. -->
+    <ul v-if="shownBatch" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
+        <span class="max-w-40 truncate font-bold text-ink-soft" :title="labelOf(one.category)">
+          {{ labelOf(one.category) }}
+        </span>
+        <!--
+          **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
+          모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
+        -->
+        <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
+      </li>
+    </ul>
+
+    <!-- 한눈 요약 — 사진 수, 범주 수(이전의 머리 맥락). 범주별 막대는 두지 않는다(범주 수에 따라 늘어난다). -->
+    <StepFacts v-if="entries.length > 0">
+      <StepFact :label="t('meta.image.photos')">
+        {{ t('meta.image.countUnit', entries.length) }}
+      </StepFact>
+      <StepFact :label="t('meta.image.categories')">
+        {{ t('meta.countUnit', categories.length) }}
+      </StepFact>
+    </StepFacts>
+
     <div
       v-if="entries.length === 0 && categories.length === 0"
-      class="grid min-h-96 flex-1 place-items-center rounded-panel border-2 border-dashed transition-colors"
+      class="grid min-h-96 flex-1 place-items-center rounded-card border-2 border-dashed transition-colors"
       :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
     >
       <!--
@@ -892,7 +887,7 @@ async function commitRemoveCategory(): Promise<void> {
     -->
     <div
       v-if="selected.size > 0"
-      class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-shell"
+      class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-thumb"
     >
       <span class="font-bold">{{ t('data.image.selected', selected.size) }}</span>
       <!--

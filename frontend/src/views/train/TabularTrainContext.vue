@@ -11,7 +11,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import AppBadge from '@/components/AppBadge.vue'
+import StepFact from '@/components/StepFact.vue'
 import { columnPlan } from '@/ml/selection'
 import { plannedColumnsOf } from '@/ml/plan-cache'
 import { readDataset } from '@/project/dataset'
@@ -46,20 +46,13 @@ const usableFeatures = computed(() => {
 </script>
 
 <template>
-  <div class="flex items-baseline gap-1.5">
-    <dt>
-      <AppBadge>{{ t('meta.tabular.target') }}</AppBadge>
-    </dt>
-    <dd class="max-w-48 truncate font-bold text-ink">
-      {{ data?.target ?? t('meta.none') }}
-    </dd>
-  </div>
-  <div class="flex items-baseline gap-1.5">
-    <dt>
-      <!-- **프로젝트 요약과 다른 수다.** 저기는 고른 수, 여기는 학습에 들어가는 수라
-           같은 이름표를 쓰면 학생은 하나가 어디로 갔는지 알 수 없다 (V11 R5 B-5). -->
-      <AppBadge>{{ t('meta.tabular.usableFeatures') }}</AppBadge>
-    </dt>
-    <dd class="font-bold tabular-nums text-ink">{{ t('meta.countUnit', usableFeatures) }}</dd>
-  </div>
+  <!-- 값이 길면 잘리고, 잘린 값은 `title`이 온전히 말한다(`StepFact`). -->
+  <StepFact :label="t('meta.tabular.target')" :title="data?.target ?? t('meta.none')">
+    {{ data?.target ?? t('meta.none') }}
+  </StepFact>
+  <!-- **프로젝트 요약과 다른 수다.** 저기는 고른 수, 여기는 학습에 들어가는 수라
+       같은 이름표를 쓰면 학생은 하나가 어디로 갔는지 알 수 없다 (V11 R5 B-5). -->
+  <StepFact :label="t('meta.tabular.usableFeatures')">{{
+    t('meta.countUnit', usableFeatures)
+  }}</StepFact>
 </template>

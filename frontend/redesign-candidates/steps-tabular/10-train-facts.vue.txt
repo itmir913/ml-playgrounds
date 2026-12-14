@@ -1,0 +1,6 @@
+      <template #facts>
+        <div v-if="usesTargetNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.target') }}</dt><dd :class="factValue" class="truncate">{{ target ?? t('meta.none') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.usableFeatures') }}</dt><dd :class="factValue">{{ t('meta.countUnit', featureCount) }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.taskTitle') }}</dt><dd :class="factValue">{{ taskType ? t(`flow.task.${taskType}`) : t('meta.none') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('train.chosenTitle') }}</dt><dd :class="factValue">{{ t('meta.countUnit', added.length) }}</dd></div>
+      </template>

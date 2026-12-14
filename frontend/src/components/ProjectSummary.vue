@@ -18,6 +18,7 @@ import { useFormat } from '@/composables/useFormat'
 import { dataKindFor } from '@/data/kinds'
 import { needsSizeWarning } from '@/project/file-size'
 import { PROJECT_FILE_WARN_BYTES } from '@/limits'
+import { runCountOf } from '@/project/facts'
 import type { ProjectFile } from '@/project/format'
 import { totalBytes } from '@/project/storage'
 
@@ -50,7 +51,6 @@ const info = computed(() => {
   const file = props.file
   const { manifest, settings, runs } = file.document
 
-  const allRuns = runs.experiments.flatMap((experiment) => experiment.runs)
   return {
     manifest,
     /**
@@ -69,7 +69,7 @@ const info = computed(() => {
      * 같은 판단이다).
      */
     algorithms: settings.selectedAlgorithms.map((one) => t(`algorithms.${one.algorithm}`)),
-    runs: allRuns.length,
+    runs: runCountOf(runs.experiments),
   }
 })
 </script>

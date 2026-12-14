@@ -1,0 +1,52 @@
+<script setup lang="ts">
+/**
+ * 목업 — 예측 필터 (#52). 앱 코드가 아니다. 실제 views/predict/PredictFilters.vue처럼 실험·알고리즘 두 축,
+ * 칩 토글, 축마다 전체 선택/해제, 보이는 모델 수. 표·이미지 두 경로(PredictMockup)가 **이 한 부품**을 쓴다.
+ */
+import { useI18n } from 'vue-i18n'
+
+import AppButton from '@/components/AppButton.vue'
+import { cardTitle, panel } from './looks'
+
+defineProps<{
+  experiments: readonly number[]
+  algorithms: readonly string[]
+  /** 보이는 모델 수 문장(실제 `predict.filterCount`). */
+  count: string
+}>()
+const onExp = defineModel<Set<number>>('onExp', { required: true })
+const onAlg = defineModel<Set<string>>('onAlg', { required: true })
+
+const { t } = useI18n()
+
+function flip<T>(s: Set<T>, v: T): Set<T> {
+  const n = new Set(s)
+  if (n.has(v)) n.delete(v)
+  else n.add(v)
+  return n
+}
+// 칩·[전체 해제]·제목이 한 줄에서 같은 높이(min-h-11.5 = AppButton)로 서고 줄마다 세로 가운데 — 줄바꿈돼도 각 줄이 따로 가운데(소유자)
+const chip = 'min-h-11.5 rounded-field border px-3 font-medium'
+</script>
+
+<template>
+  <section data-kind="panel" :class="panel">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h3 :class="[cardTitle, '-my-0.5 text-ink-soft']">{{ t('predict.filterExperiments') }}</h3>
+      <p class="-my-1 tabular-nums text-ink-soft">{{ count }}</p>
+      <AppButton variant="ghost" @click="onExp = onExp.size === experiments.length ? new Set() : new Set(experiments)">{{ onExp.size === experiments.length ? t('common.clearAll') : t('common.selectAll') }}</AppButton>
+      <!-- 좁은 화면은 칩을 제목 아래 줄로, md~ 는 제목과 한 줄(소유자 결정) -->
+      <div class="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 md:contents">
+        <button v-for="e in experiments" :key="e" type="button" :aria-pressed="onExp.has(e)" :class="[chip, onExp.has(e) ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-soft']" @click="onExp = flip(onExp, e)">{{ t('results.experimentName', { index: e }) }}</button>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-dashed border-line-strong pt-3">
+      <h3 :class="[cardTitle, 'text-ink-soft']">{{ t('predict.filterAlgorithms') }}</h3>
+      <AppButton variant="ghost" @click="onAlg = onAlg.size === algorithms.length ? new Set() : new Set(algorithms)">{{ onAlg.size === algorithms.length ? t('common.clearAll') : t('common.selectAll') }}</AppButton>
+      <!-- 좁은 화면은 칩을 제목 아래 줄로, md~ 는 제목과 한 줄(소유자 결정) -->
+      <div class="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 md:contents">
+        <button v-for="a in algorithms" :key="a" type="button" :aria-pressed="onAlg.has(a)" :class="[chip, onAlg.has(a) ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-soft']" @click="onAlg = flip(onAlg, a)">{{ t(`algorithms.${a}`) }}</button>
+      </div>
+    </div>
+  </section>
+</template>

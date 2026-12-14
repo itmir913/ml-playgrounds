@@ -1,0 +1,54 @@
+# Allowed wiring failures (#52, decision 123). One failure message per line, then `  # reason`.
+[data] handlers missing (1->0): click=naming = {mode: 'create', from: '', value: ''} [if:pending || entries.length > 0 || categories.length > 0 > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=cancelBaking [if:pending || entries.length > 0 || categories.length > 0 > if:shownBatch]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=fileInput?.click() [if:saved || opened > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=opened = null [if:saved || opened > if:opened]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] models missing (1->0): modelValue=sheetName [if:saved || opened > if:opened > if:opened.document.sheetNames.length > 1]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] models missing (1->0): modelValue=hasHeader [if:saved || opened > if:opened]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): if=pending || entries.length > 0 || categories.length > 0  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (2->1): if=shownBatch  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): else [if:pending || entries.length > 0 || categories.length > 0 > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): if=saved || opened  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): else [if:saved || opened > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.fileName')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.tabular.rows')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.tabular.columns')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.encoding')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.inspector')  # the panel title now goes through AppPanel title prop (stage 3), same t() key
+[data] interps missing (1->0): t('data.tabular.previewTitle')  # the panel title now goes through AppPanel title prop (stage 3), same t() key
+[preprocess] conds missing (3->2): if=facts  # the fit note moved from the summary card to the cleaning card title (mockup); it still shows when the plan stands
+[preprocess] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (2->1): t('meta.tabular.rows')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (1->0): t('meta.tabular.columns')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[train] interps missing (1->0): props.chosen.length === 0 ? t('train.noModelChosen') : t('train.modelSummary', props.chosen.length)  # the chosen-models card (stage 4, mockup) shows the same two keys in two places: the count beside the title when there are models, the empty sentence below the title when there are none; same keys, same condition
+[train] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.tabular.target')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.tabular.usableFeatures')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[results] interps missing (1->0): t('results.experiment')  # the fact now goes through StepFact label prop (stage 5), same t() key; the count moved from the header badge to the number cells, and the value is still the same experimentCount
+[data] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[inspect] conds missing (1->0): if=description !== undefined  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[inspect] conds missing (1->0): if=$slots.footer  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[inspect] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[inspect] interps missing (1->0): description  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[inspect] interps missing (1->0): t('inspect.submissions')  # the fact now goes through StepFact label prop (stage 6), same t() key and same value
+[inspect] interps missing (1->0): t('results.experimentTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
+[inspect] interps missing (1->0): t('portfolio.orphanTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
+[portfolio] conds missing (2->1): if=description !== undefined  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[portfolio] conds missing (1->0): if=$slots.footer  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[portfolio] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[portfolio] interps missing (2->1): description  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
+[portfolio] interps missing (1->0): t('portfolio.orphanTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
+[predict] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[preprocess] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[projecthome] handlers missing (1->0): click=go(entry.step) [for:(entry, index) in steps > if:entry.unlocked]  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
+[projecthome] props missing (2->1): component:size=20  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
+[projecthome] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[projecthome] conds missing (1->0): for=(entry, index) in steps  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
+[projecthome] conds missing (1->0): else [for:(entry, index) in steps > else]  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
+[projecthome] interps missing (1->0): t('meta.title')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
+[results] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[train] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted

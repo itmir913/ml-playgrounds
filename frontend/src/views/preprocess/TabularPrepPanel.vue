@@ -27,6 +27,7 @@ import TermPopover from '@/components/TermPopover.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { useRadioGroupGuard } from '@/composables/useRadioGroupGuard'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns } from '@/data/columns'
@@ -733,12 +734,15 @@ const encodingHelp = computed(() =>
     원래는 `표(3) | 설정 셋(2)`이었는데 **열이 적은 데이터에서 표 아래가 통째로 비었다** —
     교실 데이터는 열이 네댓인 경우가 흔하다.
 
+    **데이터 전처리 카드는 `lg`에서 두 칸을 다 쓴다** (#52 목업). 그 안의 세 묶음(결측치·스케일링·인코딩)이
+    세로 선으로 갈려 나란히 서는데 328px 카드에는 안 들어간다. 위 둘은 `lg`에서 반씩이다.
+
     **`lg`에서 갈린다.** 1024px에서 세 열이 각 328px인데, 그보다 좁은 데서 셋으로 쪼개면
     라디오의 설명 줄이 글자마다 접힌다. 한 열로 쌓여도 위에서 아래가 곧 실행 순서다.
   -->
   <div v-if="settings && data && plan" class="flex flex-col gap-5">
-    <section class="min-w-0 rounded-panel border border-line bg-surface p-4">
-      <h2 class="font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
+    <AppPanel flow class="min-w-0">
+      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
       <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.columnsLead') }}</p>
 
       <div class="mt-3">
@@ -773,11 +777,11 @@ const encodingHelp = computed(() =>
       <p v-if="trainRowUsage" class="mt-1 text-caution">
         {{ t('preprocess.tabular.rowsUsable', trainRowUsage) }}
       </p>
-    </section>
+    </AppPanel>
 
-    <div class="grid gap-5 lg:grid-cols-3">
-      <section class="rounded-panel border border-line bg-surface p-4">
-        <h2 class="font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
+    <div class="grid gap-5 lg:grid-cols-2">
+      <AppPanel flow>
+        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
@@ -868,14 +872,14 @@ const encodingHelp = computed(() =>
           -->
           <slot />
         </div>
-      </section>
+      </AppPanel>
 
       <!--
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
-      <section class="rounded-panel border border-line bg-surface p-4">
-        <h2 class="font-bold">{{ t('preprocess.testDataTitle') }}</h2>
+      <AppPanel flow>
+        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
           "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다. 이미지 판이 같은 것을
@@ -1060,11 +1064,16 @@ const encodingHelp = computed(() =>
             @change="onTestPick"
           />
         </div>
-      </section>
-      <section class="rounded-panel border border-line bg-surface p-4">
-        <h2 class="font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
+      </AppPanel>
+      <AppPanel flow class="lg:col-span-2">
+        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
+        <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
+        <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
+          {{ t('preprocess.tabular.summaryFitNote') }}
+        </p>
 
-        <div class="mt-3 flex flex-col gap-4">
+        <!-- 결측치·스케일링·범주형 인코딩 묶음 사이는 옅은 구분선으로 가른다. -->
+        <div class="mt-3 prep-groups">
           <div>
             <h3 class="font-bold text-ink-soft">
               <TermPopover
@@ -1147,7 +1156,7 @@ const encodingHelp = computed(() =>
             </div>
           </div>
         </div>
-      </section>
+      </AppPanel>
       <!--
         **뽑기는 나누기 앞에 선다** (architecture.md §8.9). 실행 순서가 그렇고,
         화면을 위에서 아래로 읽으면 그 순서가 그대로 보여야 한다.

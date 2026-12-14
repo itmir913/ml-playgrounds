@@ -19,7 +19,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
-import AppCard from '@/components/AppCard.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
@@ -443,17 +443,20 @@ function remove(): void {
           **좁은 화면에서는 글자를 접고 그림만 남긴다** (§8.18). 바가 두 줄이 되면 그만큼
           아래 글 칸이 줄어든다 - 읽을 이름은 `label`이 갖는다.
         -->
-        <TemplateSourceMenu
-          compact
-          :pick-file="pickFile"
-          @pick="importMarkdown"
-          @failed="toasts.pushError"
-        />
+        <!-- 가져오기와 [문항 추가]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [미리보기]만 선다. -->
+        <template #more>
+          <TemplateSourceMenu
+            compact
+            :pick-file="pickFile"
+            @pick="importMarkdown"
+            @failed="toasts.pushError"
+          />
 
-        <AppButton variant="secondary" :label="t('portfolio.addSection')" @click="addSection">
-          <component :is="ACTION_ICONS.addSection" :size="18" aria-hidden="true" />
-          <span class="max-md:hidden">{{ t('portfolio.addSection') }}</span>
-        </AppButton>
+          <AppButton variant="secondary" :label="t('portfolio.addSection')" @click="addSection">
+            <component :is="ACTION_ICONS.addSection" :size="18" aria-hidden="true" />
+            <span class="max-md:hidden">{{ t('portfolio.addSection') }}</span>
+          </AppButton>
+        </template>
 
         <!--
           **진행은 목차가 말한다** (§8.18). 여기에도 같은 문장이 있었는데, 한 화면에서
@@ -495,7 +498,7 @@ function remove(): void {
           **좁은 화면에서는 붙박이를 풀고 맨 위에 선다** (§8.18.1). 거기서는 옆에 놓을
           자리가 없고(§8.10.1), 붙박이로 두면 그 높이만큼 글 칸이 줄어든다.
         -->
-        <div class="self-start lg:sticky lg:col-span-3 lg:stick-under-step-bar">
+        <div class="self-start lg:sticky lg:col-span-3 lg:stick-under-step-bar xl:stick-task-card">
           <SectionIndex
             :sections="sections"
             :active="active ?? undefined"
@@ -538,7 +541,7 @@ function remove(): void {
       </div>
     </template>
 
-    <AppCard v-else>
+    <AppPanel v-else>
       <AppEmpty :reason="t('portfolio.startReason')" :next="t('portfolio.startNext')">
         <AppButton size="lg" @click="startEmpty">{{ t('portfolio.startEmpty') }}</AppButton>
 
@@ -549,7 +552,7 @@ function remove(): void {
           @failed="toasts.pushError"
         />
       </AppEmpty>
-    </AppCard>
+    </AppPanel>
 
     <!-- 양식 파일을 고르는 자리. `.mlpx` 열기와 같은 관용구다. -->
     <input

@@ -54,8 +54,13 @@ async function settle(): Promise<void> {
 }
 
 function bodyRows(wrapper: VueWrapper): string[] {
-  // 검사기(`aside`)에도 표가 있다 — 미리보기 카드(`section`)의 몸통만 센다.
-  return wrapper.findAll('section tbody tr').map((row) => row.find('td').text())
+  // 검사기 판에도 표가 있다 — **제목이 미리보기인 판**의 몸통만 센다. 판이 몇 개든, 어디에 있든 같다.
+  const title = i18n.global.t('data.tabular.previewTitle')
+  const preview = wrapper
+    .findAll('section')
+    .filter((one) => one.find('h3').exists() && one.find('h3').text() === title)
+  expect(preview, 'the preview panel is found by its title, exactly once').toHaveLength(1)
+  return preview[0]!.findAll('tbody tr').map((row) => row.find('td').text())
 }
 
 function pageButton(wrapper: VueWrapper, label: string) {

@@ -18,6 +18,8 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useChartTokens } from '../src/composables/useChartTokens'
+import { contrast, over, token } from './fixtures/contrast'
+import { glassBackdrops, glassSolidTokens, glassTokens } from './fixtures/glass'
 import { CHART_COLORS } from '../src/palette'
 import { theme } from '../src/theme'
 
@@ -98,5 +100,32 @@ describe('배색을 따라간다', () => {
     const wrapper = mount(Host)
     expect(wrapper.vm.tokens.palette[0]).toBe('#202020')
     expect(wrapper.vm.tokens.softPalette[0]).toBe('#fafafa')
+  })
+})
+
+/**
+ * **그림의 색이 유리 면 위에서도 선다** (`open-decisions.md` 123). 그림은 카드 안에 서고 유리의 카드는
+ * 반투명이므로, 바탕 위에 합성한 면에서 3(WCAG 1.4.11)을 잰다. **96이 걸린 색은 이름으로 예외**다 —
+ * 흰 바탕에서 이미 못 넘는 1·2번, 그리고 반투명 면이 흰 바탕보다 조금 어두워 여기서 처음 3 아래로
+ * 가는 7번(96의 `#cc79a7`). 예외가 실제로 못 넘는지도 재서, 풀리면 목록에서 지우라고 운다.
+ */
+describe('유리 면 위의 그림 색', () => {
+  const KNOWN_96: Readonly<Record<string, readonly number[]>> = { light: [1, 2, 7], dark: [] }
+
+  it.each(['light', 'dark'] as const)('%s', (theme) => {
+    const tokens = glassTokens(theme)
+    const solid = glassSolidTokens(theme)
+    const grounds = [
+      ...glassBackdrops(theme).map((back) => over(back, tokens.surface!)),
+      solid.surface!,
+      solid['surface-sunken']!,
+    ]
+    const file = theme === 'light' ? 'theme.css' : 'dark.css'
+    const failing = [...Array(CHART_COLORS).keys()]
+      .map((at) => at + 1)
+      .filter((n) => grounds.some((ground) => contrast(token(file, `chart-${n}`), ground) < 3))
+    expect(failing, `${theme}: chart colors under 3:1 on the glass surfaces`).toEqual(
+      KNOWN_96[theme],
+    )
   })
 })

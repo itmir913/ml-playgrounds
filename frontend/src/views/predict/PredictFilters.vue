@@ -24,6 +24,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppPlainButton from '@/components/AppPlainButton.vue'
 import type { Lock } from '@/locks'
 import { isAllSelected, type FilterAxisId, type PredictFilter } from '@/ml/predict'
@@ -98,47 +99,46 @@ function chipClass(state: boolean): string {
 </script>
 
 <template>
-  <section
-    v-if="shown.length > 0"
-    class="flex flex-col gap-3 rounded-panel border border-line bg-surface p-4"
-  >
-    <!--
-      **축마다 한 줄이다.** 이름·전체 버튼·칩이 한 줄에 서면 축 둘이 넉 줄에서 두 줄로
-      준다. 줄 사이는 **점선**이다 — 두 열을 가르던 것과 같은 문법이고, 여기서도 가르는
-      것은 서로 다른 이야기다(§8.12).
-    -->
-    <div
-      v-for="(axis, index) in shown"
-      :key="axis.id"
-      class="flex flex-wrap items-center gap-x-3 gap-y-2"
-      :class="index > 0 ? 'border-t border-dashed border-line-strong pt-3' : ''"
-    >
-      <h3 class="font-bold text-ink-soft">{{ axis.label }}</h3>
-      <p v-if="index === 0" class="tabular-nums text-ink-soft">{{ props.count }}</p>
-
-      <!-- 글자 버튼이라 `ghost`다. 상하 여백을 도로 빼서 줄 높이를 안 키운다. -->
-      <AppButton
-        variant="ghost"
-        class="-mx-2 -my-2.5"
-        :lock="props.lock"
-        @click="emit('toggleAll', axis.id)"
+  <AppPanel v-if="shown.length > 0">
+    <div class="flex flex-col gap-3">
+      <!--
+        **축마다 한 줄이다.** 이름·전체 버튼·칩이 한 줄에 서면 축 둘이 넉 줄에서 두 줄로
+        준다. 줄 사이는 **점선**이다 — 두 열을 가르던 것과 같은 문법이고, 여기서도 가르는
+        것은 서로 다른 이야기다(§8.12).
+      -->
+      <div
+        v-for="(axis, index) in shown"
+        :key="axis.id"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2"
+        :class="index > 0 ? 'border-t border-dashed border-line-strong pt-3' : ''"
       >
-        {{ allOn(axis) ? t('common.clearAll') : t('common.selectAll') }}
-      </AppButton>
+        <h3 class="font-bold text-ink-soft">{{ axis.label }}</h3>
+        <p v-if="index === 0" class="tabular-nums text-ink-soft">{{ props.count }}</p>
 
-      <div class="flex flex-wrap gap-1.5">
-        <AppPlainButton
-          v-for="option in axis.options"
-          :key="option.id"
+        <!-- 글자 버튼이라 `ghost`다. 상하 여백을 도로 빼서 줄 높이를 안 키운다. -->
+        <AppButton
+          variant="ghost"
+          class="-mx-2 -my-2.5"
           :lock="props.lock"
-          :aria-pressed="on(axis, option.id)"
-          class="rounded-field border px-3 py-1.5 font-medium transition-colors"
-          :class="chipClass(on(axis, option.id))"
-          @click="emit('toggle', axis.id, option.id)"
+          @click="emit('toggleAll', axis.id)"
         >
-          {{ option.label }}
-        </AppPlainButton>
+          {{ allOn(axis) ? t('common.clearAll') : t('common.selectAll') }}
+        </AppButton>
+
+        <div class="flex flex-wrap gap-1.5">
+          <AppPlainButton
+            v-for="option in axis.options"
+            :key="option.id"
+            :lock="props.lock"
+            :aria-pressed="on(axis, option.id)"
+            class="rounded-field border px-3 py-1.5 font-medium transition-colors"
+            :class="chipClass(on(axis, option.id))"
+            @click="emit('toggle', axis.id, option.id)"
+          >
+            {{ option.label }}
+          </AppPlainButton>
+        </div>
       </div>
     </div>
-  </section>
+  </AppPanel>
 </template>

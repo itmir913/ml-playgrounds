@@ -1,0 +1,23 @@
+      <!-- ③ 불러옴 — 데이터 요약: 표의 열 하나 = 카드 하나 -->
+      <section v-else data-kind="panel" :class="panel">
+        <h3 :class="cardTitle">{{ t('data.tabular.inspector') }}</h3>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5" :class="innerList">
+          <article v-for="c in columns" :key="c.name" data-kind="inner" :class="inner" class="bg-surface">
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate font-bold">{{ c.name }}</span>
+              <AppBadge>{{ t(`columnKind.${c.kind}`) }}</AppBadge>
+            </div>
+            <div class="flex h-10 items-end gap-1" aria-hidden="true">
+              <span v-for="(b, i) in c.bars" :key="i" class="flex-1 rounded-t-sm" :class="c.kind === 'numeric' ? 'bg-chart-2' : 'bg-chart-1'" :style="{ height: `${b * 10}%` }" />
+            </div>
+            <dl class="-my-1 grid grid-cols-[1fr_auto] gap-x-3 tabular-nums">
+              <dt class="text-ink-soft">{{ t('data.tabular.missing') }}</dt>
+              <dd class="font-bold" :class="c.missing ? 'text-caution' : 'text-positive'">{{ c.missing }}</dd>
+              <dt class="text-ink-soft">{{ t('data.tabular.unique') }}</dt>
+              <dd class="font-bold">{{ c.unique }}</dd>
+            </dl>
+            <p class="truncate text-ink-soft" :title="c.sample">{{ t('data.tabular.samples') }}: {{ c.sample }}</p>
+            <AppButton variant="subtle">{{ t('data.charts.open') }}</AppButton>
+          </article>
+        </div>
+      </section>

@@ -19,9 +19,9 @@
  * 더 돈다 (`screen.ts`의 `yieldToScreen`). 오래 걸리는 계산을 메인 스레드에서 돌린다면
  * 시작하자마자 한 번, 그리고 단위마다 한 번 양보하라.
  *
- * **꺼진 것만으로는 도는 중인지 모른다** (2026-08-14, 사용자). 회색 버튼은 "지금 하는
- * 중"과 "아직 못 누름"이 같은 모양이라, 오래 걸리는 자리에는 `pending` 슬롯으로 도는
- * 동안의 글자를 준다. 안 주면 원래 글자가 그대로 있는다.
+ * **꺼진 것만으로는 도는 중인지 모른다** (2026-08-14, 사용자). 도는 버튼은 회색으로 바꾸지
+ * 않고 제 색에 도는 표시를 걸며, 오래 걸리는 자리에는 `pending` 슬롯으로 도는 동안의
+ * 글자를 준다. 안 주면 원래 글자가 그대로 있는다.
  */
 
 import { computed, ref } from 'vue'
@@ -126,6 +126,18 @@ const VARIANTS: Readonly<Record<Variant, string>> = {
     'border border-transparent text-danger underline decoration-1 underline-offset-4 hover:bg-danger-soft',
 }
 
+/**
+ * **잠긴 모양은 흐림이 아니다** (`open-decisions.md` 123). 흐리면 글자 대비가 바탕에 따라 떨어지고, 살아 있는
+ * `subtle`과도 같아 보인다. 회색 면 + 점선 테두리 + 진한 회색 글자가 모든 변종에 같다. 변종의 색을 얹지 않고
+ * **갈아 끼운다** — 변종이 가진 배경 그림(유리 단추의 그러데이션)도 함께 빠진다. 대비는 `app-button.spec.ts`가 잰다.
+ *
+ * 점선은 `border-dashed`가 아니라 `lock-outline`이다 — 끌어 놓는 자리를 그 클래스로 찾는 검사가 있어,
+ * 잠긴 단추가 같은 이름을 달면 검사가 단추를 잰다.
+ *
+ * 도는 중인 버튼(`running`)은 잠긴 것이 아니라 일하는 중이라 제 색을 지키고, 도는 표시를 함께 건다.
+ */
+const LOCKED = 'lock-outline border border-ink-faint bg-surface-sunken text-ink-soft'
+
 const SIZES: Readonly<Record<Size, string>> = {
   md: 'px-4 py-2.5 text-base',
   lg: 'px-6 py-3.5 text-lg',
@@ -139,8 +151,8 @@ const SIZES: Readonly<Record<Size, string>> = {
     :disabled="blocked"
     :aria-label="label"
     :aria-busy="running"
-    class="inline-flex items-center justify-center gap-2 rounded-control font-bold transition-colors disabled:pointer-events-none disabled:opacity-45"
-    :class="[VARIANTS[variant], SIZES[size]]"
+    class="relative inline-flex items-center justify-center gap-2 rounded-control font-bold transition-colors disabled:pointer-events-none"
+    :class="[isLocked(lock) && !running ? LOCKED : VARIANTS[variant], SIZES[size]]"
     @click="run"
   >
     <!--
@@ -149,5 +161,12 @@ const SIZES: Readonly<Record<Size, string>> = {
     -->
     <slot v-if="running" name="pending"><slot /></slot>
     <slot v-else />
+    <!-- 도는 표시는 오른쪽 여백에 겹쳐 선다 — 자리를 차지하면 옆 버튼이 밀린다. -->
+    <span
+      v-if="running"
+      data-spinner
+      aria-hidden="true"
+      class="absolute top-1/2 right-0.5 size-3 -translate-y-1/2 animate-spin rounded-full border-2 border-current border-t-transparent"
+    />
   </button>
 </template>

@@ -1,0 +1,6 @@
+      <template #facts>
+        <div v-if="usesTargetNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.target') }}</dt><dd :class="factValue" class="truncate">{{ target ?? t('meta.none') }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('meta.tabular.usableFeatures') }}</dt><dd :class="factValue">{{ t('meta.countUnit', featureCount) }}</dd></div>
+        <div data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt><dd :class="factValue">{{ t('preprocess.tabular.summaryRowUnit', usedRows - testRows) }}</dd></div>
+        <div v-if="splitsNow" data-kind="fact" :class="fact"><dt class="text-ink-soft">{{ t('preprocess.tabular.summaryTest') }}</dt><dd :class="factValue">{{ testMode === 'split' ? t('preprocess.tabular.summaryRowUnit', testRows) : t('preprocess.tabular.summaryTestFile') }}</dd></div>
+      </template>

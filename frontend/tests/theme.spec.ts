@@ -19,7 +19,17 @@ import {
   THEMES,
 } from '../src/theme'
 
-import { contrast, mixSrgb, token } from './fixtures/contrast'
+import { composite, contrast, mixRgba, mixSrgb, over, parseColor, token } from './fixtures/contrast'
+import {
+  block,
+  DARK,
+  glassBackdrops,
+  glassCss,
+  glassNavGround,
+  glassSolidTokens,
+  glassTokens,
+  LIGHT,
+} from './fixtures/glass'
 
 /**
  * 대비 계산기가 맞는가. **틀린 자로 재면 초록불이 아무것도 안 잡는다** - 알려진 값으로 자를 먼저 잰다.
@@ -37,6 +47,34 @@ describe('대비 계산기', () => {
     expect(mixSrgb('#ff0000', 100, '#0000ff')).toBe('#ff0000')
     expect(mixSrgb('#ff0000', 0, '#0000ff')).toBe('#0000ff')
     expect(mixSrgb('#ff0000', 25, '#0000ff')).toBe('#4000bf')
+  })
+
+  it('rgb()와 oklch()를 알파까지 읽는다', () => {
+    expect(parseColor('rgb(255 255 255 / 0.62)')).toEqual({ rgb: [255, 255, 255], alpha: 0.62 })
+    expect(parseColor('rgb(79 70 229 / 8%)').alpha).toBeCloseTo(0.08, 10)
+    expect(parseColor('transparent').alpha).toBe(0)
+    // 알려진 값 - 흰색, 검정, 순수한 빨강(oklch(0.627955 0.257683 29.2339)).
+    expect(parseColor('oklch(1 0 0)').rgb).toEqual([255, 255, 255])
+    expect(parseColor('oklch(0 0 0)').rgb).toEqual([0, 0, 0])
+    expect(parseColor('oklch(0.627955 0.257683 29.2339)').rgb).toEqual([255, 0, 0])
+    for (const bad of ['red', 'rgb(1, 2, 3)', 'hsl(0 0% 0%)', 'rgb(1 2 3 / 2)', 'rgb(1 2)'])
+      expect(() => parseColor(bad), bad).toThrow()
+  })
+
+  it('반투명한 색은 바탕 위에 얹어서 잰다', () => {
+    // 흰색 50%를 검정에 얹으면 가운데 회색이다. 알파 없는 색으로 착각해 재면 21이 나온다.
+    const half = composite(parseColor('rgb(255 255 255 / 0.5)'), '#000000')
+    expect(half).toBe('#808080')
+    expect(over('#000000', 'rgb(255 255 255 / 0.5)', 'rgb(255 255 255 / 0.5)')).toBe('#c0c0c0')
+    // 합성하지 않은 반투명 표기를 대비에 넣으면 던진다.
+    expect(() => contrast('rgb(255 255 255 / 0.5)', '#000000')).toThrow()
+  })
+
+  it('반투명을 섞을 때는 알파를 먼저 곱한다', () => {
+    const solid = parseColor('#ff0000')
+    const clear = parseColor('transparent')
+    expect(mixRgba(solid, 50, clear)).toEqual({ rgb: [255, 0, 0], alpha: 0.5 })
+    expect(mixRgba(solid, 25, parseColor('#0000ff'))).toEqual({ rgb: [64, 0, 191], alpha: 1 })
   })
 
   it('범위 밖의 비율은 던진다', () => {
@@ -65,6 +103,79 @@ describe('흐린 글자도 바탕 위에서 읽힌다', () => {
       }
     })
   }
+})
+
+/**
+ * **유리 토큰은 바탕 위에 합성해서 읽는다** (`styles/glass.css`, `open-decisions.md` 123). 면이 반투명이라
+ * 토큰 값만 재면 화면에 없는 색을 재는 것이다. 바탕의 번짐 조합 전부와, 그 위의 면·가라앉은 면·
+ * 옅은 강조면·불투명 층·레일 띠에서 잰다.
+ */
+describe.each(['light', 'dark'] as const)('유리 %s의 대비', (theme) => {
+  const tokens = glassTokens(theme)
+  const solid = glassSolidTokens(theme)
+  const backs = glassBackdrops(theme)
+  const value = (name: string, from = tokens): string => {
+    const found = from[name]
+    if (!found) throw new Error(`no token: ${name}`)
+    return found
+  }
+  const onBacks = (...layers: string[]) => backs.map((back) => over(back, ...layers))
+  const grounds: Record<string, string[]> = {
+    canvas: backs,
+    surface: onBacks(value('surface')),
+    sunkenOnCanvas: onBacks(value('surface-sunken')),
+    sunkenInCard: onBacks(value('surface'), value('surface-sunken')),
+    softInCard: onBacks(value('surface'), value('brand-soft')),
+    solid: [value('surface', solid)],
+    solidSunken: [value('surface-sunken', solid)],
+    solidSoft: [value('brand-soft', solid)],
+    nav: [glassNavGround(theme)],
+  }
+
+  /** 글자 색이 바탕 전부에서 가장 나쁜 대비. 반투명 글자는 바탕에 얹어 잰다. */
+  const worst = (color: string, list: readonly string[]) =>
+    Math.min(...list.map((ground) => contrast(over(ground, color), ground)))
+
+  it('바탕 후보가 번짐 때문에 여럿이다', () => {
+    expect(backs.length).toBeGreaterThan(8)
+  })
+
+  it('글자 색 전부가 모든 면에서 4.5 이상이다', () => {
+    const names = ['ink', 'ink-soft', 'ink-faint', 'brand', 'positive', 'caution', 'danger', 'info']
+    for (const name of names) {
+      for (const [ground, list] of Object.entries(grounds)) {
+        expect(worst(value(name), list), `${name} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('주 단추의 흰 글자가 그러데이션의 두 끝에서 4.5 이상이다', () => {
+    const stops = [...glassCss().matchAll(/linear-gradient\([^;]*\)/g)].flatMap((found) =>
+      [...found[0].matchAll(/#[0-9a-f]{6}/g)].map((hex) => hex[0]),
+    )
+    expect(stops.length, 'primary and its hover, two stops each').toBe(4)
+    for (const stop of stops) expect(contrast('#ffffff', stop), stop).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('잠긴 단추의 글자는 4.5, 점선은 3 이상이다', () => {
+    for (const ground of ['sunkenInCard', 'sunkenOnCanvas', 'solidSunken'] as const) {
+      const list = grounds[ground]!
+      expect(worst(value('ink-soft'), list), `text on ${ground}`).toBeGreaterThanOrEqual(4.5)
+      expect(worst(value('ink-faint'), list), `line on ${ground}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+})
+
+describe('유리의 밝은 값이 어두운 배색에 새지 않는다', () => {
+  /** 밝은 쪽 블록은 어두운 배색에도 먹는다. 어두운 쪽이 되돌리지 않은 토큰은 밝은 값이 남는다. */
+  it('밝은 블록이 덮은 색 토큰은 어두운 블록도 전부 덮는다', () => {
+    const names = (selector: string) =>
+      Object.keys(block(glassCss(), (one) => one === selector)).filter((name) =>
+        name.startsWith('--color-'),
+      )
+    expect(names(LIGHT).length).toBeGreaterThan(10)
+    expect(names(LIGHT).filter((name) => !names(DARK).includes(name))).toEqual([])
+  })
 })
 
 describe('배색을 정한다', () => {

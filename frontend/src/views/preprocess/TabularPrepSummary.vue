@@ -18,6 +18,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AppPanel from '@/components/AppPanel.vue'
 import { errorMessageKey } from '@/errors'
 import { effectiveOverrideCount, overrideSummaryColumns } from '@/ml/column-override'
 import type { RunPlan } from '@/ml/plan'
@@ -108,8 +109,8 @@ const unused = computed(() => {
 </script>
 
 <template>
-  <section v-if="data" class="rounded-panel border border-line bg-surface p-4">
-    <h2 class="font-bold">{{ t('preprocess.summaryTitle') }}</h2>
+  <AppPanel v-if="data" flow>
+    <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.summaryTitle') }}</h2>
 
     <!-- 거부 사유는 두 열 위에 전체 폭으로. 막혀 있으면 아래 숫자는 아직 뜻이 없다. -->
     <p v-if="blocked" class="mt-2 font-bold text-danger">{{ blocked }}</p>
@@ -181,10 +182,7 @@ const unused = computed(() => {
           <dd>{{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}</dd>
         </div>
 
-        <!-- 데이터 누수를 말하는 자리다. 지금까지는 코드 주석에만 있었다. -->
-        <p v-if="facts" class="mt-1 text-ink-faint">
-          {{ t('preprocess.tabular.summaryFitNote') }}
-        </p>
+        <!-- 데이터 누수를 말하는 문장은 데이터 전처리 카드 제목 바로 아래로 옮겼다(`TabularPrepPanel`). -->
       </dl>
 
       <!--
@@ -241,5 +239,5 @@ const unused = computed(() => {
         <p v-if="pending" class="text-ink-soft">{{ t('preprocess.tabular.summaryPending') }}</p>
       </dl>
     </div>
-  </section>
+  </AppPanel>
 </template>

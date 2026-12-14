@@ -25,6 +25,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
 import AppBadge from '@/components/AppBadge.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { useWork } from '@/composables/useWork'
 import { summarizeColumns } from '@/data/columns'
 import {
@@ -539,14 +540,10 @@ function failureText(reproduction: Reproduction): string {
 
 <template>
   <!--
-    **무결성의 이웃이라 같은 절 모양이다** (`IntegrityPanel`, 그쪽도 `ExperimentDetail`의
-    절을 따른다) — 이름표는 `font-bold text-ink-soft`, 이름표와 내용 사이는 `gap-1.5`,
-    안내는 이름표 바로 아래다.
-
-    **카드는 여기서 안 두른다.** 왼쪽 열의 판 셋을 같은 카드가 감싸고, 그 카드는
-    `InspectView`의 `PANEL`이 한 자리에서 준다 (2026-09-18, 사용자).
+    **무결성의 이웃이라 같은 판 모양이다** (`IntegrityPanel`) — `AppPanel` 하나, 머리줄은 제목과 배지,
+    안내는 머리줄 바로 아래다.
   -->
-  <section class="flex min-w-0 flex-col gap-1.5">
+  <AppPanel class="min-w-0">
     <!--
       **머리 줄에는 글자만 선다** (2026-09-18, 사용자). 단추를 여기 두면 그 높이만큼 줄이
       두꺼워지고, `items-baseline`이라 **이름표가 아래로 밀려 카드 위 여백이 이웃 카드보다
@@ -555,8 +552,8 @@ function failureText(reproduction: Reproduction): string {
       **어느 실험의 대조인지를 판이 말한다** (§8.21). 실험 상세 옆에 있을 때는 자리가
       말해 주던 것이고, 무결성 아래로 오면서 이 자리가 그것을 들고 간다.
     -->
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="font-bold text-ink-soft">{{ t('inspect.reproduce') }}</h3>
+    <div class="flex flex-wrap items-center justify-between gap-3 card-head">
+      <h3 class="text-xl leading-tight font-bold text-ink-soft">{{ t('inspect.reproduce') }}</h3>
       <AppBadge class="whitespace-nowrap font-bold">{{
         t('results.experimentName', { index: props.order })
       }}</AppBadge>
@@ -589,7 +586,7 @@ function failureText(reproduction: Reproduction): string {
 
       **누르기 전에 얼마나 걸릴지 말한다.** 교사의 질문은 "지금 눌러도 되는 일인가"다.
     -->
-    <div class="mt-1 flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <!--
         **도는 동안에는 자리가 [멈추기]다** (학습 화면과 같은 문법). 서른 개를 훑는
         교사가 잘못 누른 대조에 88초를 묶여 있을 이유가 없고, 끝난 run의 판정은 멈춰도
@@ -685,5 +682,5 @@ function failureText(reproduction: Reproduction): string {
         </p>
       </li>
     </ul>
-  </section>
+  </AppPanel>
 </template>

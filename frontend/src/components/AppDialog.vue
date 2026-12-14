@@ -173,14 +173,14 @@ function onBackdrop(event: MouseEvent): void {
       (위 주석), 천장 없이는 아래 본문 칸이 높이를 못 받아 두 칸이 각자 구르지 못한다.
     -->
     <div
-      class="flex min-h-0 flex-col p-6 md:p-8"
+      class="flex min-h-0 flex-col p-5"
       :class="[
         props.fill ? 'h-full' : props.wide ? 'dialog-wide-frame' : '',
         props.closeLabel !== undefined ? 'relative' : '',
       ]"
     >
       <h2
-        class="text-xl font-bold tracking-tight md:text-2xl"
+        class="text-xl leading-tight font-bold"
         :class="props.closeLabel !== undefined ? 'pr-12' : ''"
       >
         {{ title }}
@@ -190,7 +190,7 @@ function onBackdrop(event: MouseEvent): void {
         type="button"
         :aria-label="props.closeLabel"
         :title="props.closeLabel"
-        class="absolute top-4 right-4 rounded-control p-2 text-ink-soft hover:bg-surface-sunken hover:text-ink md:top-6 md:right-6"
+        class="absolute top-4 right-4 rounded-control p-2 text-ink-soft hover:bg-surface-sunken hover:text-ink"
         @click="emit('close')"
       >
         <component :is="ACTION_ICONS.dismiss" :size="20" aria-hidden="true" />
@@ -200,7 +200,7 @@ function onBackdrop(event: MouseEvent): void {
         칸 안의 `AppField`·`AppChoices`가 같은 두 값을 쓰므로, 대화상자 제목부터
         버튼까지 내려오는 간격이 한 벌로 읽힌다.
       -->
-      <p v-if="description !== undefined" class="mt-1.5 leading-relaxed text-ink-soft">
+      <p v-if="description !== undefined" class="mt-1.5 leading-normal text-ink-soft">
         {{ description }}
       </p>
 
@@ -224,7 +224,7 @@ function onBackdrop(event: MouseEvent): void {
       -->
       <div
         v-if="$slots.default"
-        class="mt-6 -mx-1.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5"
+        class="mt-4 -mx-1.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5"
       >
         <slot />
       </div>
@@ -247,7 +247,7 @@ function onBackdrop(event: MouseEvent): void {
         가장 긴 덩어리가 `training`(8자, 약 64px)이라 한 칸이 96px, 둘에 간격 12px을
         더하면 204px이다. 그 위의 첫 눈금이 `@3xs`(16rem)다.
       -->
-      <div v-if="props.closeLabel === undefined || $slots.actions" class="mt-6 shrink-0 @container">
+      <div v-if="props.closeLabel === undefined || $slots.actions" class="mt-4 shrink-0 @container">
         <div class="ml-auto grid w-fit gap-3 @3xs:grid-flow-col @3xs:auto-cols-fr">
           <slot name="actions" />
         </div>

@@ -16,6 +16,72 @@
 
 ## 미결정
 
+### 123. 유리 질감 리디자인은 화면만 바꾼다 — **목업(#52)을 실제 화면에 입히고 PR 하나로 main에 넣는다 (2026-12-13, 코드 소유자)**
+**[결정]** 구현이 남았다. 목업(`frontend/src/mockups/`)은 머지 전에 지웠고 git 이력에만 있다.
+- **화면만 바꾼다.** `.vue`가 아닌 로직(`project/`·`ml/`·`data/`·`stores/`·잠금·상한·단계 등록부)은 되도록 안 건드린다.
+  꼭 필요하면 감사(Fable)와 지휘(Opus)의 판단이 일치할 때만 부분적으로 고치고, 항목마다 머지 전에 보고한다.
+- **검사를 약하게 하지 않는다.** 화면이 바뀌어 단언을 고쳐야 하면 더 강하게 고치고, 바꾼 검사는 머지 전에 목록으로 보고한다.
+- **새 문구는 되도록 안 만든다.** 꼭 필요하면 가안으로 만들되(자리를 비워 두면 누락된다), 어느 화면인지 보여 주고
+  코드 소유자의 승인을 받아야 머지한다.
+- **표와 이미지 경로가 갈리지 않는다.** 두 경로가 같이 쓰는 구간은 부품 하나를 고치고, 경로별 사본을 만들지 않는다.
+- **다음 단계 단추는 새로 안 둔다.** 단계 이동은 왼쪽 레일이 쥐고, main에 있던 단추([결과 보기] 등)만 남긴다.
+- **승인된 디자인의 정본은 `frontend/redesign-candidates/APPROVED.md`다** (뒤 절이 앞 항목을 이긴다). main에 없는 값·동작과
+  main 구조를 바꾼 목업 안은 화면에 안 입히고 `frontend/redesign-candidates/`에 후보안으로 두어, 머지 전에 코드 소유자가
+  검토한다. 소유자 결정의 요지는 아래와 같다.
+  - **엄지 바**(좁은 폭, `lg` 미만): 바닥에 주 단추 한 줄 + 상태·진행 한 줄만 붙인다. 나머지 단추는 본문에 선다. 단추가
+    없는 화면에는 바가 없고, 높이를 미리 잡지 않는다. **넓은 폭**(`lg`~)은 할 일 카드, 또는 카드 없는 화면의 단추 줄이
+    위에 붙는다. 결정문 59를 이에 맞춰 개정한다.
+  - **할 일 카드**는 할 일이 있는 단계에만 선다(결과·예측·사진 전처리·점검·포트폴리오에는 없다). 평소에는 슬림한 한 줄이고,
+    잠김 이유·진행 막대는 넓은 폭에서 단추 왼쪽 같은 줄, 좁은 폭에서 엄지 바의 단추 아래 줄에 붙는다.
+    포트폴리오의 진행은 목차 한 곳에서만 말한다.
+  - **잠긴 단추**는 흐림(opacity)이 아니라 회색 면 + 점선 테두리 + 진한 회색 글자(대비 4.5 이상)다. 모든 변종에 같고,
+    도는 중인 단추는 원래 색을 지킨다.
+  - **새 문구는 없다.** 학습 환경의 `train.engineCost`는 main처럼 축 아래 한 줄로 둔다. 로케일 값 하나만 바꾼다 —
+    `tasks.allDone`을 '이 단계의 할 일을 모두 마쳤습니다.'로(할 일 카드의 '모두 마침'은 한 줄).
+  - **숫자 칸은 main이 이미 계산하는 값만, 같은 뜻·같은 키**이고 데이터에 따라 늘어나는 칸은 없다. 결과는 실험 수·학습한
+    모델 수 둘이다. 대시보드는 '추가한 모델' 대신 '데이터 종류'를 넣고, 그 값이 대시보드에 닿는 길은 구현 단계에서 만든다.
+  - **범주별 사진 수·학습/테스트 막대**는 데이터·전처리·학습·대시보드 어디에도 두지 않는다.
+  - **GitHub 공식 마크**: 첫 화면의 휴대폰 링크 아이콘은 GitHub의 공식 mark다(소유자 승인). 의존성으로 쓸 수 없어서가
+    아니라 **쓰는 것이 경로 하나뿐**이라 `@primer/octicons`(아이콘 수백 개의 전체 데이터)를 들이지 않고 그 경로 하나만
+    벤더링한다(`components/GitHubMark.ts`, MIT, 머리에 출처). 고지는 `scripts/notices.ts`의 `VENDORED`가 싣고, 출처 주석이
+    있는 소스가 거기 빠지면 `tests/notices.spec.ts`가 운다. 상표라서 GitHub로 가는 링크에만 쓴다.
+  - **유리 질감**은 늘 켜고, 붙는 것은 불투명하다. 반투명 면의 대비는 합성해서 잰다(`tests/fixtures/contrast.ts`).
+- **브랜치와 머지:** 통합 브랜치에 화면 단위로 커밋하고, PR은 관문과 기록에 쓴다. main에는 로컬 rebase 뒤
+  fast-forward로 넣어 서명을 지킨다. 머지는 코드 소유자가 실물을 다 만져 본 뒤 허락한다 (`docs/workflow.md` §9).
+- **판별:** main 대비 조작 요소·배선·문구 키·로직 동결·검사 diff·배치 측정·끝까지 해 보기를 기계로 대조한다.
+  이 판별 도구는 헤드리스 브라우저를 늘 써도 된다 (`docs/workflow.md` §2). 실기기 확인은 머지 전에 코드 소유자가 한다.
+
+#### 목업의 모양과 실제 부품
+
+화면 적용이 읽는 대응표다. 왼쪽은 `mockups/looks.ts`의 상수와 `styles/utilities.css`의 목업 유틸리티이고, 오른쪽이
+입힐 자리다. **look은 부품이 되지 문자열 상수로 남지 않는다** — 화면마다 복사하면 갈린다.
+
+| 목업의 모양 | 입힐 자리 |
+|---|---|
+| `pageTitle` | `components/StepHeader.vue`의 제목(지금은 `text-lg`)과 첫 화면 |
+| `cardTitle`·`cardHead`·`card-head` | `AppCard`·`AppDialog`의 머리와 카드 머리줄 |
+| `body`·`note`·`lead` | 본문·보조 설명, 첫 화면 소개문. 따로 부품을 만들지 않고 클래스로 쓴다 |
+| `panel`·`panelPad`·`inkTrim`·`ink-trim` | `AppCard`(안쪽 여백과 간격)와 손으로 그린 작업판 |
+| `fact`·`factValue`·`factList`·`fact-trim` | 새 숫자 칸 부품. 지금의 `*Context.vue`·`ProjectSummary`의 `<dl>`이 쓴다 |
+| `choice`·`choiceList`·`on`·`off` | `AppChoices`와 모델 고르는 카드 |
+| `empty`·`drop`·`dashedIdle` | `AppEmpty`와 끌어 놓는 점선 상자(`ImagePanel`·`TabularPanel`·`BatchPredict`·`InspectView` 등) |
+| `dialogBox` | `AppDialog` |
+| `inner`·`innerList` | 카드 안 가라앉은 상자(`SketchDialog`·`BatchPredict` 등) |
+| `answerCard`·`answerGrid` | `views/predict/AnswerList.vue` |
+| `chosenGrid` | `views/train/ChosenModels.vue` |
+| `thumb` | 사진·그림 칸(`ImageGrid` 등) |
+| `th-left` | `AppTable`의 `data-table` — `table-align.spec.ts`를 함께 고친다 |
+| `belowTrim`·`below-trim` | 할 일 카드와 단추 줄의 잠김 이유·진행 줄 |
+| `thumb-bar`·`thumb-actions`·`stick-above-thumb` | `StepActionBar`의 `lg` 미만 모양. `--thumb-bar-h`는 바가 재서 내놓는다 |
+| `MockStepFrame`의 할 일 카드 | `components/StepActionBar.vue`가 `step`을 받아 그린다 — 카드가 있는 화면은 단추가 카드 안에 선다 |
+| `prep-groups` | `views/preprocess/TabularPrepPanel.vue` |
+| `grid-label-value`·`grid-importance` | `dl` 두 칸 줄, `PermutationImportancePanel` |
+| `showToasts` | 목업 전용. 입히지 않는다 |
+
+- **유리 토큰(`mockups/glass.css`)** 은 `styles/`로 옮겨 `dark.css` 뒤에 싣는다. `<html data-glass>`를 늘 켜고,
+  `tests/fixtures/glass.ts`가 읽는 경로를 함께 옮긴다. 옮기면 `useChartTokens`의 `surface`가 반투명 `rgb()`가 된다.
+- **목업에만 있는 것은 옮기지 않는다** — `layout-probe.ts`, 견본 데이터, `MockupHub`.
+
 ### 117. 수치형 스케일링도 열마다 지정할 수 있어야 하는가 — 필요 시점: 공통 스케일링으로는 결과가 분명히 나빠지는 데이터가 교실에서 보고될 때 (#45)
 **[미정]** **지금은 만들지 않는다 (코드 소유자).** 경위: `docs/cases/open-decisions.md`의 같은 제목. 범주형 인코딩(116)과
 달리 공통값 하나가 거의 언제나 맞다 — 거리를 쓰는 모델이 원하는 것은 모든 열이 비슷한 크기인 것이고, 열마다 방법을
@@ -36,6 +102,7 @@
 **[미정]** 경위: `docs/cases/open-decisions.md`의 같은 제목. 94를 세우며 잰 값이다 — 흰 바탕에서 `#e69f00` 2.25·`#56b4e9` 2.31,
 `#f8fafc` 위의 `#cc79a7` 2.93(WCAG 1.4.11 비텍스트 대비). 모든 그림에 걸린 기존 문제이고, Okabe-Ito를 고른 근거(#18)와
 맞서는 결정이라 코드 소유자가 정한다. 색의 기준선은 코드 소유자의 시뮬레이터다.
+유리 면 위에서는 7번 색이 2.73이다 — 예외를 두고 색은 안 바꾼다(`chart-tokens.spec.ts`가 미달 목록이 `[1, 2, 7]`과 정확히 같은지로 잰다).
 
 ### 95. 범주 축의 값 종류가 많으면 눈금을 몇 개 세우는가
 **[미정]** 경위: `docs/cases/open-decisions.md`의 같은 제목. 범주 축은 값마다 눈금을 세운다(`data/category-axis.ts`의
@@ -282,7 +349,7 @@
 - 62. 계산 규칙이 바뀌기 전의 파일을 어떻게 대조할 것인가 — 그 규칙이 걸리는 run은 판정하지 않는다 (2026-09-26, 코드 소유자)
 - 61. 범주 순서를 무엇으로 정할 것인가 — sklearn처럼 정렬한다 (2026-09-26, 코드 소유자)
 - 60. 실패할 동작의 버튼을 미리 잠글 것인가 — 잠그지 않는다, 누르면 실패를 알린다 (2026-09-26, 코드 소유자)
-- 59. 휴대폰에서 동작 바를 붙박이로 둘 것인가 — md 아래에서 풀고 학습 게이지만 붙인다 (2026-09-26, 코드 소유자)
+- 59. 휴대폰에서 동작 바를 붙박이로 둘 것인가 — lg 아래는 엄지 바, 주 단추 둘까지 (2026-09-26, 코드 소유자; 결정 123이 개정)
 - 58. 결과 화면의 두 열을 xl로 더 올릴 것인가 — lg 유지 (2026-09-26, 코드 소유자)
 - 57. "sklearn과 같다"고 적힌 자리가 경계 입력에서 갈렸다 — sklearn에 맞춘다 (2026-09-26, 코드 소유자)
 - 56. 잠긴 입력 칸이 잠겨 보여야 하는가 — 현행 유지 (2026-09-24, 코드 소유자)

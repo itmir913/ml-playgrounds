@@ -127,3 +127,11 @@ export function factsOf(file: ProjectFile | null): ProjectFacts {
     portfolioAnswered: isPortfolioAnswered(portfolio),
   }
 }
+
+/**
+ * 학습한 모델 수 — **실패까지 센 모든 실험의 모든 run**이다. 점검 요약(`ProjectSummary`)·대시보드·결과 화면의
+ * 숫자 칸이 같은 함수를 불러 같은 뜻을 지킨다(화면마다 따로 세면 갈린다).
+ */
+export function runCountOf(experiments: readonly { readonly runs: readonly unknown[] }[]): number {
+  return experiments.reduce((total, experiment) => total + experiment.runs.length, 0)
+}

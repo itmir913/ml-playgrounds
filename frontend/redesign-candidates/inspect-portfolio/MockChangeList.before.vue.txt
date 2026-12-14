@@ -1,0 +1,67 @@
+<script setup lang="ts">
+/**
+ * 목업 — 바뀐 설정 목록(#52). 앱 코드가 아니다. 실제 views/results/ChangeList.vue의 모양(list-outside 글머리표,
+ * 항목 안 배지 줄, [변경된 설정] 팝오버). 결과와 점검 두 목업이 **이 한 부품**을 쓴다 — 두 화면이 갈리지 않게.
+ * 값은 지어낸 것이다.
+ */
+import { useI18n } from 'vue-i18n'
+
+import AppBadge from '@/components/AppBadge.vue'
+import AppPopover from '@/components/AppPopover.vue'
+
+const { t } = useI18n()
+const linkBtn = 'flex items-center gap-1 rounded-control py-2.5 text-brand underline decoration-dotted underline-offset-4 hover:text-brand-strong'
+</script>
+
+<template>
+  <ul class="flex list-outside list-disc flex-col gap-3 pl-5 marker:text-ink-faint">
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t(`algorithms.${'decision_tree'}`) }}</AppBadge>
+      <AppBadge>{{ t(`runtimes.${'mljs'}`) }}</AppBadge>
+      <AppBadge>{{ t('hyperparams.maxDepth') }}</AppBadge>
+      <span class="font-bold tabular-nums">{{ t('results.change', { from: '5', to: '10' }) }}</span>
+    </div></li>
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t('preprocess.tabular.scaling') }}</AppBadge>
+      <span>{{ t('results.change', { from: t('meta.none'), to: t('meta.countUnit', { count: 2 }) }) }}</span>
+    </div></li>
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t('preprocess.tabular.columnOverrides') }}</AppBadge>
+      <span>{{ t('results.changedColumnsNamed', 1, { named: { count: 1, names: 'species' } }) }}</span>
+    </div></li>
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t('preprocess.tabular.missing') }}</AppBadge>
+      <span>{{ t('results.changedColumns', 3, { named: { count: 3 } }) }}</span>
+      <AppPopover size="wide" side="top">
+        <template #trigger="{ open }">
+          <button type="button" :class="linkBtn" :aria-expanded="open">{{ t('results.whatChanged') }} ⓘ</button>
+        </template>
+        <h4 class="font-bold">{{ t('preprocess.tabular.missing') }}</h4>
+        <ul class="mt-2 flex flex-wrap gap-1.5"><li v-for="n in ['age', 'fare', 'deck']" :key="n"><AppBadge>{{ n }}</AppBadge></li></ul>
+      </AppPopover>
+    </div></li>
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t('preprocess.tabular.roleFeature') }}</AppBadge>
+      <span>{{ t('results.change', { from: t('meta.countUnit', { count: 2 }), to: t('meta.countUnit', { count: 4 }) }) }}</span>
+      <AppPopover size="wide" side="top">
+        <template #trigger="{ open }">
+          <button type="button" :class="linkBtn" :aria-expanded="open">{{ t('results.whatChanged') }} ⓘ</button>
+        </template>
+        <div class="grid gap-3 sm:grid-cols-2">
+        <h4 class="font-bold sm:col-span-2">{{ t('preprocess.tabular.roleFeature') }}</h4>
+        <div class="rounded-panel border-l-4 border-positive pl-3">
+          <p class="font-bold text-positive">+ {{ t('results.membersAdded') }}</p>
+          <ul class="mt-1 flex flex-wrap gap-1.5"><li v-for="n in ['petal_length', 'petal_width']" :key="n"><AppBadge>{{ n }}</AppBadge></li></ul>
+        </div>
+        <div class="rounded-panel border-l-4 border-danger pl-3">
+          <p class="font-bold text-danger">− {{ t('results.membersRemoved') }}</p>
+          <ul class="mt-1 flex flex-wrap gap-1.5"><li><AppBadge>{{ t('predict.modelName', { algorithm: t('algorithms.knn'), runtime: t('runtimes.mljs') }) }}</AppBadge></li></ul>
+        </div>
+        </div>
+      </AppPopover>
+    </div></li>
+    <li><div class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+      <AppBadge>{{ t('results.unknownChange', { path: 'settings.future.option' }) }}</AppBadge>
+    </div></li>
+  </ul>
+</template>

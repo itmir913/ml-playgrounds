@@ -1,0 +1,7 @@
+            <!-- 폴더 이름 = 범주 이름을 그림으로 -->
+            <div class="flex flex-wrap justify-center gap-3" aria-hidden="true">
+              <span v-for="c in categories" :key="c.name" class="flex flex-col items-center gap-1">
+                <svg viewBox="0 0 40 32" class="h-8 w-10"><path d="M2 6h14l4 4h18v20H2z" :class="c.fill" /></svg>
+                <span class="text-ink-soft">{{ c.name }}</span>
+              </span>
+            </div>

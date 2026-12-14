@@ -1,0 +1,13 @@
+            <!-- 학습에 들어갈 사진: 범주별 막대 (분류에서는 범주 없는 사진이 빠진다) -->
+            <ul class="flex flex-col gap-1.5" :aria-label="t('meta.image.photosPerCategory')">
+              <li v-for="c in categories" :key="c.name" class="flex items-center gap-2">
+                <span class="w-16 truncate text-ink-soft">{{ c.name }}</span>
+                <span class="h-3 grow overflow-hidden rounded-full bg-surface-sunken" aria-hidden="true"><span class="block h-full" :class="c.cls" :style="{ width: `${(c.count / max) * 100}%` }" /></span>
+                <span class="w-10 text-right tabular-nums">{{ c.count }}</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-16 truncate text-ink-soft">{{ t('meta.image.unlabeled') }}</span>
+                <span class="h-3 grow overflow-hidden rounded-full" :class="taskType === 'clustering' ? 'bg-surface-sunken' : 'border border-dashed border-line-strong'" aria-hidden="true"><span v-if="taskType === 'clustering'" class="block h-full bg-ink-faint" :style="{ width: `${(unlabeled / max) * 100}%` }" /></span>
+                <span class="w-10 text-right tabular-nums" :class="taskType === 'clustering' ? '' : 'text-ink-soft line-through'">{{ unlabeled }}</span>
+              </li>
+            </ul>

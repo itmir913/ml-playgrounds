@@ -155,9 +155,9 @@
       "loses": "여는 동안 잠긴 줄이 이유 없이 회색이고, 열린 줄에 '여는 중'이 선다 (R24 B-7, 결정문 65 ②에서 못 읽는 줄의 잠금을 뺀 뒤 남은 잠금)"
     },
     {
-      "file": "src/components/StepChecklist.vue",
-      "find": "tasks.value.every((task) => task.done)",
-      "replace": "tasks.value.some((task) => task.done)",
+      "file": "src/components/StepActionBar.vue",
+      "find": "() => props.current === undefined && tasks.value.length > 0 && firstOpen.value < 0,",
+      "replace": "() => tasks.value.some((task) => task.done),",
       "expect": "cries",
       "expectSpecs": ["tests/step-checklist.spec.ts"],
       "loses": "하나만 끝나도 '이 단계에서 할 일을 모두 마쳤습니다'가 뜬다 (R24 B-8)"
