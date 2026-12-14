@@ -550,12 +550,12 @@ async function run(): Promise<void> {
 
 <template>
   <!-- 바깥 여백과 머리는 화면이 준다 (`views/PredictView.vue`). 판은 속만 채운다. -->
-  <div class="flex min-h-0 flex-1 flex-col gap-5">
+  <div class="flex min-h-0 flex-1 flex-col gap-5 xl:grid xl:grid-cols-5 xl:content-start">
     <!--
       레일이 이미 잠그지만 빈 상태는 여전히 필요하다 — 모델이 예산에서 밀린 파일이나
       남의 파일을 열면 여기 도달할 수 있다.
     -->
-    <div v-if="models.length === 0" class="grid min-h-0 flex-1 place-items-center">
+    <div v-if="models.length === 0" class="grid min-h-0 flex-1 place-items-center xl:col-span-5">
       <AppEmpty :reason="t('predict.tabular.emptyReason')" :next="t('predict.tabular.emptyNext')" />
     </div>
 
@@ -564,7 +564,7 @@ async function run(): Promise<void> {
         **누르는 것은 전부 바에 모인다** (architecture.md §8.13.1 "동작 바는 화면들이
         함께 쓴다"). 이미지 경로와 같은 컴포넌트이고 같은 자리다.
       -->
-      <StepActionBar v-if="inputMode === 'value'">
+      <StepActionBar v-if="inputMode === 'value'" beside>
         <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
         <template #more>
           <!-- 좁은 폭에서는 짧은 이름표로 — 낭독기는 긴 이름을 읽는다. -->
@@ -601,7 +601,7 @@ async function run(): Promise<void> {
         계산한다. 그래서 오른쪽 끝에 서는 것은 "예측"이 아니라 **이 모드의 결론**이고,
         여기서는 내려받기다.
       -->
-      <StepActionBar v-else>
+      <StepActionBar v-else beside>
         <!--
           **고르는 중에는 바가 그 파일을 든다.** 이때 [파일 선택]을 그대로 두면 바가
           엉뚱한 버튼을 들고 있게 된다 — 눌러야 하는 것은 [이 데이터 사용]이다.
@@ -675,7 +675,7 @@ async function run(): Promise<void> {
 
         **바 아래, 필터 위다.** 무엇을 넣을지가 먼저이고 어느 모델이 답할지가 그 다음이다.
       -->
-      <AppPanel>
+      <AppPanel class="xl:col-span-3 xl:col-start-1 xl:row-start-1">
         <div class="grid gap-4 md:grid-cols-2">
           <label class="-my-1 flex cursor-pointer items-start gap-2">
             <input
@@ -707,6 +707,15 @@ async function run(): Promise<void> {
       </AppPanel>
 
       <!--
+        **나머지 본문은 한 상자다.** `xl`에서 첫 줄(입력 방식 카드 + 단추 줄)을 뺀 둘째 줄이 되어 전체 폭을
+        쓴다 - 단추 줄이 오른쪽 칸을 두 줄에 걸쳐 차지해야 그 칸 안에서 붙는다. `xl` 미만은 이전과 같은
+        세로 쌓기다.
+      -->
+      <div
+        class="flex min-h-0 flex-1 flex-col gap-5 xl:col-span-5 xl:col-start-1 xl:row-start-2"
+        data-kind="predict-body"
+      >
+        <!--
         필터 칸은 각 축이 둘 이상일 때만 그 축을 보인다(`PredictFilters` 안에서
         판정한다) - 실험이 하나뿐인데 거를 것을 보이면 아무것도 안 하는 버튼이 된다.
 
@@ -714,16 +723,16 @@ async function run(): Promise<void> {
         좁힐 수 없어 전체 폭인데, 값 모드만 오른쪽 칸 안으로 넣으면 모드를 바꿀 때마다
         거르개가 화면을 옮겨 다닌다.
       -->
-      <PredictFilters
-        :axes="axes"
-        :filter="filter"
-        :count="filterCount"
-        :lock="calculating"
-        @toggle="toggle"
-        @toggle-all="toggleAll"
-      />
+        <PredictFilters
+          :axes="axes"
+          :filter="filter"
+          :count="filterCount"
+          :lock="calculating"
+          @toggle="toggle"
+          @toggle-all="toggleAll"
+        />
 
-      <!--
+        <!--
         **군집 번호의 뜻은 답을 읽기 전에 말한다** (open-decisions.md "머리글은 목록 밖에
         선다"). 서로 다른 학습의 `2번 군집`은 같은 군집이 아닌데, 그걸 모르고 보면
         **화면의 모든 비교가 틀린 비교가 된다** — 조용한 오독이라 스스로 못 알아챈다.
@@ -731,22 +740,22 @@ async function run(): Promise<void> {
         **필터 바로 아래인 이유는 이 문장이 "지금 보이는 모델들"에 대한 주석이기
         때문이다.** 군집 모델을 걸러 낸 학생에게는 할 말이 없다.
       -->
-      <!-- 값 입력 줄은 언제나 있다. 이 화면에는 "답이 설 자리가 없는" 상태가 없다. -->
-      <p v-if="showsClusterNames(visible, true)" class="font-bold text-caution">
-        {{ t('predict.clusterAnswerNote') }}
-      </p>
+        <!-- 값 입력 줄은 언제나 있다. 이 화면에는 "답이 설 자리가 없는" 상태가 없다. -->
+        <p v-if="showsClusterNames(visible, true)" class="font-bold text-caution">
+          {{ t('predict.clusterAnswerNote') }}
+        </p>
 
-      <!--
+        <!--
         **필터가 전부 걸러 냈을 때다** (architecture.md §8.13.1). 모델이 없는 것과는
         다른 사유다 - 이유 없이 꺼진 것처럼 보이면 안 되므로 따로 문구를 준다.
       -->
-      <div v-if="visible.length === 0" class="grid min-h-0 flex-1 place-items-center">
-        <AppEmpty :reason="t('predict.filterEmptyReason')" :next="t('predict.filterEmptyNext')" />
-      </div>
+        <div v-if="visible.length === 0" class="grid min-h-0 flex-1 place-items-center">
+          <AppEmpty :reason="t('predict.filterEmptyReason')" :next="t('predict.filterEmptyNext')" />
+        </div>
 
-      <template v-else>
-        <div v-if="inputMode === 'value'" class="flex min-h-96 flex-1 flex-col gap-5 md:flex-row">
-          <!--
+        <template v-else>
+          <div v-if="inputMode === 'value'" class="flex min-h-96 flex-1 flex-col gap-5 md:flex-row">
+            <!--
             **붙박이다** (architecture.md §8.13.1 "왼쪽은 붙박이다"). 오른쪽 답 목록은
             실험이 쌓일수록 길어지는데 왼쪽 입력은 짧다 — 붙박이가 아니면 답을 보려고
             내려 스크롤하는 순간 값을 바꿀 입력이 화면 밖으로 사라진다.
@@ -759,21 +768,21 @@ async function run(): Promise<void> {
             `stick-under-step-bar`). 여기 숫자를 적어 두면 바가 두 줄이
             되는 순간 그만큼 어긋나 바가 이 칸의 머리를 덮는다.
           -->
-          <div
-            ref="inputRowEl"
-            class="min-w-0 flex-1 self-start under-step-bar md:sticky md:max-w-lg md:stick-under-step-bar"
-          >
-            <InputRow
-              :fields="fields"
-              :values="values"
-              :ranges="ranges"
-              :status="inputStatus"
-              :lock="predictLock"
-              @set="set"
-            />
-          </div>
+            <div
+              ref="inputRowEl"
+              class="min-w-0 flex-1 self-start under-step-bar md:sticky md:max-w-lg md:stick-under-step-bar"
+            >
+              <InputRow
+                :fields="fields"
+                :values="values"
+                :ranges="ranges"
+                :status="inputStatus"
+                :lock="predictLock"
+                @set="set"
+              />
+            </div>
 
-          <!--
+            <!--
             **도착 지점이 바 아래에서 멈춘다.** 여백이 없으면 `scrollIntoView`가 목표를
             화면 맨 위에 붙여 놓는데, 그 자리는 붙박이 바가 덮고 있어(예측 화면이라 모든 폭에서 — 결정문 59의 예외)
             답 표의 제목(`predict.answerTitle`)이 가려진다.
@@ -781,61 +790,62 @@ async function run(): Promise<void> {
             **붙박이 열과 같은 이름을 쓴다** — 둘 다 "바 아래 첫 자리"를 가리키므로
             같은 값에서 나온다(§8.13.1 "왼쪽은 붙박이다").
           -->
-          <div ref="answerListEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto under-step-bar">
-            <!--
+            <div ref="answerListEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto under-step-bar">
+              <!--
               **머리글은 목록 밖이다** (open-decisions.md "머리글은 목록 밖에 선다").
               여기서는 목록이 정확히 하나라 한 번씩만 뜨지만, 사진 예측에서는 같은 셋이
               사진 수만큼 찍혔다. 무엇을 모델에 넣는지는 화면마다 다르므로 호출부가 말한다.
             -->
-            <div class="mb-5 flex flex-col gap-1.5">
-              <h3 class="text-xl leading-tight font-bold">{{ t('predict.answerTitle') }}</h3>
-              <p class="text-ink-soft">{{ t('predict.tabular.answerLead') }}</p>
-            </div>
+              <div class="mb-5 flex flex-col gap-1.5">
+                <h3 class="text-xl leading-tight font-bold">{{ t('predict.answerTitle') }}</h3>
+                <p class="text-ink-soft">{{ t('predict.tabular.answerLead') }}</p>
+              </div>
 
-            <AnswerList
-              data-type="tabular"
-              :models="visible"
-              :answers="answers"
-              :experiment-names="experimentNames"
-              :ranks="ranks"
-              :waiting="t('predict.tabular.waiting')"
-            >
-              <!--
+              <AnswerList
+                data-type="tabular"
+                :models="visible"
+                :answers="answers"
+                :experiment-names="experimentNames"
+                :ranks="ranks"
+                :waiting="t('predict.tabular.waiting')"
+              >
+                <!--
                 **답 목록 안에 든다** (architecture.md §8.13.1). `2번 군집`이라는 답만으로는
                 학생에게 정수 하나이고, 그 뜻을 만드는 것이 이 자리다 — 답과 떨어진 별도
                 섹션으로 두면 분류를 보다 온 학생에게 **화면이 통째로 달라 보인다.**
                 갈림표가 카드 위에 붙는 것과 같은 문법이고 방향만 다르다.
               -->
-              <template #detail>
-                <ClusterNeighbors
-                  :models="visible"
-                  :answers="answers"
-                  :dataset="dataset"
-                  :preprocessors="preprocessors"
-                  :model-files="modelFiles"
-                  :values="values"
-                  :experiment-names="experimentNames"
-                />
-              </template>
-            </AnswerList>
+                <template #detail>
+                  <ClusterNeighbors
+                    :models="visible"
+                    :answers="answers"
+                    :dataset="dataset"
+                    :preprocessors="preprocessors"
+                    :model-files="modelFiles"
+                    :values="values"
+                    :experiment-names="experimentNames"
+                  />
+                </template>
+              </AnswerList>
+            </div>
           </div>
-        </div>
 
-        <!--
+          <!--
           **파일 쪽의 결과는 `행 × 모델` 표다** (architecture.md §8.13.1). 표가 열을
           모델 수만큼 가지므로 두 칸으로 쪼개지 않고 전체 폭을 준다.
         -->
-        <AppPanel v-else class="min-h-0 flex-1">
-          <BatchPredict
-            ref="batch"
-            :models="visibleUsable"
-            :preprocessors="preprocessors"
-            :dataset="dataset"
-            :fields="fields"
-            :experiment-names="experimentNames"
-          />
-        </AppPanel>
-      </template>
+          <AppPanel v-else class="min-h-0 flex-1">
+            <BatchPredict
+              ref="batch"
+              :models="visibleUsable"
+              :preprocessors="preprocessors"
+              :dataset="dataset"
+              :fields="fields"
+              :experiment-names="experimentNames"
+            />
+          </AppPanel>
+        </template>
+      </div>
     </template>
   </div>
 </template>

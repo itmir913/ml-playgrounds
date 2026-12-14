@@ -44,6 +44,12 @@ const props = defineProps<{
    * 있으면 카드가 서고 '모두 마침'은 말하지 않는다(할 일이 남았을 때만 준다). 아래 ☑/☐ 줄은 한 단계의 것이라 안 선다.
    */
   current?: { number: number; labelKey: string }
+  /**
+   * 카드 없는 단추 줄이 `xl` 이상에서 **본문 격자의 오른쪽 칸**에 선다 — 왼쪽 칸(입력 방식 카드)과 같은 첫 줄이고
+   * 아래쪽 정렬이라 두 상자의 아래 선이 같다. 높이는 내용 그대로다. 붙는 것은 이 줄뿐이다 — 격자 칸의 붙박이는 칸 안에서
+   * 굴러도 붙는다(헤드리스 Chrome으로 잰 동작). 부모가 그 격자를 깔아 줄 때만 준다. `xl` 미만은 그대로다.
+   */
+  beside?: boolean
 }>()
 
 const { t } = useI18n()
@@ -286,6 +292,9 @@ onBeforeUnmount(() => {
     data-kind="action-row"
     data-solid
     class="bar-collapse sticky z-20 flex w-fit max-w-full flex-wrap items-center gap-3 self-end rounded-panel border border-line-strong bg-surface/80 p-3 shadow-card backdrop-blur-lg stick-task-card"
+    :class="
+      beside ? 'xl:col-span-2 xl:col-start-4 xl:row-start-1 xl:justify-self-end xl:self-end' : ''
+    "
   >
     <div
       v-if="$slots.below"

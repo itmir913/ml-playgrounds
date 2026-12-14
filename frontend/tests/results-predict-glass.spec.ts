@@ -76,7 +76,7 @@ describe('예측 화면의 겉', () => {
   it('입력 방식은 진짜 라디오 둘을 AppPanel이 감싼다', () => {
     const modes = tabular.match(/name="predict-input-mode"/g)?.length
     expect(modes, 'two radios').toBe(2)
-    expect(tabular).toMatch(/<AppPanel>\s*<div class="grid[^"]*md:grid-cols-2/)
+    expect(tabular).toMatch(/<AppPanel[^>]*>\s*<div class="grid[^"]*md:grid-cols-2/)
     expect(tabular).not.toMatch(/<div[^>]*rounded-panel/)
   })
 
