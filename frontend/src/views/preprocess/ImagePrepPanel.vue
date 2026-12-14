@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { canonicalizeImages } from '@/data/image/client'
 import { spawnCanonicalizeWorker } from '@/data/image/spawn'
 import { scoresWithTestImages, testSetBlockFor, testZipBlockFor } from '@/data/image/test-set'
@@ -570,7 +571,7 @@ function onStratify(event: Event): void {
       그리고 테스트용 zip이 와도 안 생긴다"). 테스트 데이터는 언제나 선택이라 언제나 체크된
       항목이 되고, 그건 학생에게 아무것도 안 알려 준다.
     -->
-    <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+    <AppPanel flow>
       <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
       <!--
         **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
@@ -742,7 +743,7 @@ function onStratify(event: Event): void {
       <div class="mt-4">
         <slot />
       </div>
-    </section>
+    </AppPanel>
   </div>
 
   <!--

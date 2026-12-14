@@ -715,7 +715,7 @@ async function commitRemoveCategory(): Promise<void> {
     <StepActionBar step="data">
       <!--
         **단추는 한 사슬이다.** 읽은 묶음이 서 있으면 [취소]·[이 사진 사용]이고, 아니면 [범주 만들기]·[사진 추가]다
-        (main의 `v-if="shownBatch"`/`v-else` 그대로) — 둘이 한꺼번에 서지 않는다.
+        — 둘이 한꺼번에 서지 않는다. main의 바깥 조건(`pending || entries || categories`)과 `shownBatch`를 한 사슬로 합쳤다.
       -->
       <template #end>
         <template v-if="shownBatch && (pending || entries.length > 0 || categories.length > 0)">

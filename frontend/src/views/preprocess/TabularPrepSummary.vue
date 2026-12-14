@@ -18,6 +18,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AppPanel from '@/components/AppPanel.vue'
 import { errorMessageKey } from '@/errors'
 import { effectiveOverrideCount, overrideSummaryColumns } from '@/ml/column-override'
 import type { RunPlan } from '@/ml/plan'
@@ -108,7 +109,7 @@ const unused = computed(() => {
 </script>
 
 <template>
-  <section v-if="data" class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+  <AppPanel v-if="data" flow>
     <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.summaryTitle') }}</h2>
 
     <!-- 거부 사유는 두 열 위에 전체 폭으로. 막혀 있으면 아래 숫자는 아직 뜻이 없다. -->
@@ -238,5 +239,5 @@ const unused = computed(() => {
         <p v-if="pending" class="text-ink-soft">{{ t('preprocess.tabular.summaryPending') }}</p>
       </dl>
     </div>
-  </section>
+  </AppPanel>
 </template>

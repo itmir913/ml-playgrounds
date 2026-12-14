@@ -13,6 +13,7 @@
 
 import { useI18n } from 'vue-i18n'
 
+import AppPanel from '@/components/AppPanel.vue'
 import AppTable from '@/components/AppTable.vue'
 import TermPopover from '@/components/TermPopover.vue'
 import { useFormat } from '@/composables/useFormat'
@@ -90,7 +91,7 @@ function cellText(
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+  <AppPanel flow>
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.previewTitle') }}</h2>
       <!--
@@ -216,5 +217,5 @@ function cellText(
         </tr>
       </tbody>
     </AppTable>
-  </section>
+  </AppPanel>
 </template>

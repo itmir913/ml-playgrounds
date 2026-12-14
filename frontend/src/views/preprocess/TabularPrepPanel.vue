@@ -27,6 +27,7 @@ import TermPopover from '@/components/TermPopover.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { useRadioGroupGuard } from '@/composables/useRadioGroupGuard'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns } from '@/data/columns'
@@ -740,7 +741,7 @@ const encodingHelp = computed(() =>
     라디오의 설명 줄이 글자마다 접힌다. 한 열로 쌓여도 위에서 아래가 곧 실행 순서다.
   -->
   <div v-if="settings && data && plan" class="flex flex-col gap-5">
-    <section class="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+    <AppPanel flow class="min-w-0">
       <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
       <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.columnsLead') }}</p>
 
@@ -776,10 +777,10 @@ const encodingHelp = computed(() =>
       <p v-if="trainRowUsage" class="mt-1 text-caution">
         {{ t('preprocess.tabular.rowsUsable', trainRowUsage) }}
       </p>
-    </section>
+    </AppPanel>
 
     <div class="grid gap-5 lg:grid-cols-2">
-      <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <AppPanel flow>
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
@@ -871,13 +872,13 @@ const encodingHelp = computed(() =>
           -->
           <slot />
         </div>
-      </section>
+      </AppPanel>
 
       <!--
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
-      <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <AppPanel flow>
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
@@ -1063,10 +1064,8 @@ const encodingHelp = computed(() =>
             @change="onTestPick"
           />
         </div>
-      </section>
-      <section
-        class="lg:col-span-2 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5"
-      >
+      </AppPanel>
+      <AppPanel flow class="lg:col-span-2">
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
         <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
@@ -1157,7 +1156,7 @@ const encodingHelp = computed(() =>
             </div>
           </div>
         </div>
-      </section>
+      </AppPanel>
       <!--
         **뽑기는 나누기 앞에 선다** (architecture.md §8.9). 실행 순서가 그렇고,
         화면을 위에서 아래로 읽으면 그 순서가 그대로 보여야 한다.

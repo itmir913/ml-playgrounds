@@ -115,6 +115,8 @@ describe('숫자 칸과 작업판', () => {
       },
     })
     expect(wrapper.element.tagName).toBe('DL')
+    // 칸이 없으면 줄 자체가 비어 보이지 않게 숨는다(`:empty`는 jsdom이 안 그리므로 틀의 클래스를 문다).
+    expect(wrapper.classes()).toContain('empty:hidden')
     wrapper.unmount()
     const fact = mount(StepFact, {
       props: { label: '파일 이름', title: 'iris-long-name.csv' },
@@ -139,5 +141,20 @@ describe('숫자 칸과 작업판', () => {
     expect(bare.find('h3').exists()).toBe(false)
     titled.unmount()
     bare.unmount()
+  })
+
+  it('flow 작업판은 같은 틀을 주되 쌓는 간격을 주지 않는다', () => {
+    const frame = 'rounded-card border border-line bg-surface p-4 shadow-card sm:p-5'
+    const stacked = mount(AppPanel, { slots: { default: '<p>본문</p>' } })
+    const flow = mount(AppPanel, { props: { flow: true }, slots: { default: '<p>본문</p>' } })
+    for (const one of [stacked, flow]) {
+      expect(one.attributes('data-kind')).toBe('panel')
+      expect(one.attributes('class')).toContain(frame)
+    }
+    expect(stacked.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col', 'gap-4']))
+    expect(flow.classes()).not.toContain('gap-4')
+    expect(flow.classes()).not.toContain('ink-trim')
+    stacked.unmount()
+    flow.unmount()
   })
 })

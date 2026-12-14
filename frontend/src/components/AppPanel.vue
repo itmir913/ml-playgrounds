@@ -11,13 +11,21 @@
  * `ink-trim`(`styles/utilities.css`)이 글 문단의 보이지 않는 반행간을 상쇄해, 보이는 간격이 gap과 같다.
  * 크기·늘어남(`min-w-0 3xl:flex-1` 등)은 부르는 쪽이 `class`로 준다.
  */
-defineProps<{ title?: string }>()
+defineProps<{
+  title?: string
+  /**
+   * 카드 **틀만** 쓴다 — 쌓는 간격(`gap-4`)과 글 상쇄(`ink-trim`)를 안 준다. 자식이 제 위 여백(`mt-*`)으로 간격을 갖는 오래된
+   * 판(전처리)이 같은 틀(바탕·선·그림자·안쪽 여백)을 복사하지 않고 이 부품에서 받기 위한 것이다. 새 판은 쓰지 않는다.
+   */
+  flow?: boolean
+}>()
 </script>
 
 <template>
   <section
     data-kind="panel"
-    class="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-card ink-trim sm:p-5"
+    class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5"
+    :class="flow ? '' : 'flex flex-col gap-4 ink-trim'"
   >
     <h3 v-if="title !== undefined" class="text-xl leading-tight font-bold">{{ title }}</h3>
     <slot />

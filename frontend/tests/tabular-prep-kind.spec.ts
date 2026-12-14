@@ -99,6 +99,16 @@ describe('데이터 전처리 카드의 누수 문장', () => {
     expect(cleaning[0]!.text()).toContain(NOTE)
     expect(wrapper.text().split(NOTE).length - 1).toBe(1)
   })
+
+  it('계획이 서지 않으면 어느 카드도 말하지 않는다', async () => {
+    // 글자가 든 타깃을 mean으로 살리면 학습이 거부한다 — 계획이 서지 않는 입력이다.
+    await useProjectStore().save(await scoreProject(true, 'mean'))
+    const wrapper = mount(TabularPrepPanel, { global: { plugins: [i18n] } })
+    await settle()
+    const vm = wrapper.vm as unknown as { runPlan: { ok: boolean } | null }
+    expect(vm.runPlan?.ok, 'the plan does not stand').toBe(false)
+    expect(wrapper.text()).not.toContain(NOTE)
+  })
 })
 
 describe('열 표가 학습과 같은 종류를 말한다', () => {
