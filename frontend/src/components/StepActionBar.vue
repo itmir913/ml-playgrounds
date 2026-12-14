@@ -121,7 +121,43 @@ function fill(spot: HTMLElement | null, wanted: (HTMLElement | null)[]): void {
   for (const el of list) spot.appendChild(el)
 }
 
+/**
+ * 브라우저는 노드를 떼어 다시 붙이면 포커스를 놓고 열린 팝오버를 닫는다. 폭 갈래가 바뀌면 Vue가 옛 자리째
+ * 상자를 문서에서 떼므로, 그 **앞**(`flush: 'pre'`)에 상자 안의 포커스와 열린 팝오버를 적어 두었다가
+ * 옮긴 뒤 돌려준다.
+ */
+interface Carried {
+  focused: HTMLElement | null
+  open: HTMLElement[]
+}
+let carried: Carried | null = null
+function remember(): Carried {
+  const boxes = Object.values(holders).filter((el): el is HTMLElement => el !== null)
+  const active = document.activeElement
+  return {
+    focused:
+      active instanceof HTMLElement && boxes.some((box) => box.contains(active)) ? active : null,
+    open: boxes
+      .flatMap((box) => [...box.querySelectorAll<HTMLElement>('[popover]')])
+      .filter(isOpen),
+  }
+}
 function place(): void {
+  const { focused, open } = carried ?? remember()
+  carried = null
+  placeBoxes()
+  for (const el of open) if (el.isConnected && !isOpen(el)) el.showPopover?.()
+  if (focused?.isConnected && document.activeElement !== focused)
+    focused.focus({ preventScroll: true })
+}
+function isOpen(el: HTMLElement): boolean {
+  try {
+    return el.matches(':popover-open')
+  } catch {
+    return false
+  }
+}
+function placeBoxes(): void {
   if (wide.value) {
     fill(spots.wBelow, [holders.below])
     fill(spots.wActions, [holders.more, holders.main, holders.end])
@@ -190,6 +226,8 @@ onMounted(() => {
 onUpdated(place)
 // 폭이 바뀌거나 카드가 생기고 사라지면 붙는 상자가 다른 요소가 된다.
 watch([wide, hasCard], () => void nextTick(observe))
+// 자리 갈래가 바뀌기 전에 포커스·열린 팝오버를 적는다.
+watch([wide, hasCard], () => (carried = remember()), { flush: 'pre' })
 onBeforeUnmount(() => {
   query?.removeEventListener('change', syncWide)
   observer?.disconnect()

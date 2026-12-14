@@ -235,6 +235,24 @@ describe('갱신은 이미 선 상자를 옮기지 않는다', () => {
   })
 })
 
+describe('폭을 넘을 때 포커스', () => {
+  /** 브라우저는 노드를 옮기면 포커스를 놓는다. 상자를 옮긴 뒤 돌려줘야 키보드 사용자가 길을 잃지 않는다. */
+  it('포커스가 있던 단추는 lg 경계를 넘어도 포커스를 지킨다', async () => {
+    await resize(true)
+    const wrapper = bar()
+    await nextTick()
+    const button = wrapper.find('[data-probe="fill"]').element as HTMLElement
+    button.focus()
+    expect(document.activeElement).toBe(button)
+    await resize(false)
+    expect(wrapper.find('[data-probe="fill"]').element).toBe(button)
+    expect(document.activeElement).toBe(button)
+    await resize(true)
+    expect(document.activeElement).toBe(button)
+    wrapper.unmount()
+  })
+})
+
 describe('덮는 높이', () => {
   /** 안 치우면 그 값이 문서에 남아 다음 화면의 도착 지점이 없는 바를 비켜선다. */
   it('내놓고, 떠날 때 치운다', () => {
