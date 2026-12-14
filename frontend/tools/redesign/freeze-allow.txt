@@ -4,3 +4,4 @@ logic file changed: CLAUDE.md  # decision 123 pointer (96258d4), docs-first rule
 logic file changed: frontend/welcome-shots6/welcome-1280-dark-1.png  # untracked mockup screenshot, never committed
 logic file changed: frontend/welcome-shots6/welcome-375-light-1.png  # untracked mockup screenshot, never committed
 logic file changed: frontend/index.html  # <html data-glass> turns the glass tokens on (decision 123)
+logic file changed: frontend/package.json  # lint script only (--cache, tools/), version untouched
