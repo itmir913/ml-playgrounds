@@ -179,7 +179,19 @@
 
 /** 단추 줄에 그릴 것이 없으면(빈 상태 화면) 빈 상자도 세우지 않는다. */
 @utility bar-collapse {
-  &:not(:has(> :not([data-bar-below]:empty))) {
+  &:not(:has(> [data-slot-holder]:not(:empty))):not(
+      :has([data-bar-below] > [data-slot-holder]:not(:empty))
+    ) {
+    display: none;
+  }
+}
+
+/*
+ * 슬롯 상자(StepActionBar의 data-slot-holder)가 하나도 안 그리면 그 자리도 서지 않는다.
+ * 상자가 들어가 있으므로 :empty가 아니라 이것이 empty:hidden의 몫을 한다.
+ */
+@utility slot-spot {
+  &:not(:has(> [data-slot-holder]:not(:empty))) {
     display: none;
   }
 }
@@ -937,12 +949,13 @@
  * 것이 바의 몫이다.
  */
 @utility thumb-bar {
-  &:has(> [data-thumb-actions]:empty):not(:has(> [data-bar-below]:not(:empty))) {
+  &:not(:has([data-slot-holder]:not(:empty))) {
     display: none;
   }
 }
 @utility thumb-actions {
-  & > * {
+  & > *,
+  & > [data-slot-holder] > * {
     flex-grow: 1;
     flex-basis: calc(var(--spacing) * 36);
     min-width: 0;

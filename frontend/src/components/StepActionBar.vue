@@ -29,7 +29,7 @@
  * 그 여백을 도로 빼 가장자리까지 닿는다.
  */
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '@/composables/useFormat'
@@ -82,6 +82,54 @@ const query =
     ? window.matchMedia('(min-width: 64rem)')
     : null
 const wide = ref(query?.matches ?? true)
+
+/**
+ * **슬롯은 한 번만 마운트하고 자리만 옮긴다.** 폭 갈래마다 `<slot>`을 따로 그리면 `lg`를 넘는 순간
+ * 슬롯 내용이 다시 마운트되어 단추의 지역 상태(`AppButton`의 진행 중)·포커스·열린 팝오버가 사라진다.
+ * 그래서 슬롯마다 **상자(`data-slot-holder`) 하나**를 맨 끝에 한 번만 그리고, 폭 갈래의 자리(`spots`)가
+ * 서고 나면 `place()`가 그 상자를 지금 폭의 자리로 옮긴다. 옮기는 것은 상자째라 안의 컴포넌트는
+ * 그대로다. `Teleport`의 선택자 대상은 문서에 붙어 있어야 해서 쓰지 않는다(떼어 낸 채 띄우는 화면 검사가 많다).
+ */
+const spots: Record<'wBelow' | 'wActions' | 'nMore' | 'nActions' | 'nBelow', HTMLElement | null> = {
+  wBelow: null,
+  wActions: null,
+  nMore: null,
+  nActions: null,
+  nBelow: null,
+}
+const holders: Record<'below' | 'more' | 'main' | 'end', HTMLElement | null> = {
+  below: null,
+  more: null,
+  main: null,
+  end: null,
+}
+const spotRef = (name: keyof typeof spots) => (el: unknown) => {
+  spots[name] = el instanceof HTMLElement ? el : null
+}
+const holderRef = (name: keyof typeof holders) => (el: unknown) => {
+  holders[name] = el instanceof HTMLElement ? el : null
+}
+
+/** 한 자리에 선 상자들의 순서는 더, 기본, 끝이다. 이미 맞으면 건드리지 않는다. */
+function fill(spot: HTMLElement | null, wanted: (HTMLElement | null)[]): void {
+  if (!spot) return
+  const list = wanted.filter((el): el is HTMLElement => el !== null)
+  const same =
+    list.length === spot.children.length && list.every((el, index) => spot.children[index] === el)
+  if (same) return
+  for (const el of list) spot.appendChild(el)
+}
+
+function place(): void {
+  if (wide.value) {
+    fill(spots.wBelow, [holders.below])
+    fill(spots.wActions, [holders.more, holders.main, holders.end])
+  } else {
+    fill(spots.nBelow, [holders.below])
+    fill(spots.nMore, [holders.more])
+    fill(spots.nActions, [holders.main, holders.end])
+  }
+}
 function syncWide(): void {
   wide.value = query?.matches ?? true
 }
@@ -126,10 +174,19 @@ function observe(): void {
   if (bottomEl.value) observer.observe(bottomEl.value)
 }
 
+/** 카드가 없는 넓은 폭의 줄은 붙는 상자이자 단추 자리다. */
+function actionRowRef(el: unknown): void {
+  topEl.value = el instanceof HTMLElement ? el : null
+  spots.wActions = topEl.value
+}
+
 onMounted(() => {
   query?.addEventListener('change', syncWide)
+  place()
   observe()
 })
+// 갈래가 바뀌거나 슬롯이 생기고 사라진 뒤에 상자를 제자리로 보낸다.
+onUpdated(place)
 // 폭이 바뀌거나 카드가 생기고 사라지면 붙는 상자가 다른 요소가 된다.
 watch([wide, hasCard], () => void nextTick(observe))
 onBeforeUnmount(() => {
@@ -172,33 +229,31 @@ onBeforeUnmount(() => {
     <template v-if="wide">
       <div
         v-if="$slots.below"
+        :ref="spotRef('wBelow')"
         data-bar-below
-        class="below-trim min-w-0 shrink-0 basis-80 empty:hidden lg:max-w-md"
-      >
-        <slot name="below" />
-      </div>
-      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 empty:hidden">
-        <slot name="more" />
-        <slot />
-        <slot name="end" />
-      </div>
+        class="below-trim min-w-0 shrink-0 basis-80 slot-spot lg:max-w-md"
+      />
+      <div
+        :ref="spotRef('wActions')"
+        class="flex shrink-0 flex-wrap items-center justify-end gap-3 slot-spot"
+      />
     </template>
   </section>
 
   <!-- 카드가 없는 화면의 넓은 폭: 단추 줄이 셸 아래에 붙는다. -->
   <div
     v-else-if="wide"
-    ref="topEl"
+    :ref="actionRowRef"
     data-kind="action-row"
     data-solid
     class="bar-collapse sticky z-20 flex w-fit max-w-full flex-wrap items-center gap-3 self-end rounded-panel border border-line-strong bg-surface p-3 shadow-card stick-task-card"
   >
-    <div v-if="$slots.below" data-bar-below class="below-trim min-w-0 empty:hidden">
-      <slot name="below" />
-    </div>
-    <slot name="more" />
-    <slot />
-    <slot name="end" />
+    <div
+      v-if="$slots.below"
+      :ref="spotRef('wBelow')"
+      data-bar-below
+      class="below-trim min-w-0 slot-spot"
+    />
   </div>
 
   <!-- 할 일 전부: ☑/☐로 끝낸 일과 남은 일을 가른다. -->
@@ -221,11 +276,10 @@ onBeforeUnmount(() => {
   <!-- 좁은 폭: `more`는 본문에 선다. -->
   <div
     v-if="!wide && $slots.more"
+    :ref="spotRef('nMore')"
     data-kind="more-row"
-    class="flex flex-wrap items-center gap-3 empty:hidden"
-  >
-    <slot name="more" />
-  </div>
+    class="flex flex-wrap items-center gap-3 slot-spot"
+  />
 
   <!-- ② 좁은 폭의 엄지 바: 단추 한 줄 + 상태·진행 한 줄. 단추가 없으면 서지 않는다. -->
   <div
@@ -235,12 +289,32 @@ onBeforeUnmount(() => {
     data-solid
     class="thumb-bar sticky z-20 order-last -mx-4 -mb-4 mt-auto flex flex-col gap-2 rounded-t-panel border-t border-line bg-surface p-3 shadow-card stick-thumb sm:-mx-5 sm:-mb-5"
   >
-    <div data-thumb-actions class="thumb-actions flex flex-wrap items-center gap-3">
-      <slot />
-      <slot name="end" />
-    </div>
-    <div v-if="$slots.below" data-bar-below class="below-trim min-w-0 empty:hidden">
+    <div
+      :ref="spotRef('nActions')"
+      data-thumb-actions
+      class="thumb-actions flex flex-wrap items-center gap-3"
+    />
+    <div
+      v-if="$slots.below"
+      :ref="spotRef('nBelow')"
+      data-bar-below
+      class="below-trim min-w-0 slot-spot"
+    />
+  </div>
+
+  <!-- 슬롯은 여기서 한 번만 마운트하고 `place()`가 폭에 따라 위 자리로 옮긴다. 순서: 더, 기본, 끝. -->
+  <div hidden data-slot-stash>
+    <div v-if="$slots.below" :ref="holderRef('below')" data-slot-holder class="contents">
       <slot name="below" />
+    </div>
+    <div v-if="$slots.more" :ref="holderRef('more')" data-slot-holder class="contents">
+      <slot name="more" />
+    </div>
+    <div v-if="$slots.default" :ref="holderRef('main')" data-slot-holder class="contents">
+      <slot />
+    </div>
+    <div v-if="$slots.end" :ref="holderRef('end')" data-slot-holder class="contents">
+      <slot name="end" />
     </div>
   </div>
 </template>

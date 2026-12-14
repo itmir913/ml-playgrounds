@@ -3446,9 +3446,8 @@ describe('도착 지점은 붙박이 바를 비켜선다', () => {
     )
     expect(utility('stick-thumb')).toContain('bottom: var(--shell-bottom)')
     expect(utility('stick-task-card')).toContain('--shell-top')
-    expect(utility('thumb-bar')).toContain('[data-thumb-actions]:empty')
-    // 단추가 없어도 상태·진행 줄이 차 있으면 바는 남는다.
-    expect(utility('thumb-bar')).toContain(':not(:has(> [data-bar-below]:not(:empty)))')
+    // 단추도 상태·진행도 그리지 않으면(슬롯 상자가 다 비면) 바는 서지 않는다 - 상태 줄만 차 있어도 남는다.
+    expect(utility('thumb-bar')).toContain(':not(:has([data-slot-holder]:not(:empty)))')
     // 붙는 것은 비치지 않는다 (`styles/glass.css`의 `[data-solid]`).
     for (const kind of ['task-card', 'action-row', 'thumb-bar']) {
       expect(open(kind), `${kind} is see-through`).toMatch(/\sdata-solid\b/)

@@ -10,7 +10,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, onBeforeUnmount, onMounted } from 'vue'
 
 import StepActionBar from '../src/components/StepActionBar.vue'
 import { i18n, setLocale } from '../src/i18n'
@@ -172,6 +172,41 @@ describe('할 일이 있는 단계', () => {
     expect(home(wrapper, 'end')).toBe('task-card')
     wrapper.unmount()
     expect(listeners.size, 'media listener left behind').toBe(0)
+  })
+})
+
+describe('슬롯은 폭을 넘어도 다시 마운트되지 않는다', () => {
+  /** 다시 마운트되면 `AppButton`의 지역 진행 상태·포커스·열린 팝오버가 사라진다. */
+  it('lg 경계를 오가도 슬롯 컴포넌트는 한 번만 마운트된다', async () => {
+    const mounted = vi.fn()
+    const unmounted = vi.fn()
+    const Probe = defineComponent({
+      props: { name: { type: String, required: true } },
+      setup(props) {
+        onMounted(() => mounted(props.name))
+        onBeforeUnmount(() => unmounted(props.name))
+        return () => h('button', { 'data-probe': props.name }, props.name)
+      },
+    })
+    const wrapper = mount(StepActionBar, {
+      slots: {
+        default: () => h(Probe, { name: 'fill' }),
+        end: () => h(Probe, { name: 'end' }),
+        more: () => h(Probe, { name: 'more' }),
+        below: () => h(Probe, { name: 'status' }),
+      },
+      global: { plugins: [i18n] },
+      attachTo: document.body,
+    })
+    await nextTick()
+    expect(mounted).toHaveBeenCalledTimes(4)
+    await resize(false)
+    await resize(true)
+    await resize(false)
+    expect(mounted).toHaveBeenCalledTimes(4)
+    expect(unmounted).not.toHaveBeenCalled()
+    for (const probe of ['fill', 'end', 'more', 'status']) home(wrapper, probe)
+    wrapper.unmount()
   })
 })
 
