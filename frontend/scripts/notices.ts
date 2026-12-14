@@ -78,6 +78,40 @@ export const BUNDLED_INSIDE: Readonly<Record<string, string>> = {
 }
 
 /**
+ * **`node_modules` 밖에서 들여온 남의 코드.** 키는 `frontend/` 기준 소스 경로이고, 그 파일이
+ * 산출물의 모듈로 들어갔을 때만 고지에 실린다 — 안 쓰게 되면 저절로 빠진다.
+ *
+ * 의존성으로 못 쓰는 이유는 `open-decisions.md` 결정 123에 있다. **파일 머리에 출처 주석이
+ * 있는 소스는 모두 여기 있어야 한다** — `tests/notices.spec.ts`가 문다.
+ * `version`은 모를 때 `null`이고, 그때는 이름만 적는다(지어내지 않는다).
+ */
+export interface Vendored {
+  readonly name: string
+  readonly version: string | null
+  readonly spdx: string
+  /** `licenses/` 안의 전문 파일. */
+  readonly file: string
+}
+
+export const VENDORED: Readonly<Record<string, Vendored>> = {
+  'src/components/GitHubMark.ts': {
+    name: 'Primer Octicons (mark-github-16 icon)',
+    version: null,
+    spdx: 'MIT',
+    file: 'primer-octicons.txt',
+  },
+}
+
+/** 모듈 id가 `VENDORED`의 어느 소스인지. 아니면 `null`이다. */
+export function vendoredFromId(id: string): Vendored | null {
+  const path = id.split('\\').join('/').split('?')[0] ?? ''
+  for (const [src, entry] of Object.entries(VENDORED)) {
+    if (path === src || path.endsWith(`/${src}`)) return entry
+  }
+  return null
+}
+
+/**
  * **고지에 적는 미리 학습된 모델.** 우리가 서빙하지 않지만 적는다 — 재배포 여부와
  * "학생이 무엇 위에서 학습하는가"는 다른 질문이다.
  *
@@ -182,6 +216,15 @@ function tidy(text: string): string {
  * 패키지 하나를 읽는다. **전문이 없으면 던진다** — 부르는 쪽이 빌드를 세운다.
  */
 export function readShipped(name: string): Shipped {
+  const vendored = Object.values(VENDORED).find((entry) => entry.name === name)
+  if (vendored !== undefined) {
+    return {
+      name,
+      version: vendored.version,
+      spdx: vendored.spdx,
+      text: tidy(readFileSync(join(SUPPLIED_DIR, vendored.file), 'utf8')),
+    }
+  }
   const dir = join(NODE_MODULES, ...name.split('/'))
   const manifest = join(dir, 'package.json')
   let version: string | null = null
@@ -337,7 +380,7 @@ function namesIn(bundle: Record<string, unknown>): string[] {
       originalFileNames?: readonly string[]
     }
     for (const id of Object.keys(one.modules ?? {})) {
-      const name = packageFromId(id)
+      const name = packageFromId(id) ?? vendoredFromId(id)?.name ?? null
       if (name !== null) found.push(name)
     }
     for (const id of one.originalFileNames ?? []) {

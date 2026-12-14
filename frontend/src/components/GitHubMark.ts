@@ -1,8 +1,11 @@
 /**
  * GitHub mark — 첫 화면(휴대폰)의 소스 코드 링크 아이콘.
  *
- * 출처: Primer Octicons `icons/mark-github-16.svg` (https://github.com/primer/octicons)
- * 라이선스: MIT License, Copyright (c) 2026 GitHub Inc.
+ * 출처: Primer Octicons 저장소(https://github.com/primer/octicons)의 `icons/mark-github-16.svg`.
+ *   버전: 릴리스 태그 확인 필요 — 경로 데이터는 그 저장소 main 브랜치의 같은 파일과 글자까지 대조했다.
+ *   `@primer/octicons` 의존성이 아니라 경로 하나만 벤더링한 이유는 `docs/open-decisions.md` 결정 123.
+ * 라이선스: MIT License, Copyright (c) 2026 GitHub Inc. (전문은 `scripts/licenses/primer-octicons.txt`,
+ *   빌드가 `third-party-notices.txt`에 싣는다 — `scripts/notices.ts`의 `VENDORED`)
  * 상표: GitHub mark는 GitHub의 상표다 — GitHub로 가는 링크에만 쓴다(github.com/logos).
  * 바꾼 것: path·viewBox는 원본 그대로. 색은 `fill="currentColor"`로 글자색을 따르고, 크기는 `size`로 받는다.
  */

@@ -33,7 +33,9 @@ import {
   REQUIRED,
   SUPPLIED,
   SUPPLIED_DIR,
+  VENDORED,
   packageFromId,
+  vendoredFromId,
   readShipped,
   renderNotices,
   unallowed,
@@ -83,6 +85,58 @@ describe('저장소가 채운 전문', () => {
     for (const name of REQUIRED) {
       expect(existsSync(join(NODE_MODULES, ...name.split('/'))), name).toBe(true)
     }
+  })
+})
+
+describe('node_modules 밖에서 들여온 코드', () => {
+  /** 머리(앞 20줄)에 `출처:`와 `라이선스:` 줄이 둘 다 있는 소스. 남의 코드를 들인 표시다. */
+  function withProvenanceHeader(dir: string): string[] {
+    const found: string[] = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        found.push(...withProvenanceHeader(path))
+        continue
+      }
+      const head = readFileSync(path, 'utf8').split('\n').slice(0, 20)
+      const has = (label: string): boolean =>
+        head.some((line) => new RegExp(`^\\s*\\*?\\s*${label}: `).test(line))
+      if (has('출처') && has('라이선스')) {
+        found.push(
+          path
+            .slice(process.cwd().length + 1)
+            .split('\\')
+            .join('/'),
+        )
+      }
+    }
+    return found
+  }
+
+  it('출처 주석이 머리에 있는 소스는 모두 VENDORED에 있다', () => {
+    const sources = withProvenanceHeader(join(process.cwd(), 'src'))
+    expect(sources.length).toBeGreaterThan(0)
+    expect(sources.filter((src) => VENDORED[src] === undefined)).toEqual([])
+  })
+
+  it('VENDORED의 소스와 전문 파일이 실제로 있고 허용 목록 안이다', () => {
+    for (const [src, entry] of Object.entries(VENDORED)) {
+      expect(existsSync(join(process.cwd(), src)), src).toBe(true)
+      expect(existsSync(join(SUPPLIED_DIR, entry.file)), entry.file).toBe(true)
+    }
+    expect(unallowed(Object.values(VENDORED).map((entry) => readShipped(entry.name)))).toEqual([])
+  })
+
+  it('산출물에 들어간 모듈이면 고지에 실리고, 안 들어갔으면 안 실린다', () => {
+    for (const [src, entry] of Object.entries(VENDORED)) {
+      expect(vendoredFromId(`C:/repo/frontend/${src}`)).toEqual(entry)
+      expect(vendoredFromId(`C:\\repo\\frontend\\${src.split('/').join('\\')}`)).toEqual(entry)
+      const shipped = readShipped(entry.name)
+      const text = renderNotices([shipped], [])
+      expect(text).toContain(entry.name)
+      expect(text).toContain('Copyright (c)')
+    }
+    expect(vendoredFromId('C:/repo/frontend/src/components/AppButton.vue')).toBeNull()
   })
 })
 
