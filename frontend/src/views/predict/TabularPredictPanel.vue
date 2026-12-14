@@ -770,7 +770,7 @@ async function run(): Promise<void> {
           -->
             <div
               ref="inputRowEl"
-              class="min-w-0 flex-1 self-start under-step-bar md:sticky md:max-w-lg md:stick-under-step-bar"
+              class="min-w-0 flex-1 self-start under-step-bar md:sticky md:max-w-lg md:stick-under-step-bar xl:stick-task-card"
             >
               <InputRow
                 :fields="fields"

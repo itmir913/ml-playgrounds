@@ -498,7 +498,7 @@ function remove(): void {
           **좁은 화면에서는 붙박이를 풀고 맨 위에 선다** (§8.18.1). 거기서는 옆에 놓을
           자리가 없고(§8.10.1), 붙박이로 두면 그 높이만큼 글 칸이 줄어든다.
         -->
-        <div class="self-start lg:sticky lg:col-span-3 lg:stick-under-step-bar">
+        <div class="self-start lg:sticky lg:col-span-3 lg:stick-under-step-bar xl:stick-task-card">
           <SectionIndex
             :sections="sections"
             :active="active ?? undefined"
