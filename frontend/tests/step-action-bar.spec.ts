@@ -219,7 +219,7 @@ describe('갱신은 이미 선 상자를 옮기지 않는다', () => {
     const button = wrapper.find('[data-probe="fill"]').element as HTMLElement
     const holder = button.closest('[data-slot-holder]')!
     const parent = holder.parentElement
-    expect(wrapper.find('[data-bar-below]').exists()).toBe(true)
+    expect(wrapper.find('[data-bar-below] [data-probe="status"]').text()).toBe('상태')
     button.focus()
     const moves = vi.fn()
     const watcher = new MutationObserver(moves)
