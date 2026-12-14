@@ -19,6 +19,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppField from '@/components/AppField.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import { useFormat } from '@/composables/useFormat'
 import type { Lock } from '@/locks'
@@ -82,11 +83,9 @@ function referenceOf(field: PredictionField): string | undefined {
     늘어나 휴대폰 문서가 옆으로 부푼다. `break-words`는 넘친 뒤에 끊을 뿐 그 폭 계산에 안
     들어간다. 물려받는 속성이라 카드에 한 번 둔다. 사람 확인(브라우저).
   -->
-  <section
-    class="flex flex-col gap-5 rounded-panel border border-line bg-surface p-4 wrap-anywhere"
-  >
+  <AppPanel class="wrap-anywhere">
     <div class="flex flex-col gap-1.5">
-      <h3 class="text-lg font-bold">{{ t('predict.tabular.inputTitle') }}</h3>
+      <h3 class="text-xl leading-tight font-bold">{{ t('predict.tabular.inputTitle') }}</h3>
       <p class="text-ink-soft">{{ t('predict.tabular.inputLead') }}</p>
       <!--
         **바꿀 칸 바로 위다.** "한두 칸만 바꿔서 다시 예측해 보세요"가 칸을 다 지나
@@ -140,5 +139,5 @@ function referenceOf(field: PredictionField): string | undefined {
         </template>
       </AppField>
     </div>
-  </section>
+  </AppPanel>
 </template>

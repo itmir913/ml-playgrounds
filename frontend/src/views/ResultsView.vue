@@ -12,10 +12,12 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
+import AppPanel from '@/components/AppPanel.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { experimentPreprocessor, type Preprocessor } from '@/ml/preprocess'
 import { experimentOrder } from '@/ml/results'
@@ -31,6 +33,11 @@ const { t } = useI18n()
 const project = useProjectStore()
 
 const experiments = computed(() => project.file?.document.runs.experiments ?? [])
+
+/** 숫자 칸 '학습한 모델' — 점검 요약(`ProjectSummary`)과 같은 뜻: 실패 포함 모든 실험의 모든 run. */
+const runCount = computed(() =>
+  experiments.value.reduce((total, experiment) => total + experiment.runs.length, 0),
+)
 
 /**
  * 상세 패널 등록부가 보는 축 (`ml/metric-panels.ts`).
@@ -117,19 +124,6 @@ function onHistoryToggle(event: Event): void {
 }
 
 /**
- * 상세를 가르는 선. **접히면 두 열이 한 열이 되므로 세로선이 뜻을 잃는다** (8.12) -
- * 좁은 화면에서 가로선이 되는 것과 같은 이유다.
- *
- * **템플릿에서 조립하지 않는다** (§10.1). 조건이 하나 더 붙는 날 마크업이 길어지고,
- * 그 조건을 아무도 안 본다.
- */
-const detailDivider = computed(() =>
-  historyOpen.value
-    ? 'border-t border-dashed border-line-strong pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5'
-    : 'border-t border-dashed border-line-strong pt-5',
-)
-
-/**
  * 지울 실험의 id. 확인 창이 열려 있는 동안만 값이 있다 (open-decisions.md 66 — 되돌릴 수 없으므로
  * 확인을 거친다).
  *
@@ -177,26 +171,18 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
 <template>
   <!-- `min-h-full`인 이유는 `views/data/TabularPanel.vue`에 적어 두었다. -->
   <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.results.label')" :purpose="t('steps.results.purpose')">
-      <template v-if="experiments.length > 0" #context>
-        <!--
-          **이름은 배지, 값은 plaintext다** (§8.16). 전처리와 학습 화면의 머리가 같은
-          문법으로 서 있는데 여기만 이름을 숨기고 값 안에 넣어 두었다 - `실험 4번`처럼
-          값이 스스로를 설명하면 검사는 통과하지만, 세 화면의 머리가 다른 모양이 된다.
+    <StepHeader :title="t('steps.results.label')" :purpose="t('steps.results.purpose')" />
 
-          **병기가 여기로 온다.** 이 배지가 학생이 화면에서 처음 만나는 `실험`이고,
-          왼쪽 목록의 제목은 그 아래다 (docs/copy.md §2).
-        -->
-        <div class="flex items-baseline gap-1.5">
-          <dt>
-            <AppBadge>{{ t('results.experiment') }}</AppBadge>
-          </dt>
-          <dd class="font-bold tabular-nums text-ink">
-            {{ t('results.experimentCount', experiments.length) }}
-          </dd>
-        </div>
-      </template>
-    </StepHeader>
+    <!--
+      **숫자 칸은 프로젝트 전체 값 둘이다** (#52, APPROVED.md). 점수 칸은 없다 — 실험마다 지표가 갈린다(분류·군집).
+      이 단계에는 할 일 카드도 동작 바도 없다(main처럼 누를 단추가 없다).
+    -->
+    <StepFacts v-if="experiments.length > 0">
+      <StepFact :label="t('results.experiment')">
+        {{ t('results.experimentCount', experiments.length) }}
+      </StepFact>
+      <StepFact :label="t('meta.runs')">{{ t('meta.countUnit', runCount) }}</StepFact>
+    </StepFacts>
 
     <!--
       **레일이 이미 잠그지만 빈 상태는 여전히 필요하다** — 남의 파일을 열면 학습 기록이
@@ -206,54 +192,40 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
       <AppEmpty :reason="t('results.emptyReason')" :next="t('results.emptyNext')" />
     </div>
 
+    <!--
+      **접으면 상세가 전폭이 된다** (8.13.3). 넓은 화면에서는 왼쪽 3분의 1이 상세로 넘어가고, 좁은 화면에서는
+      기록이 위 한 줄로 접힌다. 요구는 다르지만 **같은 규칙의 두 모양**이라 설명이 하나다. 두 칸은 점선이 아니라
+      각자 판이다(#52) — 한 열로 접히면 세로선이 뜻을 잃던 문제도 판이 갈라 준다.
+
+      **`<details>`인 이유는 키보드가 공짜로 따라오기 때문이다.** 키보드 지원은 배포 뒤로 미뤄 둔 항목이고, 이 앱에는
+      이미 선례가 둘 있다 (`data/TabularPanel.vue`의 좁은 화면 열 정보, `ExperimentDetail.vue`의 실패한 run).
+    -->
     <div
       v-else
-      class="flex min-h-96 flex-1 flex-col gap-5"
-      :class="historyOpen ? 'lg:flex-row' : ''"
+      class="flex flex-col gap-5"
+      :class="historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''"
     >
-      <!--
-        **접으면 상세가 전폭이 된다** (8.13.3). 넓은 화면에서는 왼쪽 320px이 상세로
-        넘어가고, 좁은 화면에서는 목록을 다 지나야 상세에 닿던 세로가 한 줄로 준다.
-        요구는 다르지만 **같은 규칙의 두 모양**이라 설명이 하나다.
+      <AppPanel :class="historyOpen ? 'lg:col-span-1' : ''">
+        <details :open="historyOpen" @toggle="onHistoryToggle">
+          <!--
+            **접혔을 때 무엇을 보고 있는지를 이 줄이 말한다** (8.13.3). 접었다는 표시만 남기면 좁은 화면에서 상세만
+            남고, 그것이 몇 번째 실험의 것인지 확인할 길이 화면에서 사라진다. 펼쳐져 있으면 아래 목록이 이미
+            말하므로 붙이지 않는다.
+          -->
+          <summary class="cursor-pointer font-bold text-ink-soft">
+            {{ t('results.experimentTitle') }}
+            <span v-if="!historyOpen && current" class="ml-1 text-ink">
+              {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
+            </span>
+          </summary>
+          <div class="mt-3 max-h-96 overflow-y-auto">
+            <ExperimentList :experiments="experiments" :selected="selected" @pick="pick" />
+          </div>
+        </details>
+      </AppPanel>
 
-        **`<details>`인 이유는 키보드가 공짜로 따라오기 때문이다.** 키보드 지원은 배포
-        뒤로 미뤄 둔 항목이고, 이 앱에는 이미 선례가 둘 있다 (`data/TabularPanel.vue`의
-        좁은 화면 열 정보, `ExperimentDetail.vue`의 실패한 run).
-      -->
-      <details
-        class="min-h-0 shrink-0 overflow-y-auto"
-        :class="historyOpen ? 'lg:w-80' : ''"
-        :open="historyOpen"
-        @toggle="onHistoryToggle"
-      >
-        <!--
-          **접혔을 때 무엇을 보고 있는지를 이 줄이 말한다** (8.13.3). 접었다는 표시만
-          남기면 좁은 화면에서 상세만 남고, 그것이 몇 번째 실험의 것인지 확인할 길이
-          화면에서 사라진다. 펼쳐져 있으면 아래 목록이 이미 말하므로 붙이지 않는다.
-        -->
-        <summary class="cursor-pointer pb-1.5 font-bold text-ink-soft">
-          {{ t('results.experimentTitle') }}
-          <span v-if="!historyOpen && current" class="ml-1 text-ink">
-            {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
-          </span>
-        </summary>
-        <ExperimentList :experiments="experiments" :selected="selected" @pick="pick" />
-      </details>
-
-      <!--
-        **두 열 사이를 점선으로 가른다** (§8.12). 왼쪽이 고르는 자리, 오른쪽이 고른 것의
-        속이라 학습 화면의 두 열과 같은 관계다 - 같은 선으로 갈라야 같은 문법으로 읽힌다.
-        한 열로 접히면 세로선이 뜻을 잃으므로 가로선이 된다.
-      -->
-      <div class="min-h-0 min-w-0 flex-1 overflow-y-auto" :class="detailDivider">
-        <!--
-          **스크롤 대상은 이 안쪽이지 바깥 상자가 아니다.** 바깥(`overflow-y-auto`)에
-          `scrollIntoView`를 걸면 그 상자를 화면 안으로 들이기만 하고 **상자 안의 스크롤은
-          내려간 그대로**라, 실험을 바꿔도 중간부터 보인다. 안쪽 머리를 가리키면 한 번에
-          둘 다 맞는다 - 좁은 화면에서는 상자가 화면에 들어오고, 넓은 화면에서는 상자
-          안이 맨 위로 올라간다.
-        -->
-        <!-- 도착 지점에 여백을 남긴다 (ExperimentDetail.vue 주석). -->
+      <AppPanel class="min-w-0" :class="historyOpen ? 'lg:col-span-2' : ''">
+        <!-- 스크롤 도착 지점에 여백을 남긴다 (ExperimentDetail.vue 주석). -->
         <div ref="detailEl" class="scroll-below-shell">
           <ExperimentDetail
             v-if="current && project.file"
@@ -274,7 +246,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
             </template>
           </ExperimentDetail>
         </div>
-      </div>
+      </AppPanel>
     </div>
 
     <AppDialog

@@ -27,6 +27,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import { useWork } from '@/composables/useWork'
 import { isClientError } from '@/errors'
@@ -674,34 +675,36 @@ async function run(): Promise<void> {
 
         **바 아래, 필터 위다.** 무엇을 넣을지가 먼저이고 어느 모델이 답할지가 그 다음이다.
       -->
-      <div class="grid gap-3 rounded-panel border border-line bg-surface p-4 md:grid-cols-2">
-        <label class="flex cursor-pointer items-start gap-2">
-          <input
-            type="radio"
-            name="predict-input-mode"
-            class="mt-1 size-4 shrink-0 accent-brand"
-            :checked="inputMode === 'value'"
-            @change="inputMode = 'value'"
-          />
-          <span class="flex flex-col">
-            <span class="font-bold">{{ t('predict.tabular.inputChoiceValue') }}</span>
-            <span class="text-ink-faint">{{ t('predict.tabular.inputChoiceValueNote') }}</span>
-          </span>
-        </label>
-        <label class="flex cursor-pointer items-start gap-2">
-          <input
-            type="radio"
-            name="predict-input-mode"
-            class="mt-1 size-4 shrink-0 accent-brand"
-            :checked="inputMode === 'file'"
-            @change="inputMode = 'file'"
-          />
-          <span class="flex flex-col">
-            <span class="font-bold">{{ t('predict.tabular.inputChoiceFile') }}</span>
-            <span class="text-ink-faint">{{ t('predict.tabular.inputChoiceFileNote') }}</span>
-          </span>
-        </label>
-      </div>
+      <AppPanel>
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="-my-1 flex cursor-pointer items-start gap-2">
+            <input
+              type="radio"
+              name="predict-input-mode"
+              class="mt-1 size-4 shrink-0 accent-brand"
+              :checked="inputMode === 'value'"
+              @change="inputMode = 'value'"
+            />
+            <span class="flex flex-col">
+              <span class="font-bold">{{ t('predict.tabular.inputChoiceValue') }}</span>
+              <span class="text-ink-faint">{{ t('predict.tabular.inputChoiceValueNote') }}</span>
+            </span>
+          </label>
+          <label class="-my-1 flex cursor-pointer items-start gap-2">
+            <input
+              type="radio"
+              name="predict-input-mode"
+              class="mt-1 size-4 shrink-0 accent-brand"
+              :checked="inputMode === 'file'"
+              @change="inputMode = 'file'"
+            />
+            <span class="flex flex-col">
+              <span class="font-bold">{{ t('predict.tabular.inputChoiceFile') }}</span>
+              <span class="text-ink-faint">{{ t('predict.tabular.inputChoiceFileNote') }}</span>
+            </span>
+          </label>
+        </div>
+      </AppPanel>
 
       <!--
         필터 칸은 각 축이 둘 이상일 때만 그 축을 보인다(`PredictFilters` 안에서
@@ -785,7 +788,7 @@ async function run(): Promise<void> {
               사진 수만큼 찍혔다. 무엇을 모델에 넣는지는 화면마다 다르므로 호출부가 말한다.
             -->
             <div class="mb-5 flex flex-col gap-1.5">
-              <h3 class="text-lg font-bold">{{ t('predict.answerTitle') }}</h3>
+              <h3 class="text-xl leading-tight font-bold">{{ t('predict.answerTitle') }}</h3>
               <p class="text-ink-soft">{{ t('predict.tabular.answerLead') }}</p>
             </div>
 
@@ -822,7 +825,7 @@ async function run(): Promise<void> {
           **파일 쪽의 결과는 `행 × 모델` 표다** (architecture.md §8.13.1). 표가 열을
           모델 수만큼 가지므로 두 칸으로 쪼개지 않고 전체 폭을 준다.
         -->
-        <div v-else class="min-h-0 flex-1">
+        <AppPanel v-else class="min-h-0 flex-1">
           <BatchPredict
             ref="batch"
             :models="visibleUsable"
@@ -831,7 +834,7 @@ async function run(): Promise<void> {
             :fields="fields"
             :experiment-names="experimentNames"
           />
-        </div>
+        </AppPanel>
       </template>
     </template>
   </div>

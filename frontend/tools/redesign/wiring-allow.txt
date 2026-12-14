@@ -31,3 +31,4 @@
 [train] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
 [train] interps missing (1->0): t('meta.tabular.target')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
 [train] interps missing (1->0): t('meta.tabular.usableFeatures')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[results] interps missing (1->0): t('results.experiment')  # the fact now goes through StepFact label prop (stage 5), same t() key; the count moved from the header badge to the number cells, and the value is still the same experimentCount
