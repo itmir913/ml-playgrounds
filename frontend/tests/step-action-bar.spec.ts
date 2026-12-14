@@ -210,6 +210,31 @@ describe('슬롯은 폭을 넘어도 다시 마운트되지 않는다', () => {
   })
 })
 
+describe('갱신은 이미 선 상자를 옮기지 않는다', () => {
+  /** 카드 없는 넓은 줄은 below 자리가 첫 자식이다. 길이 견줌이 틀려 상자를 다시 붙이면 포커스·도는 표시가 끊긴다. */
+  it('below가 있는 카드 없는 넓은 폭에서 갱신해도 단추 상자가 옮겨지지 않는다', async () => {
+    await resize(true)
+    const wrapper = bar()
+    await nextTick()
+    const button = wrapper.find('[data-probe="fill"]').element as HTMLElement
+    const holder = button.closest('[data-slot-holder]')!
+    const parent = holder.parentElement
+    expect(wrapper.find('[data-bar-below]').exists()).toBe(true)
+    button.focus()
+    const moves = vi.fn()
+    const watcher = new MutationObserver(moves)
+    watcher.observe(document.body, { childList: true, subtree: true })
+    wrapper.vm.$forceUpdate()
+    await nextTick()
+    await nextTick()
+    watcher.disconnect()
+    expect(moves).not.toHaveBeenCalled()
+    expect(holder.parentElement).toBe(parent)
+    expect(document.activeElement).toBe(button)
+    wrapper.unmount()
+  })
+})
+
 describe('덮는 높이', () => {
   /** 안 치우면 그 값이 문서에 남아 다음 화면의 도착 지점이 없는 바를 비켜선다. */
   it('내놓고, 떠날 때 치운다', () => {

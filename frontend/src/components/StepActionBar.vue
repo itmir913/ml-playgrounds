@@ -114,8 +114,9 @@ const holderRef = (name: keyof typeof holders) => (el: unknown) => {
 function fill(spot: HTMLElement | null, wanted: (HTMLElement | null)[]): void {
   if (!spot) return
   const list = wanted.filter((el): el is HTMLElement => el !== null)
-  const same =
-    list.length === spot.children.length && list.every((el, index) => spot.children[index] === el)
+  // 자리에는 상자가 아닌 자식(카드 없는 줄의 below 자리)이 함께 설 수 있다 — 상자만 견준다.
+  const current = [...spot.children].filter((el) => el.hasAttribute('data-slot-holder'))
+  const same = list.length === current.length && list.every((el, index) => current[index] === el)
   if (same) return
   for (const el of list) spot.appendChild(el)
 }
