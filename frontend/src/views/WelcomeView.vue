@@ -398,7 +398,7 @@ onMounted(refresh)
   -->
   <div class="flex min-h-full flex-col p-4 sm:p-6">
     <div v-if="ready" class="mx-auto flex w-full flex-1 flex-col items-center justify-center gap-5">
-      <AppPanel class="w-full max-w-2xl items-center text-center">
+      <AppPanel class="w-full max-w-2xl items-center text-center lg:px-10 lg:py-10">
         <div>
           <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ t('app.name') }}</h2>
           <p class="mt-4.5 -mb-1 pb-2 text-lg leading-relaxed text-ink-soft break-keep">
