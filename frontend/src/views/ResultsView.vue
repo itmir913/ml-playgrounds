@@ -204,7 +204,8 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
       class="flex flex-col gap-5"
       :class="historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''"
     >
-      <AppPanel :class="historyOpen ? 'lg:col-span-1' : ''">
+      <!-- 펼친 실험 기록은 넓은 폭에서 붙는다(위 간격은 할 일 카드와 같다). 접으면 붙지 않는다(소유자 실측 결정). -->
+      <AppPanel :class="historyOpen ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''">
         <details :open="historyOpen" @toggle="onHistoryToggle">
           <!--
             **접혔을 때 무엇을 보고 있는지를 이 줄이 말한다** (8.13.3). 접었다는 표시만 남기면 좁은 화면에서 상세만
@@ -220,7 +221,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
               {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
             </span>
           </summary>
-          <div class="mt-3 max-h-dvh overflow-y-auto">
+          <div class="mt-3 max-h-dvh overflow-y-auto lg:stick-fit-list">
             <ExperimentList :experiments="experiments" :selected="selected" @pick="pick" />
           </div>
         </details>
@@ -228,7 +229,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
 
       <AppPanel class="min-w-0" :class="historyOpen ? 'lg:col-span-2' : ''">
         <!-- 스크롤 도착 지점에 여백을 남긴다 (ExperimentDetail.vue 주석). -->
-        <div ref="detailEl" class="scroll-below-shell">
+        <div ref="detailEl" class="scroll-below-shell-in-panel">
           <ExperimentDetail
             v-if="current && project.file"
             :experiment="current"

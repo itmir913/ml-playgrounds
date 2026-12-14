@@ -172,6 +172,11 @@
   top: calc(var(--shell-top) + var(--spacing) * 5);
 }
 
+/** 붙은 판 안의 목록은 화면 안에서 끝나야 맨 아래까지 굴릴 수 있다: 위 자리·아래 셸·판 안 여백을 뺀 높이. */
+@utility stick-fit-list {
+  max-height: calc(100dvh - var(--shell-top) - var(--shell-bottom) - var(--spacing) * 24);
+}
+
 /** 엄지 바는 하단 단계 바(`--shell-bottom`) 바로 위에 붙는다. */
 @utility stick-thumb {
   bottom: var(--shell-bottom);
@@ -236,6 +241,14 @@
  */
 @utility scroll-below-shell {
   scroll-margin-top: calc(var(--shell-top) + var(--step-bar-height, 0px) + 1.25rem);
+}
+
+/**
+ * 판(`AppPanel`) **안쪽** 첫 자식이 도착 지점일 때: 판의 안쪽 여백(`p-5`)만큼 더 띄워야
+ * 판 테두리가 셸 밑으로 들어가지 않고, 위 간격이 붙은 판들의 간격(20px)과 같아진다(소유자 실측).
+ */
+@utility scroll-below-shell-in-panel {
+  scroll-margin-top: calc(var(--shell-top) + var(--step-bar-height, 0px) + 1.25rem + 1.25rem);
 }
 
 /**

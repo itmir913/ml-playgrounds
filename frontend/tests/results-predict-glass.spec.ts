@@ -48,7 +48,10 @@ describe('결과 화면의 겉', () => {
 
   it('접으면 상세가 전폭이 되는 두 모양은 그대로다', () => {
     expect(results).toContain("historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''")
-    expect(results).toContain("historyOpen ? 'lg:col-span-1' : ''")
+    expect(results).toContain(
+      "historyOpen ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''",
+    )
+    expect(results).toContain('lg:stick-fit-list')
     expect(results).toContain("historyOpen ? 'lg:col-span-2' : ''")
   })
 
