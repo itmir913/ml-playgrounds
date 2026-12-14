@@ -40,12 +40,14 @@ import { dataKindFor, lockedSentenceFor, stepTextKey } from '@/data/kinds'
 import { STEP_ICONS } from '@/icons'
 import {
   currentTask,
+  currentTaskNumber,
   isStepUnlocked,
   stepBlockers,
   stepTasks,
   STEP_IDS,
   type StepId,
 } from '@/router/steps'
+import { runCountOf } from '@/project/facts'
 import { needsSizeWarning } from '@/project/file-size'
 import { totalBytes } from '@/project/storage'
 import { useProjectStore } from '@/stores/project'
@@ -97,26 +99,18 @@ const steps = computed(() =>
 )
 
 /**
- * 지금 할 일이 프로젝트 전체 할 일 중 몇 번째인가 — 할 일 카드 원 안의 숫자. 판정은 등록부(`stepTasks`·`currentTask`)가
- * 이미 했고, 여기서는 그 줄의 차례만 센다.
+ * 지금 할 일이 프로젝트 전체 할 일 중 몇 번째인가 — 할 일 카드 원 안의 숫자. 센 것은 등록부(`currentTaskNumber`)이고,
+ * 못 찾을 때 둘러대는 값은 없다 — 카드는 `now`가 있을 때만 서므로 그때는 늘 숫자가 있다.
  */
-const nowNumber = computed(() => {
-  const all = steps.value.flatMap((entry) => entry.tasks)
-  const index = all.findIndex((task) => now.value !== null && task.key === now.value.key)
-  return index >= 0 ? index + 1 : 1
-})
+const nowNumber = computed(
+  () => currentTaskNumber(project.facts, project.taskType, project.dataType) ?? 0,
+)
 
 /**
  * 숫자 칸의 값. **`ProjectSummary`가 이미 계산하는 값과 같은 뜻이다** — 학습한 모델은 실패까지 센 모든 run,
  * 크기는 저장이 세는 `totalBytes`와 같은 함수다.
  */
-const runCount = computed(
-  () =>
-    project.file?.document.runs.experiments.reduce(
-      (total, experiment) => total + experiment.runs.length,
-      0,
-    ) ?? 0,
-)
+const runCount = computed(() => runCountOf(project.file?.document.runs.experiments ?? []))
 const projectBytes = computed(() => (project.file ? totalBytes(project.file) : 0))
 const sizeWarned = computed(() => needsSizeWarning(projectBytes.value))
 
@@ -160,7 +154,7 @@ function lockedText(step: StepId): string {
         {{ kind ? t(kind.labelKey) : t('meta.none') }}
       </StepFact>
       <StepFact :label="t('meta.runs')">{{ t('meta.countUnit', runCount) }}</StepFact>
-      <StepFact :label="t('meta.size')" :class="sizeWarned ? 'text-caution' : ''">
+      <StepFact :label="t('meta.size')" :class="sizeWarned ? 'font-bold text-caution' : ''">
         {{ format.bytes(projectBytes) }}
       </StepFact>
     </StepFacts>

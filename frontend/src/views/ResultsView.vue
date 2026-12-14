@@ -24,6 +24,7 @@ import { experimentOrder } from '@/ml/results'
 import { readFlag, writeFlag } from '@/prefs'
 import { removeExperiment } from '@/project/attach'
 import { readDataset } from '@/project/dataset'
+import { runCountOf } from '@/project/facts'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ExperimentDetail from './results/ExperimentDetail.vue'
@@ -35,9 +36,7 @@ const project = useProjectStore()
 const experiments = computed(() => project.file?.document.runs.experiments ?? [])
 
 /** 숫자 칸 '학습한 모델' — 점검 요약(`ProjectSummary`)과 같은 뜻: 실패 포함 모든 실험의 모든 run. */
-const runCount = computed(() =>
-  experiments.value.reduce((total, experiment) => total + experiment.runs.length, 0),
-)
+const runCount = computed(() => runCountOf(experiments.value))
 
 /**
  * 상세 패널 등록부가 보는 축 (`ml/metric-panels.ts`).
