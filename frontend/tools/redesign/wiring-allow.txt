@@ -26,3 +26,8 @@
 [preprocess] interps missing (2->1): t('meta.tabular.rows')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
 [preprocess] interps missing (1->0): t('meta.tabular.columns')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
 [train] conds missing (1->0): if=tasks.length > 0  # the task-card condition moved from the screen into StepActionBar (4514661), one place for all screens
+[train] interps missing (1->0): props.chosen.length === 0 ? t('train.noModelChosen') : t('train.modelSummary', props.chosen.length)  # the chosen-models card (stage 4, mockup) shows the same two keys in two places: the count beside the title when there are models, the empty sentence below the title when there are none; same keys, same condition
+[train] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.tabular.target')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
+[train] interps missing (1->0): t('meta.tabular.usableFeatures')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation

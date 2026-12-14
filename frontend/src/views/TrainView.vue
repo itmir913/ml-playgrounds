@@ -22,8 +22,10 @@ import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppLockZone from '@/components/AppLockZone.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppPopover from '@/components/AppPopover.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useTraining } from '@/composables/useTraining'
@@ -868,15 +870,7 @@ function leave(): void {
 
 <template>
   <div v-if="settings" class="flex flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')">
-      <!--
-        **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과
-        "특성 n개"가 박혀 있었는데 이미지에는 타깃 열이 없다.
-      -->
-      <template #context>
-        <component :is="kind.trainContext" v-if="kind" />
-      </template>
-    </StepHeader>
+    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" />
 
     <!--
       **할 일 카드이자 이 단계의 동작 자리다** (§8.13.1). 넓은 폭에서는 카드가 붙고, 좁은 폭에서는 단추가
@@ -989,8 +983,17 @@ function leave(): void {
     </StepActionBar>
 
     <!--
-      **세 축과 담긴 목록이 한 카드 안에 있다** (§8.12). 넓은 화면에서는 왼쪽이 고르는
-      자리, 오른쪽이 그 판단의 맥락인 담긴 목록이다 (§8.10.1).
+      **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
+      박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
+    -->
+    <StepFacts>
+      <component :is="kind.trainContext" v-if="kind" />
+    </StepFacts>
+
+    <!--
+      **세 축이 한 카드 안에 있다** (§8.12) — 서로를 좁히는 것들이라 카드로 갈라 놓으면 이어져 있다는 것이
+      안 보인다. **담은 목록은 그 아래 카드다** (#52 목업): 학습이 도는 동안 상태판이 되는 것이라
+      자기 카드와 자기 격자를 갖는다 (§8.10.1, §8.17).
     -->
     <!--
       **학습이 도는 동안에는 못 건드린다.** 실험은 [학습하기]를 누른 순간의 스냅샷으로 돌므로
@@ -1008,51 +1011,40 @@ function leave(): void {
       조용히 갈리는 자리다 (2026-09-02 R22 A-1). `train-preparing.spec.ts`가 축·가드·이
       목록이 **셋 다 `working`을 보는지** 지킨다.
     -->
-    <section class="min-w-0 rounded-panel border border-line bg-surface p-4">
-      <h2 class="font-bold">{{ t('train.modelsTitle') }}</h2>
-      <p class="mt-1 text-ink-soft">{{ t('train.modelsLead') }}</p>
+    <AppPanel class="min-w-0">
+      <div>
+        <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
+        <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
+      </div>
 
       <!-- 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 되돌리지 않는다. -->
-      <p v-if="targetIssue" class="mt-3 font-bold text-danger">{{ targetIssue }}</p>
+      <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
 
-      <div class="mt-4 grid gap-x-4 gap-y-5 lg:grid-cols-3">
-        <AppLockZone class="min-w-0 transition-opacity lg:col-span-2" :lock="workingLock">
-          <ModelAxes
-            :task-types="taskTypes"
-            :task-type="project.taskType"
-            :options="options"
-            :chosen="chosen"
-            :preferred-runtime="settings.runtime"
-            @pick-task-type="pickTaskType"
-            @add="addModel"
-          />
-        </AppLockZone>
+      <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
+        <ModelAxes
+          :task-types="taskTypes"
+          :task-type="project.taskType"
+          :options="options"
+          :chosen="chosen"
+          :preferred-runtime="settings.runtime"
+          @pick-task-type="pickTaskType"
+          @add="addModel"
+        />
+      </AppLockZone>
+    </AppPanel>
 
-        <!--
-          **두 열 사이도 점선으로 가른다** (§8.12). 축 사이를 가른 것과 같은 선이라
-          같은 문법으로 읽힌다. 한 열로 접히면 세로선이 뜻을 잃으므로 가로선이 된다.
-
-          **선 좌우의 여백은 카드 안 여백과 같은 값이다**(`p-4` ↔ `gap-x-4`+`pl-4`).
-          더 넓게 주었더니 선이 카드 안에서 혼자 헐렁해 보였다 (2026-08-13).
-        -->
-        <div
-          class="min-w-0 border-t border-dashed border-line-strong pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4"
-        >
-          <ChosenModels
-            :chosen="chosen"
-            :values="settings.hyperparameters"
-            :locks="chosenLocks"
-            :statuses="rowStatuses"
-            :estimates="estimates"
-            :started-at="rowStartedAt"
-            :now="training.now.value"
-            :running="working"
-            @remove="removeModel"
-            @set-param="setParam"
-          />
-        </div>
-      </div>
-    </section>
+    <ChosenModels
+      :chosen="chosen"
+      :values="settings.hyperparameters"
+      :locks="chosenLocks"
+      :statuses="rowStatuses"
+      :estimates="estimates"
+      :started-at="rowStartedAt"
+      :now="training.now.value"
+      :running="working"
+      @remove="removeModel"
+      @set-param="setParam"
+    />
 
     <!--
       **학습 중에 나가면 학습이 멈춘다.** 나가기는 [멈추기]와 같은 `training.cancel()`이라

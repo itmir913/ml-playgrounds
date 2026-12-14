@@ -20,9 +20,11 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppField from '@/components/AppField.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { lockReasons, type Lock, type LockReason } from '@/locks'
 import { outOfRange, parametersFor, type HyperparameterSpec } from '@/ml/hyperparams'
 import type { ChosenModel } from '@/ml/selection'
@@ -284,33 +286,23 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
 
 <template>
   <!--
-    **왼쪽 축과 같은 리듬으로 선다.** 축은 `제목 + mt-1.5`인데 여기만 간격이 달라서
-    두 열의 머리가 어긋나 보였다. 안쪽 여백도 위아래·좌우가 같아야 한다 — 한쪽만
-    좁으면 칸이 기울어 보인다.
+    **담은 목록은 자기 카드다** (#52 목업). 학습이 도는 동안 이 목록이 상태판이 되므로(§8.17) 고르는 카드와
+    갈라 두고, 넓으면 두 열로 선다. 같은 줄 카드는 옆 카드 높이에 맞춰 늘어난다(격자의 기본 stretch).
+    제목 줄의 개수는 **제목 바로 옆이다** — 목록 끝에 두면 추가한 모델이 많을 때 화면 밖으로 나간다.
   -->
-  <div class="min-w-0">
-    <h3 class="font-bold text-ink-soft">{{ t('train.chosenTitle') }}</h3>
+  <AppPanel class="min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 card-head">
+      <h3 class="text-xl leading-tight font-bold">{{ t('train.chosenTitle') }}</h3>
+      <span v-if="props.chosen.length > 0" class="-my-1 text-ink-soft">{{
+        t('train.modelSummary', props.chosen.length)
+      }}</span>
+    </div>
+    <p v-if="props.chosen.length === 0" class="text-ink-soft">{{ t('train.noModelChosen') }}</p>
 
-    <!--
-      **제목 바로 아래다.** 목록 끝에 두었더니 추가한 모델이 많을 때 세는 말이 화면 밖으로
-      나가, 정작 몇 개인지 궁금한 순간에 안 보였다. 왼쪽 축의 `제목 + 힌트`와도 같은
-      리듬이 된다(`AppChoices`).
-    -->
-    <p class="mt-1.5 text-ink-soft">
-      {{
-        props.chosen.length === 0
-          ? t('train.noModelChosen')
-          : t('train.modelSummary', props.chosen.length)
-      }}
-    </p>
-
-    <ul
-      v-if="props.chosen.length > 0"
-      class="mt-1.5 flex flex-col overflow-hidden rounded-panel border border-line"
-    >
+    <ul v-if="props.chosen.length > 0" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <!--
         **왼쪽 굵은 선이 상태다** (§8.17). 학습이 안 도는 동안에도 두께는 그대로 두고
-        색만 투명하게 한다 — 도는 순간 선이 생기면 목록 전체가 4px 밀린다.
+        색만 옅게 한다 — 도는 순간 선이 생기면 목록 전체가 4px 밀린다.
       -->
       <li
         v-for="{
@@ -324,151 +316,96 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
           lock,
         } in rows"
         :key="`${row.algorithm}:${row.runtime}:${index}`"
-        class="min-w-0 border-l-4 p-3"
-        :class="[
-          index > 0 ? 'border-t border-line' : '',
-          tone ? tone.accent : 'border-l-transparent',
-        ]"
+        data-kind="inner"
+        class="flex min-w-0 flex-col gap-4 rounded-panel border border-l-4 border-line bg-surface p-4 ink-trim"
+        :class="tone ? tone.accent : 'border-l-line'"
       >
         <!--
-          **[빼기]는 줄의 오른쪽 위에 못 박힌다.** 이름·학습할 곳·상태와 같은 줄에서
-          접히게 두면, 좁은 칸에서 셋이 두 줄이 되는 순간 버튼만 아래로 떨어져 나가
-          **모델 이름 밑에 혼자 놓인다** - 무엇을 빼는 버튼인지가 그때 흐려진다.
-          그래서 바깥은 안 접히는 두 칸(글자 / 버튼)이고, 접히는 것은 왼쪽 안에서다.
+          **이름·상태·학습할 곳·시간이 한 줄에서 함께 접힌다.** `ml-auto`가 시간을 오른쪽으로 밀어,
+          자리가 남으면 줄마다 같은 자리에 서고 모자라면 제 줄로 내려가 거기서 오른쪽에 선다.
+
+          **예상 시간은 끝난 줄에서만 사라진다** — 앞으로 걸릴 시간이 이미 끝난 줄에 남으면 거짓말이다.
+          **경과 시간은 도는 줄에만, 문턱을 넘긴 뒤에만 나온다** — 올라가는 숫자가 곧 *"안 멈췄다"*는
+          신호다 (`limits.ts`의 `TRAINING_ELAPSED_VISIBLE_AFTER_MS`).
+
+          **도는 동안에는 뺄 수 없다.** 실험은 [학습하기]를 누른 순간의 스냅샷으로 도므로 지금 빼도 도는
+          것은 안 바뀐다 - 뺄 수 있게 두면 화면이 지금 무엇이 도는지에 대해 거짓말을 하게 된다
+          (TrainView의 같은 판단).
         -->
-        <!--
-          **글자의 기준선으로 맞춘다.** 이름·예상 시간·[제거]가 서로 다른 상자에
-          들어 있는데(하나는 두 줄짜리 칸, 하나는 맨 글자, 하나는 안쪽 여백과 테두리를
-          가진 버튼) `items-start`로 맞추면 **상자의 위끝**이 맞고 글자는 안 맞는다.
-          `items-baseline`은 상자가 아니라 글자를 맞춘다.
-        -->
-        <div class="flex items-baseline gap-x-3">
-          <!--
-            **실행 방법은 이름 아래로 내린다.** 고르는 순간에 읽는 값이 아니라 이미 고른
-            값이고, 이름과 같은 줄에 두면 좁은 칸에서 예상 시간까지 셋이 접힌다.
-          -->
-          <div class="min-w-0 flex-1">
-            <!--
-              **이름·상태·숫자가 한 줄에서 함께 접힌다** (2026-09-01, 코드 소유자).
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span class="-my-1 font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
 
-              전에는 숫자 둘이 이 칸 **바깥에서 `shrink-0`**이었다. 그러면 좁아질 때 그
-              폭을 통째로 가져가고 **이름 칸이 0에 가깝게 눌린다** — 영어에서
-              `this computer`가 `comp`/`uter`로 쪼개졌고, 한국어에서도 이름이 반으로
-              꺾인 채 숫자가 그 옆에 붙었다. 안으로 들이면 좁아질 때 **줄이 늘 뿐 칸이
-              안 죽는다.**
+          <span v-if="tone" class="rounded-field px-2 py-0.5 font-bold" :class="tone.badge">
+            {{ t(tone.key) }}
+          </span>
 
-              **`ml-auto`가 숫자를 오른쪽으로 민다.** 자리가 남으면 예상 시간이 줄마다
-              같은 자리에 서고(아래 그 성질을 적어 둔 주석), 모자라면 제 줄로 내려가
-              거기서 오른쪽에 선다 — **접힌 자리가 뜻을 갖는다.**
-            -->
-            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span class="font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
+          <AppBadge>{{ t(`runtimes.${row.runtime}`) }}</AppBadge>
 
-              <span v-if="tone" class="rounded-field px-2 py-0.5" :class="tone.badge">
-                {{ t(tone.key) }}
-              </span>
-
-              <!--
-                **예상 시간은 줄마다 같은 자리에 선다.** 모델 이름 옆에 흘려 두었더니
-                이름 길이가 줄마다 달라 숫자가 들쑥날쑥해 보였다 — 훑을 때 알고 싶은
-                것이 "어느 것이 오래 걸리나"인데, 그러려면 숫자가 한 줄로 서야 한다.
-
-                **끝난 줄에서만 사라진다** (2026-09-01, 코드 소유자). 전에는 학습이 도는
-                동안 통째로 숨겼는데, **학생이 지금 기다리는 그 순간에 얼마나 더 기다릴지를
-                못 봤다.** 원래 걱정은 *"끝난 줄에도 약 3분이 남는다"*였고 그건 끝난 줄의
-                문제라, 거기서만 빼면 둘 다 지켜진다.
-
-                **경과 시간이 그 왼쪽에 선다.** 도는 줄에만, 그리고 문턱을 넘긴 뒤에만
-                나온다 — 올라가는 숫자가 곧 *"안 멈췄다"*는 신호다 (`limits.ts`의
-                `TRAINING_ELAPSED_VISIBLE_AFTER_MS`).
-              -->
-              <span
-                v-if="clocks[index] !== null || showsEstimate"
-                class="ml-auto flex items-baseline gap-x-3 text-ink-soft"
-              >
-                <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
-                  {{ t('train.elapsed', clocks[index]!) }}
-                </span>
-                <span v-if="showsEstimate">{{ estimateText }}</span>
-              </span>
-            </div>
-
-            <p class="mt-1 text-ink-soft">{{ t(`runtimes.${row.runtime}`) }}</p>
-            <!--
-              **잠긴 이유는 줄 안에 선다** (`open-decisions.md` 55). 유형을 바꾸면 줄이 사라지던
-              자리다 — 이제 줄은 남고, 왜 이번 학습에 안 들어가는지와 유형을 되돌리면 다시
-              들어간다는 것이 여기서 보인다.
-            -->
-            <p v-for="reason in reasons" :key="reason" class="mt-1 text-caution">
-              {{ t(`client.${reason}`) }}
-            </p>
-          </div>
-
-          <!--
-            **세로 여백을 되당긴다. 기준선 정렬과 둘 다 필요하다.**
-
-            기준선으로 맞추면 브라우저는 버튼의 **글자**를 이름의 글자에 맞추는데, 버튼의
-            상자는 그 글자보다 `py-2.5`+테두리만큼 위로 더 뻗는다. 그만큼 줄이 위로
-            자라서 **안쪽 여백은 사방이 12px인데 위만 23px로 보인다.** 되당기면 상자가
-            차지하는 자리만 줄고 글자의 기준선은 그대로다 — 남는 것은 테두리 1px이다.
-
-            **둘 중 하나만으로는 안 된다** (2026-08-31에 둘 다 한 번씩 틀렸다).
-            되당기기만 하면 상자가 맞고 글자가 어긋나고, 기준선만 쓰면 글자가 맞고
-            여백이 어긋난다. 누를 자리는 어느 쪽이든 그대로다.
-
-            **도는 동안에는 뺄 수 없다.** 실험은 [학습하기]를 누른 순간의 스냅샷으로 도므로
-            지금 빼도 도는 것은 안 바뀐다 - 뺄 수 있게 두면 화면이 지금 무엇이 도는지에
-            대해 거짓말을 하게 된다 (TrainView의 같은 판단).
-          -->
-          <AppButton
-            v-if="!props.running"
-            variant="ghost"
-            class="-my-2.5 shrink-0"
-            @click="emit('remove', index)"
+          <span
+            v-if="clocks[index] !== null || showsEstimate"
+            class="-my-1 ml-auto flex items-baseline gap-x-3 text-ink-soft"
           >
+            <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
+              {{ t('train.elapsed', clocks[index]!) }}
+            </span>
+            <span v-if="showsEstimate">{{ estimateText }}</span>
+          </span>
+
+          <AppButton v-if="!props.running" variant="ghost" @click="emit('remove', index)">
             {{ t('train.removeModel') }}
           </AppButton>
         </div>
+
+        <!--
+          **잠긴 이유는 줄 안에 선다** (`open-decisions.md` 55). 유형을 바꾸면 줄이 사라지던 자리다 —
+          이제 줄은 남고, 왜 이번 학습에 안 들어가는지와 유형을 되돌리면 다시 들어간다는 것이 여기서 보인다.
+        -->
+        <p v-for="reason in reasons" :key="reason" class="text-caution">
+          {{ t(`client.${reason}`) }}
+        </p>
 
         <!--
           **잠긴 줄의 손잡이는 값을 보이되 고칠 수 없다** (`open-decisions.md` 55, R38-D55 B-3).
           학습이 그 줄을 무시하는데 고치게 두면 화면이 거짓말을 한다. **지우지는 않는다** —
           유형을 되돌리면 그 값으로 돈다. `readonly`인 이유는 §8.9.1.1과 같다(값이 읽혀야 한다).
         -->
-        <details
+        <div
           v-if="specsOf(row).length > 0 && !props.running"
-          class="mt-3 rounded-panel border border-line"
+          data-kind="inner"
+          class="flex flex-col gap-4 rounded-panel border border-line bg-surface-sunken p-4 ink-trim"
         >
-          <summary class="cursor-pointer px-3 py-2 font-bold text-ink-soft">
-            {{ t('train.tuning') }}
-          </summary>
+          <details>
+            <summary class="-my-1 cursor-pointer font-bold">
+              {{ t('train.tuning') }}
+            </summary>
 
-          <div class="flex flex-wrap gap-x-6 gap-y-4 border-t border-line p-3">
-            <AppField
-              v-for="spec in specsOf(row)"
-              :key="spec.name"
-              :label="t(`hyperparams.${spec.name}`)"
-              :hint="t('train.range', { min: spec.min, max: spec.max })"
-              :error="outOfRangeNames.has(spec.name) ? t('train.outOfRange') : undefined"
-            >
-              <template #default="field">
-                <AppInput
-                  v-bind="field"
-                  type="number"
-                  class="w-40 rounded-field border border-line-strong bg-surface px-2 py-1"
-                  readable
-                  :lock="lock"
-                  :value="valueOf(row, spec)"
-                  :min="spec.min"
-                  :max="spec.max"
-                  :step="spec.step"
-                  @change="onParam(row, spec, $event)"
-                />
-              </template>
-            </AppField>
-          </div>
-        </details>
+            <div class="mt-4 grid gap-3 md:grid-cols-2">
+              <AppField
+                v-for="spec in specsOf(row)"
+                :key="spec.name"
+                :label="t(`hyperparams.${spec.name}`)"
+                :hint="t('train.range', { min: spec.min, max: spec.max })"
+                :error="outOfRangeNames.has(spec.name) ? t('train.outOfRange') : undefined"
+              >
+                <template #default="field">
+                  <AppInput
+                    v-bind="field"
+                    type="number"
+                    class="w-40 rounded-field border border-line-strong bg-surface px-2 py-1"
+                    readable
+                    :lock="lock"
+                    :value="valueOf(row, spec)"
+                    :min="spec.min"
+                    :max="spec.max"
+                    :step="spec.step"
+                    @change="onParam(row, spec, $event)"
+                  />
+                </template>
+              </AppField>
+            </div>
+          </details>
+        </div>
       </li>
     </ul>
-  </div>
+  </AppPanel>
 </template>

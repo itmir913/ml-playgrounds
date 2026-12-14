@@ -181,6 +181,7 @@ function onTaskType(id: string): void {
 <template>
   <div class="flex flex-col gap-4">
     <AppChoices
+      class="-mt-1"
       :label="t('train.taskTitle')"
       :items="taskChoices"
       :selected="props.taskType"
@@ -198,6 +199,7 @@ function onTaskType(id: string): void {
 
     <template v-else>
       <AppChoices
+        class="-mt-1"
         :label="t('train.pickModel')"
         :items="modelChoices"
         :selected="algorithm"
@@ -213,6 +215,7 @@ function onTaskType(id: string): void {
         그대로 두고 문장이 나머지 절반을 말하게 했다 (2026-08-13).
       -->
       <AppChoices
+        class="-mt-1"
         :label="t('train.pickRuntime')"
         :hint="t('train.pickRuntimeHint')"
         :items="runtimeChoices"
@@ -229,7 +232,9 @@ function onTaskType(id: string): void {
       <!-- [담기]도 같은 선으로 가른다. 고르는 일이 아니라 담는 일이다. -->
       <hr class="border-t border-dashed border-line-strong" />
 
-      <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+      <div
+        class="flex flex-col items-end gap-y-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4"
+      >
         <p v-if="blocked" class="min-w-0 text-ink-soft">{{ blocked }}</p>
         <!--
           **[담기]는 잠그지 않는다** (결정문 65 "구조 뒤 감사에서 더한 것"). 누르면 `TrainView.addModel`이
