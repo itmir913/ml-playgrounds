@@ -20,13 +20,14 @@ import { useI18n } from 'vue-i18n'
 
 import { dataKindFor, stepTextKey } from '@/data/kinds'
 
-import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppField from '@/components/AppField.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { canonicalizeImages } from '@/data/image/client'
 import type { PickImages } from '@/data/image/sources'
@@ -694,28 +695,7 @@ async function commitRemoveCategory(): Promise<void> {
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)">
-      <template #context>
-        <template v-if="entries.length > 0">
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.image.photos') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ t('meta.image.countUnit', entries.length) }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.image.categories') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ t('meta.countUnit', categories.length) }}
-            </dd>
-          </div>
-        </template>
-      </template>
-    </StepHeader>
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께 쓴다"). 표 경로·학습·예측과
@@ -798,9 +778,19 @@ async function commitRemoveCategory(): Promise<void> {
       </template>
     </StepActionBar>
 
+    <!-- 한눈 요약 — 사진 수, 범주 수(이전의 머리 맥락). 범주별 막대는 두지 않는다(범주 수에 따라 늘어난다). -->
+    <StepFacts v-if="entries.length > 0">
+      <StepFact :label="t('meta.image.photos')">
+        {{ t('meta.image.countUnit', entries.length) }}
+      </StepFact>
+      <StepFact :label="t('meta.image.categories')">
+        {{ t('meta.countUnit', categories.length) }}
+      </StepFact>
+    </StepFacts>
+
     <div
       v-if="entries.length === 0 && categories.length === 0"
-      class="grid min-h-96 flex-1 place-items-center rounded-panel border-2 border-dashed transition-colors"
+      class="grid min-h-96 flex-1 place-items-center rounded-card border-2 border-dashed transition-colors"
       :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
     >
       <!--

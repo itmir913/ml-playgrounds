@@ -26,12 +26,14 @@ import { useFormat } from '@/composables/useFormat'
 
 import { dataKindFor, stepTextKey } from '@/data/kinds'
 
-import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppTable from '@/components/AppTable.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns, toDataset, type ColumnSummary } from '@/data/columns'
@@ -359,50 +361,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)">
-      <template #context>
-        <template v-if="saved">
-          <!-- **`relative`는 아래 `sr-only`의 담는 상자다** (2026-09-22). -->
-          <div class="relative flex gap-1.5">
-            <dt class="sr-only">{{ t('data.tabular.fileName') }}</dt>
-            <dd
-              class="max-w-56 truncate font-bold text-ink"
-              :title="
-                typeof saved.reference.originalFileName === 'string'
-                  ? saved.reference.originalFileName
-                  : undefined
-              "
-            >
-              {{ saved.reference.originalFileName }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.tabular.rows') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ format.count(saved.dataset.rows.length) }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('meta.tabular.columns') }}</AppBadge>
-            </dt>
-            <dd class="font-bold tabular-nums text-ink">
-              {{ format.count(saved.columns.length) }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt>
-              <AppBadge>{{ t('data.tabular.encoding') }}</AppBadge>
-            </dt>
-            <dd class="font-bold text-ink">
-              {{ saved.reference.sourceEncoding ?? saved.reference.encoding }}
-            </dd>
-          </div>
-        </template>
-      </template>
-    </StepHeader>
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께
@@ -416,7 +375,55 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
       조작 줄을 따로 두면 눌러야 할 [이 데이터 사용]이 바 밖에 있게 된다.
     -->
     <StepActionBar step="data">
-      <template v-if="opened" #more>
+      <!-- 단추는 한 사슬이다 — 고르는 중이면 [취소]·[이 데이터 사용], 아니면 [데이터 교체]. 한꺼번에 서지 않는다. -->
+      <template #end>
+        <template v-if="opened">
+          <AppButton variant="secondary" @click="opened = null">
+            {{ t('common.cancel') }}
+          </AppButton>
+          <AppButton :lock="busyLock" :action="requestApply">{{ t('data.tabular.use') }}</AppButton>
+        </template>
+        <AppButton
+          v-else-if="saved"
+          variant="secondary"
+          :lock="busyLock"
+          @click="fileInput?.click()"
+        >
+          {{ busy ? t('data.tabular.reading') : t('data.tabular.change') }}
+        </AppButton>
+      </template>
+    </StepActionBar>
+
+    <!-- 한눈 요약 — 파일 이름, 행·열 개수, 문자 인코딩(이전의 머리 맥락). -->
+    <StepFacts v-if="saved">
+      <StepFact
+        :label="t('data.tabular.fileName')"
+        :title="
+          typeof saved.reference.originalFileName === 'string'
+            ? saved.reference.originalFileName
+            : undefined
+        "
+      >
+        {{ saved.reference.originalFileName }}
+      </StepFact>
+      <StepFact :label="t('meta.tabular.rows')">
+        {{ format.count(saved.dataset.rows.length) }}
+      </StepFact>
+      <StepFact :label="t('meta.tabular.columns')">
+        {{ format.count(saved.columns.length) }}
+      </StepFact>
+      <StepFact :label="t('data.tabular.encoding')">
+        {{ saved.reference.sourceEncoding ?? saved.reference.encoding }}
+      </StepFact>
+    </StepFacts>
+
+    <!--
+      **파일 확인 판** — 파일 이름·시트·머리글을 정하는 조작이 이 판 안에 선다. 정하는 것과 확정하는 것
+      ([이 데이터 사용])이 한 화면에 있어, 학생이 체크를 바꾸고 다른 자리로 눈을 옮기지 않는다. 좁은 폭의
+      엄지 바에는 [취소]·[이 데이터 사용]만 선다.
+    -->
+    <AppPanel v-if="opened">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
         <span class="max-w-64 truncate font-bold" :title="opened.fileName">{{
           opened.fileName
         }}</span>
@@ -439,26 +446,8 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         </label>
 
         <span v-if="!hasHeader" class="text-ink-soft">{{ t('data.tabular.noHeaderNote') }}</span>
-      </template>
-
-      <!-- 단추는 한 사슬이다 — 고르는 중이면 [취소]·[이 데이터 사용], 아니면 [데이터 교체]. 한꺼번에 서지 않는다. -->
-      <template #end>
-        <template v-if="opened">
-          <AppButton variant="secondary" @click="opened = null">
-            {{ t('common.cancel') }}
-          </AppButton>
-          <AppButton :lock="busyLock" :action="requestApply">{{ t('data.tabular.use') }}</AppButton>
-        </template>
-        <AppButton
-          v-else-if="saved"
-          variant="secondary"
-          :lock="busyLock"
-          @click="fileInput?.click()"
-        >
-          {{ busy ? t('data.tabular.reading') : t('data.tabular.change') }}
-        </AppButton>
-      </template>
-    </StepActionBar>
+      </div>
+    </AppPanel>
 
     <!--
       **두 열로 갈리는 폭은 `3xl`(1920px)이다** (architecture.md §8.9, 2026-09-22). 한때 `md`였는데
@@ -489,11 +478,11 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         세운다 — 열 수가 많은 표를 넣고 브라우저에서 재는 것이 유일한 길이고, 그렇게
         쟀다(`docs/rule-coverage.md`).
       -->
-      <aside
+      <AppPanel
         v-if="shown"
-        class="flex min-w-0 flex-col gap-3 rounded-panel border border-line bg-surface p-4 3xl:order-last 3xl:min-h-0 3xl:w-160 3xl:shrink-0"
+        :title="t('data.tabular.inspector')"
+        class="min-w-0 3xl:order-last 3xl:min-h-0 3xl:w-160 3xl:shrink-0"
       >
-        <h3 class="leading-tight font-bold text-ink-soft">{{ t('data.tabular.inspector') }}</h3>
         <div class="flex flex-col 3xl:min-h-0 3xl:flex-1">
           <ColumnInspector
             :columns="shown.columns"
@@ -501,7 +490,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
             @visualize="charting = $event"
           />
         </div>
-      </aside>
+      </AppPanel>
 
       <!--
         **표도 카드에 담는다** (§8.9, 2026-08-13). 전처리가 같은 성질의 표를 이미 카드에
@@ -511,19 +500,11 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         **데이터가 없을 때는 카드가 없다.** 그 자리는 파일을 떨어뜨리는 과녁이고,
         과녁을 카드 안에 넣으면 떨어뜨릴 자리가 그만큼 줄어든다.
       -->
-      <section
+      <AppPanel
         v-if="shown"
-        class="flex min-w-0 flex-col gap-3 rounded-panel border border-line bg-surface p-4 3xl:min-h-0 3xl:flex-1"
+        :title="t('data.tabular.previewTitle')"
+        class="min-w-0 3xl:min-h-0 3xl:flex-1"
       >
-        <!--
-          **제목의 줄 높이를 조인다.** 기본 줄 상자는 글자보다 위아래로 4px씩 넓어서,
-          카드 위 여백이 16px인데 20px처럼 보인다 - 아래는 표의 테두리가 딱 떨어지므로
-          위만 길어 보인다 (2026-08-13).
-        -->
-        <h3 class="leading-tight font-bold text-ink-soft">
-          {{ t('data.tabular.previewTitle') }}
-        </h3>
-
         <AppTable class="3xl:min-h-0 3xl:flex-1">
           <thead class="sticky top-0 z-10">
             <tr>
@@ -574,12 +555,12 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
             {{ t('common.nextPage') }}
           </AppButton>
         </div>
-      </section>
+      </AppPanel>
 
       <!-- **과녁은 스스로 높이를 갖는다.** `3xl` 미만에서는 늘려 줄 부모가 없다. -->
       <div
         v-else
-        class="grid min-h-64 place-items-center rounded-panel border-2 border-dashed transition-colors 3xl:min-h-0 3xl:flex-1"
+        class="grid min-h-64 place-items-center rounded-card border-2 border-dashed transition-colors 3xl:min-h-0 3xl:flex-1"
         :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
       >
         <AppEmpty :reason="t('data.tabular.emptyReason')" :next="t('data.tabular.dropHint')">

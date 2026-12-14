@@ -144,7 +144,8 @@ describe('전처리 요약', () => {
     expect(text).toContain('훈련 데이터')
     expect(text).toContain('3행')
     expect(text).toContain('1행')
-    expect(text).toContain('대체한 값과 스케일링 기준은 훈련 데이터에서만 구합니다.')
+    // 누수 문장은 데이터 전처리 카드로 옮겼다 — 요약 카드에는 없다 (tabular-prep-kind.spec.ts).
+    expect(text).not.toContain('대체한 값과 스케일링 기준은 훈련 데이터에서만 구합니다.')
   })
 
   /**

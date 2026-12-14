@@ -16,9 +16,9 @@ defineProps<{
 </script>
 
 <template>
-  <div class="flex flex-col items-center gap-3 px-6 py-14 text-center">
-    <p class="font-bold text-ink-soft">{{ reason }}</p>
-    <p class="max-w-md text-base leading-relaxed text-ink-faint">{{ next }}</p>
+  <div class="flex flex-col items-center gap-3 px-6 py-12 text-center break-keep">
+    <p class="font-bold">{{ reason }}</p>
+    <p class="max-w-prose text-base leading-normal text-ink-soft">{{ next }}</p>
     <!--
       **누를 것들의 너비를 가장 긴 것에 맞춘다** (2026-08-14, 사용자). 폭이 제각각이면
       비어 있는 화면에서 셋이 계단처럼 보이고, 무엇이 보통의 길인지가 색이 아니라

@@ -82,6 +82,25 @@ afterEach(async () => {
   await resetDatabase()
 })
 
+describe('데이터 전처리 카드의 누수 문장', () => {
+  // 요약 카드에서 데이터 전처리 카드의 제목 아래로 옮겼다(#52). 계획이 서야 뜨고, 안 서면 없다.
+  const NOTE = '대체한 값과 스케일링 기준은 훈련 데이터에서만 구합니다.'
+
+  it('계획이 서면 데이터 전처리 카드가 말하고, 요약 카드는 말하지 않는다', async () => {
+    await useProjectStore().save(await surveyProject(true))
+    const wrapper = mount(TabularPrepPanel, { global: { plugins: [i18n] } })
+    await settle()
+    const vm = wrapper.vm as unknown as PrepInternals
+    expect(vm.plan, 'the plan stands').toBeDefined()
+    const cleaning = wrapper
+      .findAll('section')
+      .filter((one) => one.find('h2').exists() && one.find('h2').text() === '데이터 전처리')
+    expect(cleaning).toHaveLength(1)
+    expect(cleaning[0]!.text()).toContain(NOTE)
+    expect(wrapper.text().split(NOTE).length - 1).toBe(1)
+  })
+})
+
 describe('열 표가 학습과 같은 종류를 말한다', () => {
   /**
    * **고친 자리.** `모름`이 있는 행의 타깃이 비어 실행에서 빠지면, 학습은 `키`를 수치로

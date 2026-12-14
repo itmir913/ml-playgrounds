@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import AppBadge from '@/components/AppBadge.vue'
+import StepFact from '@/components/StepFact.vue'
 import { imageCategories, readImages } from '@/project/images'
 import { useProjectStore } from '@/stores/project'
 
@@ -22,16 +22,6 @@ const categories = computed(() => imageCategories(project.file).length)
 </script>
 
 <template>
-  <div class="flex items-baseline gap-1.5">
-    <dt>
-      <AppBadge>{{ t('meta.image.photos') }}</AppBadge>
-    </dt>
-    <dd class="font-bold tabular-nums text-ink">{{ t('meta.image.countUnit', photos) }}</dd>
-  </div>
-  <div class="flex items-baseline gap-1.5">
-    <dt>
-      <AppBadge>{{ t('meta.image.categories') }}</AppBadge>
-    </dt>
-    <dd class="font-bold tabular-nums text-ink">{{ t('meta.countUnit', categories) }}</dd>
-  </div>
+  <StepFact :label="t('meta.image.photos')">{{ t('meta.image.countUnit', photos) }}</StepFact>
+  <StepFact :label="t('meta.image.categories')">{{ t('meta.countUnit', categories) }}</StepFact>
 </template>

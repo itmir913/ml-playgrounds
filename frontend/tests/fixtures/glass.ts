@@ -36,9 +36,12 @@ export function rules(css: string): { selector: string; body: string }[] {
 /** 몸통의 `속성: 값` 줄. 같은 속성은 뒤가 이긴다. */
 export function declarations(body: string): Record<string, string> {
   const found: Record<string, string> = {}
-  for (const line of body.split(';')) {
-    const at = line.indexOf(':')
-    if (at < 0) continue
+  // `:`이 없는 조각(끝의 빈 줄 등)은 선언이 아니다 — 걸러서 센다.
+  const pieces = body
+    .split(';')
+    .map((line) => ({ line, at: line.indexOf(':') }))
+    .filter((piece) => piece.at >= 0)
+  for (const { line, at } of pieces) {
     found[line.slice(0, at).trim()] = tidy(line.slice(at + 1))
   }
   return found

@@ -23,6 +23,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useFormat } from '@/composables/useFormat'
 import { dataKindFor, stepTextKey } from '@/data/kinds'
@@ -137,17 +138,17 @@ function reseed(): void {
 
 <template>
   <div v-if="kind && settings && hasData" class="flex flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)">
-      <!--
-        **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "열 수"가 박혀
-        있었는데 이미지에는 열이 없다 — 종류별 문맥은 등록부가 갖는다.
-      -->
-      <template #context>
-        <component :is="kind.prepContext" v-if="kind" />
-      </template>
-    </StepHeader>
+    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
 
     <StepActionBar step="preprocess" />
+
+    <!--
+      **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "열 수"가 박혀
+      있었는데 이미지에는 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
+    -->
+    <StepFacts>
+      <component :is="kind.prepContext" v-if="kind" />
+    </StepFacts>
 
     <!--
       **무엇을 그릴지 여기서 정하지 않는다** (architecture.md §9.1). 표의 열 고르기와

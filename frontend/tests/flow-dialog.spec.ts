@@ -138,7 +138,7 @@ describe('창은 열릴 때 강조가 켜져 있지 않고 Esc는 두 단계다'
     const wrapper = mountDialog()
     const close = wrapper.find('dialog button[aria-label="닫기"]')
     expect(close.exists()).toBe(true)
-    expect(wrapper.find('dialog .mt-6.shrink-0').exists()).toBe(false)
+    expect(wrapper.find('dialog .mt-4.shrink-0').exists()).toBe(false)
     await close.trigger('click')
     expect(wrapper.emitted('close')).toBeTruthy()
     wrapper.unmount()

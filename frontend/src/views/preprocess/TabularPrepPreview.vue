@@ -90,9 +90,9 @@ function cellText(
 </script>
 
 <template>
-  <section class="rounded-panel border border-line bg-surface p-4">
+  <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 class="font-bold">{{ t('preprocess.previewTitle') }}</h2>
+      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.previewTitle') }}</h2>
       <!--
         **문장이 아니라 라벨이다.** "훈련 데이터에서만 구한다"는 이 도구가 가르칠 수 있는
         것 중 값진 축인데, 문장으로 얹으면 화면이 무거워진다. 눌러서 여는 설명은 결과

@@ -34,8 +34,8 @@ defineProps<{
 <template>
   <header class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
     <div class="min-w-0">
-      <h2 class="text-lg font-bold tracking-tight">{{ title }}</h2>
-      <p class="mt-0.5 text-base text-ink-soft">{{ purpose }}</p>
+      <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ title }}</h2>
+      <p class="mt-0.5 text-base leading-normal text-ink-soft">{{ purpose }}</p>
       <p v-if="note" class="mt-0.5 text-base text-ink-soft">{{ note }}</p>
     </div>
 
