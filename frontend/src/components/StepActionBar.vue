@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
       <div
         v-if="$slots.below"
         data-bar-below
-        class="min-w-0 shrink-0 basis-80 empty:hidden lg:max-w-md"
+        class="below-trim min-w-0 shrink-0 basis-80 empty:hidden lg:max-w-md"
       >
         <slot name="below" />
       </div>
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
     data-solid
     class="bar-collapse sticky z-20 flex w-fit max-w-full flex-wrap items-center gap-3 self-end rounded-panel border border-line-strong bg-surface p-3 shadow-card stick-task-card"
   >
-    <div v-if="$slots.below" data-bar-below class="min-w-0 empty:hidden">
+    <div v-if="$slots.below" data-bar-below class="below-trim min-w-0 empty:hidden">
       <slot name="below" />
     </div>
     <slot name="more" />
@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
       <slot />
       <slot name="end" />
     </div>
-    <div v-if="$slots.below" data-bar-below class="min-w-0 empty:hidden">
+    <div v-if="$slots.below" data-bar-below class="below-trim min-w-0 empty:hidden">
       <slot name="below" />
     </div>
   </div>

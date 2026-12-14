@@ -900,7 +900,11 @@ function leave(): void {
         </AppButton>
       </template>
 
-      <template #below>
+      <!-- 말할 것이 있을 때만 선다 — 늘 서면 빈 칸이 자리를 잡는다(`empty:hidden`이 안 먹는다). -->
+      <template
+        v-if="preparing || training.running.value || trainBlockKey || failure || lastRun"
+        #below
+      >
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <!--
             **학습보다 먼저 뜬다.** 이미지는 백본을 받고 사진을 통과시키는 시간이 앞에

@@ -853,7 +853,8 @@
 
 /* 할 일 카드 #below 줄: 글이 카드 끝에 서면 아래 반행간을 상쇄한다. */
 @utility below-trim {
-  & > p {
+  & > p,
+  & > div > p:only-child {
     margin-bottom: calc(var(--spacing) * -1);
   }
 }
