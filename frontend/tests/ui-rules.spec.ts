@@ -2166,7 +2166,8 @@ const props = defineProps<{ run: Run; dataset: Dataset | null }>()
         /class="[^"]*\bsr-only\b/.test(readFileSync(path, 'utf-8')),
       )
       // 0개면 마크업이 바뀐 것이지 규칙이 지켜진 게 아니다.
-      expect(sites.length).toBeGreaterThanOrEqual(4)
+      // 셋이다: TabularPanel의 파일 이름 `dt`가 보이게 바뀌어(StepFact) 하나가 줄었다.
+      expect(sites.length).toBeGreaterThanOrEqual(3)
     })
 
     it('지금 소스에 담는 상자 없는 `sr-only`가 없다', () => {

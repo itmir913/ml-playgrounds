@@ -29,26 +29,26 @@
 [train] interps missing (1->0): t('meta.tabular.target')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
 [train] interps missing (1->0): t('meta.tabular.usableFeatures')  # the fact now goes through StepFact label prop (stage 4), same t() key and same interpolation
 [results] interps missing (1->0): t('results.experiment')  # the fact now goes through StepFact label prop (stage 5), same t() key; the count moved from the header badge to the number cells, and the value is still the same experimentCount
-[data] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[data] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
 [inspect] conds missing (1->0): if=description !== undefined  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
 [inspect] conds missing (1->0): if=$slots.footer  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
-[inspect] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[inspect] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
 [inspect] interps missing (1->0): description  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
 [inspect] interps missing (1->0): t('inspect.submissions')  # the fact now goes through StepFact label prop (stage 6), same t() key and same value
 [inspect] interps missing (1->0): t('results.experimentTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
 [inspect] interps missing (1->0): t('portfolio.orphanTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
 [portfolio] conds missing (2->1): if=description !== undefined  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
 [portfolio] conds missing (1->0): if=$slots.footer  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
-[portfolio] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[portfolio] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
 [portfolio] interps missing (2->1): description  # AppCard (title/description/footer slots) is replaced by AppPanel in the portfolio parts (#52 stage 6); these screens never passed the slots, only the unused AppCard internals are gone
 [portfolio] interps missing (1->0): t('portfolio.orphanTitle')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
-[predict] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
-[preprocess] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[predict] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[preprocess] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
 [projecthome] handlers missing (1->0): click=go(entry.step) [for:(entry, index) in steps > if:entry.unlocked]  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
 [projecthome] props missing (2->1): component:size=20  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
-[projecthome] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[projecthome] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
 [projecthome] conds missing (1->0): for=(entry, index) in steps  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
 [projecthome] conds missing (1->0): else [for:(entry, index) in steps > else]  # the step list is a card grid now (#52 stage 6, mockup): the v-for dropped its unused index, the open-step button keeps the same handler on the same unlocked branch, and the step icon is 18 inside a circle instead of 20
 [projecthome] interps missing (1->0): t('meta.title')  # the card title now goes through the AppPanel title prop (stage 6), same t() key
-[results] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
-[train] conds missing (1->0): if=$slots.context  # StepHeader no longer has a context slot (#52 stage 6); no screen used it, so the condition left with the slot
+[results] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
+[train] conds missing (1->0): if=$slots.context  # context facts moved to StepFacts; StepHeader slot deleted
