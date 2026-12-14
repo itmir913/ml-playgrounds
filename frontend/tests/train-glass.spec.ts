@@ -56,7 +56,10 @@ describe('학습 화면의 겉', () => {
   it('엄지 바 자리(기본·end)에는 [취소]·[멈추기]·[학습하기]만 서고 [결과 보기]는 more다', () => {
     const more = /<template[^>]*#more[^>]*>([\s\S]*?)<\/template>/.exec(train)?.[1] ?? ''
     expect(more).toContain('train.seeResults')
-    const end = /<template #end>([\s\S]*?)<template[^>]*#below/.exec(train)?.[1] ?? ''
+    const end =
+      /<template #end>([\s\S]*?)(?:<template\s+v-if="[^"]*"\s*#below|<template #below>)/.exec(
+        train,
+      )?.[1] ?? ''
     expect(end).not.toContain('train.seeResults')
     for (const key of ['common.cancel', 'train.stop', 'train.start']) expect(end).toContain(key)
   })

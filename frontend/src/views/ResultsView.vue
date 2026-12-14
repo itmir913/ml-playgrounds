@@ -212,7 +212,10 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
             남고, 그것이 몇 번째 실험의 것인지 확인할 길이 화면에서 사라진다. 펼쳐져 있으면 아래 목록이 이미
             말하므로 붙이지 않는다.
           -->
-          <summary class="cursor-pointer font-bold text-ink-soft">
+          <summary
+            class="cursor-pointer font-bold text-ink-soft"
+            :class="historyOpen ? '-mt-1' : '-my-1'"
+          >
             {{ t('results.experimentTitle') }}
             <span v-if="!historyOpen && current" class="ml-1 text-ink">
               {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}

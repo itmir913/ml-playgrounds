@@ -52,6 +52,10 @@ describe('결과 화면의 겉', () => {
     expect(results).toContain("historyOpen ? 'lg:col-span-2' : ''")
   })
 
+  it('기록의 접이 머리글은 접힘 상태에 따라 위 여백을 맞춘다', () => {
+    expect(results).toContain(":class=\"historyOpen ? '-mt-1' : '-my-1'\"")
+  })
+
   it('InspectView는 아직 맥락 슬롯을 쓴다 — 점검 화면(6단계)이 바뀔 때까지 StepHeader가 슬롯을 남긴다', () => {
     expect(source('components/StepHeader.vue')).toContain('context')
   })
@@ -78,6 +82,15 @@ describe('예측 화면의 겉', () => {
       expect(code, file).toContain('<AppPanel')
       expect(code, file).not.toMatch(/<section[^>]*rounded-/)
     }
+  })
+
+  it('사진 준비 상태는 문장(p)으로 서서 below-trim이 물리고, 조건은 바깥 한 곳에만 있다', () => {
+    const start = image.indexOf('<template v-if="progress" #below>')
+    expect(start, 'below slot').toBeGreaterThan(-1)
+    const slot = image.slice(start, image.indexOf('</template>', start))
+    expect(slot).toMatch(/<p class="[^"]*" role="status">/)
+    expect(slot).not.toContain('<span')
+    expect(slot.match(/v-if="progress"/g)?.length).toBe(1)
   })
 
   it('엄지 바에 서는 것은 [예측]과 굽기 [취소]·파일 쪽 둘뿐이고 사진 고르기·지우기는 more다', () => {

@@ -860,9 +860,9 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
       </AppButton>
 
       <template v-if="progress" #below>
-        <span v-if="progress" class="tabular-nums font-bold" role="status">
+        <p class="tabular-nums font-bold" role="status">
           {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
-        </span>
+        </p>
       </template>
 
       <template #end>

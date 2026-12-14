@@ -102,10 +102,10 @@ function chipClass(state: boolean): string {
   <AppPanel v-if="shown.length > 0">
     <div class="flex flex-col gap-3">
       <!--
-      **축마다 한 줄이다.** 이름·전체 버튼·칩이 한 줄에 서면 축 둘이 넉 줄에서 두 줄로
-      준다. 줄 사이는 **점선**이다 — 두 열을 가르던 것과 같은 문법이고, 여기서도 가르는
-      것은 서로 다른 이야기다(§8.12).
-    -->
+        **축마다 한 줄이다.** 이름·전체 버튼·칩이 한 줄에 서면 축 둘이 넉 줄에서 두 줄로
+        준다. 줄 사이는 **점선**이다 — 두 열을 가르던 것과 같은 문법이고, 여기서도 가르는
+        것은 서로 다른 이야기다(§8.12).
+      -->
       <div
         v-for="(axis, index) in shown"
         :key="axis.id"
