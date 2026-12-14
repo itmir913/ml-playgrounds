@@ -29,7 +29,7 @@
 
 import { useI18n } from 'vue-i18n'
 
-import AppCard from '@/components/AppCard.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import type { OrphanAnswer, PortfolioSection } from '@/project/portfolio'
 import OrphanAnswers from './OrphanAnswers.vue'
 import PhotoCards from './PhotoCards.vue'
@@ -48,7 +48,7 @@ const { t } = useI18n()
 
 <template>
   <div class="flex flex-col gap-5">
-    <AppCard>
+    <AppPanel>
       <div class="flex flex-col">
         <article
           v-for="(section, index) in props.sections"
@@ -63,7 +63,7 @@ const { t } = useI18n()
           </span>
 
           <div class="min-w-0">
-            <h3 class="text-lg font-bold">{{ section.title }}</h3>
+            <h3 class="text-xl leading-tight font-bold">{{ section.title }}</h3>
             <p
               v-if="section.answer.trim() === ''"
               class="mt-2 border-l-2 border-line pl-4 text-ink-faint"
@@ -88,7 +88,7 @@ const { t } = useI18n()
           </div>
         </article>
       </div>
-    </AppCard>
+    </AppPanel>
 
     <OrphanAnswers v-if="props.orphans.length > 0" :orphans="props.orphans" />
   </div>

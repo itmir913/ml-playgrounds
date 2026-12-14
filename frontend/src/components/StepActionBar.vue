@@ -39,6 +39,11 @@ import { useProjectStore } from '@/stores/project'
 const props = defineProps<{
   /** 이 화면의 단계. 그 단계에 할 일이 있으면 할 일 카드가 선다. */
   step?: StepId
+  /**
+   * 한 단계가 아니라 **프로젝트 전체의 지금 할 일**을 말하는 화면(대시보드)이 직접 준다 — 원 안의 차례와 할 일 이름.
+   * 있으면 카드가 서고 '모두 마침'은 말하지 않는다(할 일이 남았을 때만 준다). 아래 ☑/☐ 줄은 한 단계의 것이라 안 선다.
+   */
+  current?: { number: number; labelKey: string }
 }>()
 
 const { t } = useI18n()
@@ -50,11 +55,23 @@ const tasks = computed(() =>
     ? []
     : stepTasks(props.step, project.facts, project.taskType, project.dataType),
 )
-const hasCard = computed(() => tasks.value.length > 0)
+const hasCard = computed(() => tasks.value.length > 0 || props.current !== undefined)
 const firstOpen = computed(() => tasks.value.findIndex((task) => !task.done))
-const done = computed(() => hasCard.value && firstOpen.value < 0)
+const done = computed(
+  () => props.current === undefined && tasks.value.length > 0 && firstOpen.value < 0,
+)
 /** 원 안에 서는 것 — 지금 할 일의 차례, 다 마쳤으면 ✓. */
-const mark = computed(() => (done.value ? '✓' : format.count(firstOpen.value + 1)))
+const mark = computed(() =>
+  props.current !== undefined
+    ? format.count(props.current.number)
+    : done.value
+      ? '✓'
+      : format.count(firstOpen.value + 1),
+)
+/** 카드의 할 일 문장 열쇠. */
+const sentenceKey = computed(
+  () => props.current?.labelKey ?? tasks.value[firstOpen.value]?.labelKey ?? '',
+)
 
 /**
  * **폭에 따라 그리는 곳이 갈린다** — 넓으면 카드·줄 안, 좁으면 엄지 바·본문. 경계는 Tailwind의 `lg`다.
@@ -149,7 +166,7 @@ onBeforeUnmount(() => {
       </p>
       <template v-else>
         <p class="leading-tight font-bold text-brand">{{ t('tasks.title') }}</p>
-        <p class="text-xl leading-tight font-bold">{{ t(tasks[firstOpen]!.labelKey) }}</p>
+        <p class="text-xl leading-tight font-bold">{{ t(sentenceKey) }}</p>
       </template>
     </div>
     <template v-if="wide">
@@ -185,7 +202,7 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- 할 일 전부: ☑/☐로 끝낸 일과 남은 일을 가른다. -->
-  <ul v-if="hasCard" class="flex flex-wrap gap-x-5 gap-y-1.5 px-1">
+  <ul v-if="tasks.length > 0" class="flex flex-wrap gap-x-5 gap-y-1.5 px-1">
     <li
       v-for="task in tasks"
       :key="task.key"

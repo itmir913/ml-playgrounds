@@ -11,7 +11,7 @@
 
 import { useI18n } from 'vue-i18n'
 
-import AppCard from '@/components/AppCard.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import type { OrphanAnswer } from '@/project/portfolio'
 
 defineProps<{ orphans: readonly OrphanAnswer[] }>()
@@ -20,15 +20,14 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <AppCard>
-    <h3 class="text-lg font-bold">{{ t('portfolio.orphanTitle') }}</h3>
-    <p class="mt-1 text-ink-soft">{{ t('portfolio.orphanLead') }}</p>
+  <AppPanel :title="t('portfolio.orphanTitle')">
+    <p class="text-ink-soft">{{ t('portfolio.orphanLead') }}</p>
     <p
       v-for="orphan in orphans"
       :key="orphan.id"
-      class="mt-2 max-w-prose leading-relaxed whitespace-pre-wrap"
+      class="max-w-prose leading-relaxed whitespace-pre-wrap"
     >
       {{ orphan.answer.trim() }}
     </p>
-  </AppCard>
+  </AppPanel>
 </template>

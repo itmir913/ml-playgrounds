@@ -24,11 +24,14 @@ import { useI18n } from 'vue-i18n'
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppTable from '@/components/AppTable.vue'
 import FlowGuard from '@/components/flow/FlowGuard.vue'
 import FlowOpenButton from '@/components/flow/FlowOpenButton.vue'
 import ProjectSummary from '@/components/ProjectSummary.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useRoster } from '@/composables/useRoster'
 import { useWork, type Job } from '@/composables/useWork'
@@ -613,14 +616,6 @@ const COLUMNS = computed<readonly InspectColumn[]>(() => {
   return [...grouped.slice(0, -1), DEADLINE_COLUMN, state]
 })
 
-/**
- * 왼쪽 열의 판 하나를 담는 카드 (2026-09-18, 사용자).
- *
- * **셋이 한 문자열을 쓴다.** 자리마다 적으면 그중 하나만 고쳐지는 날이 오고, 어긋난
- * 것은 그 열을 통째로 봐야 보인다 — 요약만 카드이던 동안이 정확히 그 상태였다.
- */
-const PANEL = 'rounded-panel border border-line bg-surface p-4'
-
 /** 머리와 칸이 함께 부르는 것. **정렬을 두 번 적지 않는다.** */
 function alignClass(column: InspectColumn): string {
   return column.align === 'right' ? 'text-right' : ''
@@ -838,7 +833,8 @@ function reasonOf(code: string): string {
       큰 제목에 큰 단추를 세워 두었더니 **같은 앱의 화면으로 안 읽혔다** — 단계가 아니라고
       해서 머리의 문법까지 다를 이유는 없다.
 
-      **맥락은 배지-값이다** (§8.16, 결과·전처리·학습의 머리와 같은 문법).
+      **맥락은 머리 아래의 숫자 칸 하나다** (#52, 결과·전처리·학습과 같은 문법). 이 화면에는 할 일 카드가 없다 —
+      교사 도구라 할 일이 없고, 단추만 동작 바에 선다.
 
       **안내 아래에 CSV 경고를 둔다** (open-decisions.md 110). `.mlpx`의 CSV는 학생이 올린 칸을 그대로 싣는다 — 교사가 압축을
       풀어 엑셀로 열 때 수식·외부 연결을 허용하지 말라고 학생 파일을 여는 이 화면에서 말한다.
@@ -847,18 +843,13 @@ function reasonOf(code: string): string {
       :title="t('inspect.title')"
       :purpose="t('inspect.lead')"
       :note="t('inspect.csvFormulaCaution')"
-    >
-      <template v-if="roster.items.value.length > 0" #context>
-        <div class="flex items-baseline gap-1.5">
-          <dt>
-            <AppBadge>{{ t('inspect.submissions') }}</AppBadge>
-          </dt>
-          <dd class="font-bold tabular-nums text-ink">
-            {{ t('inspect.readOf', { read: progress.read, total: progress.total }) }}
-          </dd>
-        </div>
-      </template>
-    </StepHeader>
+    />
+
+    <StepFacts v-if="roster.items.value.length > 0">
+      <StepFact :label="t('inspect.submissions')">
+        {{ t('inspect.readOf', { read: progress.read, total: progress.total }) }}
+      </StepFact>
+    </StepFacts>
 
     <input
       ref="fileInput"
@@ -1118,12 +1109,9 @@ function reasonOf(code: string): string {
       -->
       <div ref="detailEl" class="mt-2 flex min-h-0 flex-col gap-3 scroll-below-shell">
         <p v-if="!opened" class="text-ink-soft">{{ t('inspect.pickOne') }}</p>
-        <p
-          v-else-if="summaryOfOpened?.state === 'unreadable'"
-          class="rounded-panel border border-line bg-surface p-4 leading-relaxed"
-        >
-          {{ reasonOf(summaryOfOpened.code) }}
-        </p>
+        <AppPanel v-else-if="summaryOfOpened?.state === 'unreadable'">
+          <p>{{ reasonOf(summaryOfOpened.code) }}</p>
+        </AppPanel>
         <p v-else-if="!viewing" class="text-ink-soft">{{ t('inspect.reading') }}</p>
         <template v-else>
           <!--
@@ -1131,7 +1119,7 @@ function reasonOf(code: string): string {
           생기는 드문 일이라, 폼으로 상시 자리를 먹지 않고 팝오버로 접어 둔다
           (2026-09-18, 사용자).
         -->
-          <header class="flex flex-wrap items-start justify-between gap-3">
+          <header class="flex flex-wrap items-center justify-between gap-3 card-head">
             <div class="flex min-w-0 flex-col gap-1">
               <!--
                 **제목은 파일 이름이다** (2026-09-18, 사용자). 점검에서 줄의 정체는 파일이고,
@@ -1145,7 +1133,7 @@ function reasonOf(code: string): string {
 
                 **화면 제목보다 크면 안 된다.** `StepHeader`의 제목과 같은 눈금으로 선다.
               -->
-              <h3 class="truncate text-lg font-bold tracking-tight">{{ opened?.label }}</h3>
+              <h3 class="truncate text-xl leading-tight font-bold">{{ opened?.label }}</h3>
               <p v-if="studentLine !== ''" class="truncate text-ink-soft">{{ studentLine }}</p>
             </div>
 
@@ -1193,7 +1181,7 @@ function reasonOf(code: string): string {
           -->
             <div class="flex min-w-0 flex-col gap-5">
               <!-- 무슨 데이터를 몇 행, 타깃은 무엇으로. **교사가 가장 먼저 보는 줄들이다.** -->
-              <aside :class="PANEL">
+              <AppPanel>
                 <!-- **제목이 첫 줄이다** (2026-09-18, 사용자). 학생이 이 프로젝트를 뭐라고
                    불렀는지가 요약의 머리에 선다 — 파일 이름과 다를 수 있다. -->
                 <ProjectSummary :file="viewing.file" with-name :late="openedLate" />
@@ -1201,34 +1189,31 @@ function reasonOf(code: string): string {
                   **프로젝트 흐름도는 그림이 아니라 단추 하나다** (§8.22). 점검은 읽는 화면이라 그림을 미리 그리지
                   않는다 — 누르면 학생이 쓰던 것과 같은 창이 열리고, 행 수는 계획을 거치지 않고 윤곽으로 그린다.
                 -->
-                <div class="mt-4">
+                <div>
                   <FlowGuard :key="opened?.label ?? ''"
                     ><FlowOpenButton :file="viewing.file" lite
                   /></FlowGuard>
                 </div>
-              </aside>
+              </AppPanel>
 
               <!--
               **어디서 왔나는 무엇인가 다음이다** (§8.21). 짝이 있을 때만 서므로, 이 판이
               보이는 것 자체가 드문 일이라는 신호다.
             -->
-              <div v-if="sameProjectPeers.length > 0" :class="PANEL">
-                <SameProjectPanel
-                  :labels="sameProjectPeers"
-                  :current="opened?.label ?? ''"
-                  :name="sameProjectText(opened?.label ?? '')"
-                  :project-id="viewing.file.document.manifest.projectId"
-                />
-              </div>
+              <SameProjectPanel
+                v-if="sameProjectPeers.length > 0"
+                :labels="sameProjectPeers"
+                :current="opened?.label ?? ''"
+                :name="sameProjectText(opened?.label ?? '')"
+                :project-id="viewing.file.document.manifest.projectId"
+              />
 
               <!--
               **무결성이 요약 바로 아래다.** 교사가 제출물에서 묻는 순서가 "무엇인가 →
               손댄 흔적이 있나 → 점수가 진짜인가"이고, **세 판이 이 열에 그 순서로 선다**
               (§8.21). 무결성은 파일 전체의 일이라 실험마다 다른 값이 아니다.
             -->
-              <div :class="PANEL">
-                <IntegrityPanel :integrity="viewing.integrity" />
-              </div>
+              <IntegrityPanel :integrity="viewing.integrity" />
 
               <!--
               **대조는 무결성 바로 아래다** (2026-09-18, 사용자). 둘 다 "이 제출물을 믿을
@@ -1238,7 +1223,7 @@ function reasonOf(code: string): string {
               **단추로 돈다.** 열자마자 돌면 무결성만 훑는 한 바퀴가 불가능해지고, 서른 개
               동선이 거기서 무너진다 (open-decisions.md "명렬은 메타만 읽는다").
             -->
-              <div v-if="viewing.current" :class="PANEL">
+              <template v-if="viewing.current">
                 <!--
                 **판정 꾸러미는 제출물마다 새로 선다** (2026-09-18, 사용자). 판은 실험을
                 바꿔도 판정을 들고 있는데(그래야 3번을 대조하고 2번을 들렀다 돌아왔을 때
@@ -1260,16 +1245,15 @@ function reasonOf(code: string): string {
                   :preprocessor="viewing.preprocessor"
                   :app-version="viewing.file.document.manifest.appVersion"
                 />
-              </div>
+              </template>
 
-              <section v-if="viewing.experiments.length > 0" class="flex flex-col gap-1.5">
-                <h3 class="font-bold text-ink-soft">{{ t('results.experimentTitle') }}</h3>
+              <AppPanel v-if="viewing.experiments.length > 0" :title="t('results.experimentTitle')">
                 <ExperimentList
                   :experiments="viewing.experiments"
                   :selected="viewing.current?.id ?? null"
                   @pick="selected = $event"
                 />
-              </section>
+              </AppPanel>
             </div>
 
             <!--
@@ -1277,31 +1261,29 @@ function reasonOf(code: string): string {
             실험을 고르고 여기에 그 상세가 선다. 점검이 새로 만든 판은 전부 왼쪽에 모인다.
           -->
             <div class="flex min-w-0 flex-col gap-5 lg:col-span-2">
-              <ExperimentDetail
-                v-if="viewing.current"
-                :experiment="viewing.current"
-                :order="viewing.order.get(viewing.current.id) ?? 0"
-                :previous="viewing.previous"
-                :data-type="viewing.file.document.manifest.dataType"
-                :dataset="viewing.dataset"
-                :preprocessor="viewing.preprocessor"
-                :models="viewing.file.models"
-                :file="viewing.file"
-              />
+              <AppPanel v-if="viewing.current" class="min-w-0">
+                <ExperimentDetail
+                  :experiment="viewing.current"
+                  :order="viewing.order.get(viewing.current.id) ?? 0"
+                  :previous="viewing.previous"
+                  :data-type="viewing.file.document.manifest.dataType"
+                  :dataset="viewing.dataset"
+                  :preprocessor="viewing.preprocessor"
+                  :models="viewing.file.models"
+                  :file="viewing.file"
+                />
+              </AppPanel>
               <!--
                 **빈 상태는 자리를 넉넉히 잡는다** (2026-09-18, 사용자, 포트폴리오 빈 자리와
                 같은 처리). 한 줄짜리 판이면 오른쪽 열이 통째로 접혀서, 왼쪽 판들만 선
                 화면이 한쪽으로 쏠린다. 다른 화면의 빈 상태와 같은 부품이고 같은 여백이다.
               -->
-              <div
-                v-else
-                class="grid min-h-64 flex-1 place-items-center rounded-panel border border-line bg-surface"
-              >
+              <AppPanel v-else class="min-h-64 flex-1 items-center justify-center">
                 <AppEmpty
                   :reason="t('inspect.noExperiment')"
                   :next="t('inspect.noExperimentNext')"
                 />
-              </div>
+              </AppPanel>
             </div>
           </div>
 

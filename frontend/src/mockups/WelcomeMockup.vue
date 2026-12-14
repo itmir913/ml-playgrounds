@@ -35,7 +35,7 @@ import { NOTICES_PATH, privacyPath } from '@/legal'
 import { MAX_FILE_NAME_LENGTH } from '@/limits'
 import { useWork } from '@/composables/useWork'
 import { DEMO_DATASETS_URL, REPOSITORY_URL } from '@/links'
-import GitHubMark from './GitHubMark'
+import GitHubMark from '@/components/GitHubMark'
 
 const { t } = useI18n()
 const format = useFormat()

@@ -156,8 +156,8 @@
     },
     {
       "file": "src/components/StepActionBar.vue",
-      "find": "const done = computed(() => hasCard.value && firstOpen.value < 0)",
-      "replace": "const done = computed(() => tasks.value.some((task) => task.done))",
+      "find": "() => props.current === undefined && tasks.value.length > 0 && firstOpen.value < 0,",
+      "replace": "() => tasks.value.some((task) => task.done),",
       "expect": "cries",
       "expectSpecs": ["tests/step-checklist.spec.ts"],
       "loses": "하나만 끝나도 '이 단계에서 할 일을 모두 마쳤습니다'가 뜬다 (R24 B-8)"

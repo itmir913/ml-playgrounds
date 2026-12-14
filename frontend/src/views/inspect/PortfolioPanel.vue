@@ -14,6 +14,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppEmpty from '@/components/AppEmpty.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import { useObjectUrls } from '@/composables/useObjectUrls'
 import type { ProjectFile } from '@/project/format'
 import { orphanAnswers, photosOf, portfolioSections } from '@/project/portfolio'
@@ -80,11 +81,8 @@ const written = computed(
       위로 튀었다.** 남은 높이를 이 카드가 채우면 모드를 오갈 때 자리가 안 흔들린다.
       다른 화면의 빈 상태와 같은 부품이고 같은 여백이다 (`AppEmpty`, §8.9).
     -->
-    <div
-      v-else
-      class="grid min-h-64 flex-1 place-items-center rounded-panel border border-line bg-surface"
-    >
+    <AppPanel v-else class="min-h-64 flex-1 items-center justify-center">
       <AppEmpty :reason="t('inspect.portfolioEmpty')" :next="t('inspect.portfolioEmptyNext')" />
-    </div>
+    </AppPanel>
   </section>
 </template>

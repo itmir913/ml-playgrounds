@@ -56,8 +56,13 @@ describe('결과 화면의 겉', () => {
     expect(results).toContain(":class=\"historyOpen ? '-mt-1' : '-my-1'\"")
   })
 
-  it('InspectView는 아직 맥락 슬롯을 쓴다 — 점검 화면(6단계)이 바뀔 때까지 StepHeader가 슬롯을 남긴다', () => {
-    expect(source('components/StepHeader.vue')).toContain('context')
+  it('머리에는 맥락 슬롯이 없다 — 쓰는 화면이 없어 StepHeader가 슬롯을 지웠고 어느 화면도 #context를 안 쓴다', () => {
+    const header = source('components/StepHeader.vue')
+    expect(header).not.toMatch(/\bcontext\b/)
+    expect(header).not.toContain('<dl')
+    for (const file of ['views/InspectView.vue', 'views/ResultsView.vue', 'views/TrainView.vue']) {
+      expect(source(file), file).not.toContain('#context')
+    }
   })
 })
 

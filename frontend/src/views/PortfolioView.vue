@@ -19,7 +19,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
-import AppCard from '@/components/AppCard.vue'
+import AppPanel from '@/components/AppPanel.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
@@ -541,7 +541,7 @@ function remove(): void {
       </div>
     </template>
 
-    <AppCard v-else>
+    <AppPanel v-else>
       <AppEmpty :reason="t('portfolio.startReason')" :next="t('portfolio.startNext')">
         <AppButton size="lg" @click="startEmpty">{{ t('portfolio.startEmpty') }}</AppButton>
 
@@ -552,7 +552,7 @@ function remove(): void {
           @failed="toasts.pushError"
         />
       </AppEmpty>
-    </AppCard>
+    </AppPanel>
 
     <!-- 양식 파일을 고르는 자리. `.mlpx` 열기와 같은 관용구다. -->
     <input

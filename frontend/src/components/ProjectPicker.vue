@@ -125,16 +125,17 @@ function lockReason(): string | undefined {
       :id="popoverId"
       ref="panel"
       popover="auto"
-      class="m-auto max-h-19/20 w-19/20 max-w-2xl flex-col rounded-card border border-line bg-surface p-4 text-ink shadow-pop open:flex"
+      data-solid
+      class="m-auto max-h-19/20 w-19/20 max-w-2xl flex-col gap-4 rounded-card border border-line bg-surface p-5 text-ink shadow-pop ink-trim open:flex lg:max-w-3xl"
     >
-      <h3 class="mb-1 shrink-0 font-bold">{{ t('projects.saved') }}</h3>
-      <p class="mb-4 shrink-0 text-ink-faint">{{ t('projects.savedCount', summaries.length) }}</p>
+      <h3 class="shrink-0 text-xl leading-tight font-bold">{{ t('projects.saved') }}</h3>
+      <p class="shrink-0 text-ink-faint">{{ t('projects.savedCount', summaries.length) }}</p>
 
-      <ul class="flex min-h-0 flex-col gap-2 overflow-y-auto">
+      <ul class="grid min-h-0 content-start gap-4 overflow-y-auto md:grid-cols-2">
         <li
           v-for="summary in summaries"
           :key="summary.projectId"
-          class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line px-3 py-2 transition-colors hover:border-brand-line hover:bg-surface-sunken"
+          class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line p-4 transition-colors hover:border-brand-line hover:bg-surface-sunken"
         >
           <!--
             **못 읽는 것도 목록에 남는다** (architecture.md §8.10.2). 빼면 학생 눈에는
@@ -180,7 +181,7 @@ function lockReason(): string | undefined {
         **[닫기]가 있어야 나갈 수 있다.** 판이 화면의 95%면 휴대폰에서 바깥을 누를 자리가 가장자리
         몇 px뿐이고 Esc가 없다. 자리는 대화상자의 단추 줄과 같은 아래 오른쪽이다.
       -->
-      <div class="mt-4 flex shrink-0 justify-end">
+      <div class="flex shrink-0 justify-end">
         <AppButton variant="secondary" @click="close">{{ t('common.dismiss') }}</AppButton>
       </div>
     </div>

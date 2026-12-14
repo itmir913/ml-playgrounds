@@ -2660,7 +2660,10 @@ describe('v-html은 안내문 한 자리에만 있다', () => {
 describe('머리의 맥락 자리에는 버튼이 없다', () => {
   /** `<StepHeader …> … </StepHeader>` 안쪽들. 없으면 빈 배열이다. */
   function headerBlocks(source: string): string[] {
-    return [...source.matchAll(/<StepHeader[\s\S]*?<\/StepHeader>/g)].map((match) => match[0])
+    // 닫는 태그가 있는 머리와 스스로 닫는 머리(`<StepHeader … />`, 슬롯이 없는 화면) 둘 다 센다.
+    return [...source.matchAll(/<StepHeader\b(?:[^>]*\/>|[\s\S]*?<\/StepHeader>)/g)].map(
+      (match) => match[0],
+    )
   }
 
   /**
@@ -3532,6 +3535,7 @@ describe('폭에 따라 글자를 숨기는 손잡이', () => {
       'components/StepRail.vue',
       'components/flow/FlowOpenButton.vue',
       'views/PortfolioView.vue',
+      'views/WelcomeView.vue',
       'views/portfolio/TemplateSourceMenu.vue',
       'views/predict/TabularPredictPanel.vue',
     ])

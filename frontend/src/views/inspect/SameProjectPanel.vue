@@ -16,6 +16,7 @@
 import { useI18n } from 'vue-i18n'
 
 import AppBadge from '@/components/AppBadge.vue'
+import AppPanel from '@/components/AppPanel.vue'
 
 defineProps<{
   /** 이 묶음의 이름표들. **명렬의 순서 그대로** 온다. */
@@ -35,10 +36,12 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <!-- 절의 리듬은 이웃 판들과 같다 (`IntegrityPanel`). 카드는 화면이 두른다. -->
-  <section class="flex min-w-0 flex-col gap-1.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="font-bold text-ink-soft">{{ t('inspect.sameProjectTitle') }}</h3>
+  <!-- 판의 모양은 이웃 판들과 같다 (`IntegrityPanel`). -->
+  <AppPanel class="min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 card-head">
+      <h3 class="text-xl leading-tight font-bold text-ink-soft">
+        {{ t('inspect.sameProjectTitle') }}
+      </h3>
       <AppBadge class="whitespace-nowrap font-bold">{{ name }}</AppBadge>
     </div>
     <p class="text-ink-faint">{{ t('inspect.sameProjectNote') }}</p>
@@ -61,5 +64,5 @@ const { t } = useI18n()
         }}</span>
       </li>
     </ul>
-  </section>
+  </AppPanel>
 </template>

@@ -21,6 +21,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppChoices from '@/components/AppChoices.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppField from '@/components/AppField.vue'
+import AppPanel from '@/components/AppPanel.vue'
+import GitHubMark from '@/components/GitHubMark'
 import ProjectPicker from '@/components/ProjectPicker.vue'
 import { DATA_KINDS, DEFAULT_DATA_TYPE } from '@/data/kinds'
 import { ROUTE_PROJECT_HOME } from '@/router/names'
@@ -394,17 +396,17 @@ onMounted(refresh)
     **제목·소개·단추·링크 사이는 한 간격이다**(코드 소유자). 소개의 `mt-6`과 이 열의 `gap-6`이 같은
     값이어야 한다 — 전에는 12px·32px·32px라 제목과 소개만 붙어 보였다.
   -->
-  <div class="flex min-h-full flex-col p-6">
-    <div
-      v-if="ready"
-      class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-6"
-    >
-      <div class="text-center">
-        <h2 class="text-3xl font-black tracking-tight">{{ t('app.name') }}</h2>
-        <p class="mt-6 leading-relaxed text-ink-soft">{{ t('app.tagline') }}</p>
-      </div>
+  <div class="flex min-h-full flex-col p-4 sm:p-6">
+    <div v-if="ready" class="mx-auto flex w-full flex-1 flex-col items-center justify-center gap-5">
+      <AppPanel class="w-full max-w-2xl items-center text-center">
+        <div>
+          <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ t('app.name') }}</h2>
+          <p class="mt-4.5 -mb-1 pb-2 text-lg leading-relaxed text-ink-soft break-keep">
+            {{ t('app.tagline') }}
+          </p>
+        </div>
 
-      <!--
+        <!--
         둘의 너비를 맞춘다. 나란한 두 선택지의 크기가 다르면 하나가 더 옳아 보인다.
 
         **폭은 가장 긴 이름표가 정한다.** 여기 들어가는 것은 짧은 동사가 아니라
@@ -418,33 +420,33 @@ onMounted(refresh)
         **좁은 화면에서는 이것으로 안 풀린다** — 화면이 이 폭보다 좁으면 상한이
         걸리지 않는다. 거기서는 접히는 것을 감수한다.
       -->
-      <div class="grid w-full max-w-sm gap-3">
-        <AppButton size="lg" :lock="busyLock" class="w-full" @click="openCreate">
-          <component :is="ACTION_ICONS.newProject" :size="20" aria-hidden="true" />
-          {{ t('projects.new') }}
-        </AppButton>
-        <AppButton
-          size="lg"
-          variant="secondary"
-          :lock="busyLock"
-          class="w-full"
-          @click="openInput?.click()"
-        >
-          <component :is="ACTION_ICONS.openFile" :size="20" aria-hidden="true" />
-          {{ t('project.open') }}
-        </AppButton>
+        <div class="grid w-full max-w-sm gap-4">
+          <AppButton size="lg" :lock="busyLock" class="w-full" @click="openCreate">
+            <component :is="ACTION_ICONS.newProject" :size="20" aria-hidden="true" />
+            {{ t('projects.new') }}
+          </AppButton>
+          <AppButton
+            size="lg"
+            variant="secondary"
+            :lock="busyLock"
+            class="w-full"
+            @click="openInput?.click()"
+          >
+            <component :is="ACTION_ICONS.openFile" :size="20" aria-hidden="true" />
+            {{ t('project.open') }}
+          </AppButton>
 
-        <ProjectPicker
-          v-if="summaries.length > 0"
-          ref="picker"
-          :summaries="summaries"
-          :lock="busyLock"
-          @open="openProject"
-          @remove="askRemove"
-        />
-      </div>
+          <ProjectPicker
+            v-if="summaries.length > 0"
+            ref="picker"
+            :summaries="summaries"
+            :lock="busyLock"
+            @open="openProject"
+            @remove="askRemove"
+          />
+        </div>
 
-      <!--
+        <!--
         **올릴 데이터가 없는 학생이 막히는 자리다.** [새 프로젝트]를 누르면 곧바로
         파일을 올리라는 화면인데, 수업에 쓸 표나 사진을 아직 안 가진 학생은 거기서
         할 수 있는 일이 없다.
@@ -458,16 +460,16 @@ onMounted(refresh)
 
         근거는 `open-decisions.md` "예시 데이터셋은 바깥에 있고, 앱은 주소만 갖는다".
       -->
-      <a
-        :href="DEMO_DATASETS_URL"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-2 rounded-control text-ink-soft transition-colors hover:text-brand hover:underline"
-      >
-        {{ t('datasets.demo') }}
-        <component :is="ACTION_ICONS.externalLink" :size="18" aria-hidden="true" />
-      </a>
-
+        <a
+          :href="DEMO_DATASETS_URL"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="-mt-0.5 -mb-1 inline-flex items-center gap-2 rounded-control text-ink-soft transition-colors hover:text-brand hover:underline"
+        >
+          {{ t('datasets.demo') }}
+          <component :is="ACTION_ICONS.externalLink" :size="18" aria-hidden="true" />
+        </a>
+      </AppPanel>
       <input ref="openInput" type="file" :accept="MLPX_ACCEPT" class="hidden" @change="openFile" />
 
       <AppDialog
@@ -601,38 +603,52 @@ onMounted(refresh)
     -->
     <footer
       v-if="ready"
-      class="mt-8 flex flex-wrap items-center justify-center gap-x-1 border-t border-line pt-3"
+      class="mt-4 flex shrink-0 flex-wrap items-center justify-center gap-x-1 border-t border-line pt-3 sm:mt-6"
     >
+      <!--
+        **좁은 화면(sm 미만)은 아이콘, 그 위는 글자다** (#52, 소유자 결정). 셋이 한 줄에 서도록 접는 것이고,
+        이름은 `aria-label`·`title`이 말한다 — 모양만으로 말하지 않는다. 누르는 자리는 `md` 단추 높이(44px)다.
+        아이콘은 등록부(`ACTION_ICONS`)의 것이고, 소스 코드 링크만 공식 GitHub mark다(`components/GitHubMark.ts` —
+        출처·라이선스·상표 조건은 그 파일 머리). **`GitHub` 로고는 GitHub로 가는 링크에만 쓴다.**
+      -->
       <a
         :href="privacyHref"
         target="_blank"
         rel="noopener noreferrer"
-        class="rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
-        >{{ t('legal.privacy') }}</a
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-0"
+        :aria-label="t('legal.privacy')"
+        :title="t('legal.privacy')"
       >
+        <component :is="ACTION_ICONS.privacyLink" :size="22" aria-hidden="true" class="sm:hidden" />
+        <span class="hidden sm:inline" aria-hidden="true">{{ t('legal.privacy') }}</span>
+      </a>
       <a
         :href="NOTICES_PATH"
         target="_blank"
         rel="noopener noreferrer"
-        class="rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
-        >{{ t('legal.notices') }}</a
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-0"
+        :aria-label="t('legal.notices')"
+        :title="t('legal.notices')"
       >
+        <component :is="ACTION_ICONS.noticesLink" :size="22" aria-hidden="true" class="sm:hidden" />
+        <span class="hidden sm:inline" aria-hidden="true">{{ t('legal.notices') }}</span>
+      </a>
       <!--
-        **아이콘이 아니라 글자다.** 옆의 둘과 같은 위계라 같은 모양이어야 하고, 로고를
-        번들에 넣으면 상표와 벤더링 규약이 함께 따라온다(CLAUDE.md §4). 그리고 이 도구를
-        쓰는 사람은 중고등학생이다 — **모양만으로 말하지 않는다.**
-
-        **이름이 `소스 코드`가 아닌 이유**는 바로 옆이 `오픈소스 라이선스`라서다. 두
-        링크의 목적지가 정반대인데(남의 코드 고지 대 우리 코드) 낱말이 겹치면 같은 것으로
-        읽힌다. 그리고 밖으로 나가는 링크는 **어디로 가는지**를 말해야 한다.
+        **이름이 `소스 코드`가 아닌 이유**는 바로 옆이 `오픈소스 라이선스`라서다. 두 링크의 목적지가
+        정반대인데(남의 코드 고지 대 우리 코드) 낱말이 겹치면 같은 것으로 읽힌다. 그리고 밖으로 나가는 링크는
+        **어디로 가는지**를 말해야 한다.
       -->
       <a
         :href="REPOSITORY_URL"
         target="_blank"
         rel="noopener noreferrer"
-        class="rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
-        >{{ t('legal.source') }}</a
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-0"
+        :aria-label="t('legal.source')"
+        :title="t('legal.source')"
       >
+        <GitHubMark :size="22" aria-hidden="true" class="sm:hidden" />
+        <span class="hidden sm:inline" aria-hidden="true">{{ t('legal.source') }}</span>
+      </a>
     </footer>
   </div>
 </template>
