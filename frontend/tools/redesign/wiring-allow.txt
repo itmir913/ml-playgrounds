@@ -1,0 +1,28 @@
+# Allowed wiring failures (#52, decision 123). One failure message per line, then `  # reason`.
+[data] handlers missing (1->0): click=naming = {mode: 'create', from: '', value: ''} [if:pending || entries.length > 0 || categories.length > 0 > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=cancelBaking [if:pending || entries.length > 0 || categories.length > 0 > if:shownBatch]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=fileInput?.click() [if:saved || opened > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] handlers missing (1->0): click=opened = null [if:saved || opened > if:opened]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] models missing (1->0): modelValue=sheetName [if:saved || opened > if:opened > if:opened.document.sheetNames.length > 1]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] models missing (1->0): modelValue=hasHeader [if:saved || opened > if:opened]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): if=tasks.length > 0  # the task-card condition moved from the screen into StepActionBar (4514661), one place for all screens
+[data] conds missing (1->0): if=pending || entries.length > 0 || categories.length > 0  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (2->1): if=shownBatch  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): else [if:pending || entries.length > 0 || categories.length > 0 > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): if=saved || opened  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] conds missing (1->0): else [if:saved || opened > else]  # bar buttons were regrouped into one v-if/else chain in #end and the confirm controls moved into the file panel (stage 3), same handlers and models
+[data] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.fileName')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.tabular.rows')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('meta.tabular.columns')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.encoding')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[data] interps missing (1->0): t('data.tabular.inspector')  # the panel title now goes through AppPanel title prop (stage 3), same t() key
+[data] interps missing (1->0): t('data.tabular.previewTitle')  # the panel title now goes through AppPanel title prop (stage 3), same t() key
+[preprocess] conds missing (1->0): if=tasks.length > 0  # the task-card condition moved from the screen into StepActionBar (4514661), one place for all screens
+[preprocess] conds missing (3->2): if=facts  # the fit note moved from the summary card to the cleaning card title (mockup); it still shows when the plan stands
+[preprocess] interps missing (1->0): t('meta.image.photos')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (1->0): t('meta.image.categories')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (2->1): t('meta.tabular.rows')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[preprocess] interps missing (1->0): t('meta.tabular.columns')  # the fact now goes through StepFact label prop (stage 3), same t() key and same interpolation
+[train] conds missing (1->0): if=tasks.length > 0  # the task-card condition moved from the screen into StepActionBar (4514661), one place for all screens

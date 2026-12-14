@@ -1,9 +1,8 @@
 # Allowed tests-diff failures (#52, decision 123). One failure message per line, then `  # reason`.
 # The mockup exemptions (358544e) keep the dev-only /mockup screens out of the screen rules; removed with the mockups before merge.
 exemption added in frontend/tests/fixtures/source.ts: if (entry === 'mockups') return []  # mockup exemption (358544e), removed before merge
-exemption added in frontend/tests/middle-dot.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption (358544e), removed before merge
-exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 1/5 (358544e), removed before merge
-exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 2/5 (358544e), removed before merge
-exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 3/5 (358544e), removed before merge
-exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 4/5 (358544e), removed before merge
-exemption added in frontend/tests/ui-rules.spec.ts: if (entry === 'mockups') return [] // 개발 전용 목업(#52)은 화면 규칙 밖 — 소유자 결정  # mockup exemption 5/5 (358544e), removed before merge
+entry added to an allow block in frontend/tests/flow-contrast.spec.ts: 'glass light': ['file', 'new'],  [const KNOWN_96: Readonly<Record<string, readonly (keyof typeof FLOWS)[]>> = {]  # the glass palettes carry the same known 96 exceptions as theme.css/dark.css (same flow names, none added)
+entry added to an allow block in frontend/tests/flow-contrast.spec.ts: 'glass dark': [],  [const KNOWN_96: Readonly<Record<string, readonly (keyof typeof FLOWS)[]>> = {]  # the glass palettes carry the same known 96 exceptions as theme.css/dark.css (same flow names, none added)
+table row removed in frontend/tests/flow-contrast.spec.ts: const surface = token(file, 'surface')  [describe.each(THEMES)('%s에서의 대비', (file) => {]  # surface/sunken now come from tokenOf, which reads glass solid layers too; the same contrast cases run on four themes instead of two
+table row removed in frontend/tests/flow-contrast.spec.ts: const sunken = token(file, 'surface-sunken')  [describe.each(THEMES)('%s에서의 대비', (file) => {]  # surface/sunken now come from tokenOf, which reads glass solid layers too; the same contrast cases run on four themes instead of two
+mutant removed: src/components/StepChecklist.vue :: cries :: tasks.value.every((task) => task.done)  # StepChecklist deleted; the same mutant (done = every task done) now lives on StepActionBar in mutants.json

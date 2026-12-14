@@ -91,7 +91,7 @@ describe('데이터 전처리 카드의 누수 문장', () => {
     const wrapper = mount(TabularPrepPanel, { global: { plugins: [i18n] } })
     await settle()
     const vm = wrapper.vm as unknown as PrepInternals
-    expect(vm.plan, 'the plan stands').toBeDefined()
+    expect(vm.plan?.usableFeatures, 'the plan stands').toBe(2)
     const cleaning = wrapper
       .findAll('section')
       .filter((one) => one.find('h2').exists() && one.find('h2').text() === '데이터 전처리')

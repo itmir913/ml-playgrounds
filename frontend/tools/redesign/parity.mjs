@@ -18,7 +18,7 @@ const V = 'frontend/src/views/'
 
 /**
  * Pairs and what they must share. Source: the imports of each pair at base 555e1c0 (0.39.1), read by a person.
- * MUST_SHARE holds only substantive shared parts — the step frame (StepHeader, StepChecklist, StepActionBar) and
+ * MUST_SHARE holds only substantive shared parts — the step frame (StepHeader, StepActionBar, StepFacts) and
  * the prediction parts (AnswerList, PredictFilters). Generic App* parts are left out: every panel uses them, so
  * they say nothing about the two paths staying one. A pair with an empty list still runs the unused-import check
  * and the only-one-side report. Panels are wired through registries: data/kinds.ts (panel, prepPanel,
@@ -29,7 +29,7 @@ export const PAIRS = [
     name: 'data',
     tabular: V + 'data/TabularPanel.vue',
     image: V + 'data/ImagePanel.vue',
-    share: ['StepHeader', 'StepChecklist', 'StepActionBar'],
+    share: ['StepHeader', 'StepActionBar', 'StepFacts'], // StepChecklist became StepActionBar (#52 step 2); StepFacts is the stage-3 count row
   },
   {
     name: 'preprocess',

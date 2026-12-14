@@ -1,0 +1,5 @@
+# Allowed names failures (#52, decision 123). One failure message per line, then `  # reason`.
+test name missing: tests/step-action-bar.spec.ts > 동작 바의 붙박이 > sticky를 주면 폭을 가리지 않고 붙는다  # sticky behaviour re-tested under 덮는 높이 and 할 일이 있는 단계 after the thumb-bar rewrite (4514661)
+test name missing: tests/step-action-bar.spec.ts > 동작 바의 붙박이 > 떠날 때 자기 높이를 치운다  # sticky behaviour re-tested under 덮는 높이 and 할 일이 있는 단계 after the thumb-bar rewrite (4514661)
+test name missing: tests/step-action-bar.spec.ts > 동작 바의 붙박이 > 속성이 없으면 휴대폰에서 통째로 붙지 않는다  # sticky behaviour re-tested under 덮는 높이 and 할 일이 있는 단계 after the thumb-bar rewrite (4514661)
+test name missing: tests/ui-rules.spec.ts > 도착 지점은 붙박이 바를 비켜선다 > 동작 바는 md 이상에서만 붙고, 좁은 폭에서는 게이지 줄만 붙는다  # rule rewritten for the lg sticky card and the thumb bar (4514661); replaced by 동작 바는 lg 이상에서 위에 붙고, 그 아래에서는 엄지 바다
