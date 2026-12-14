@@ -339,13 +339,13 @@ describe('지금 할 일', () => {
           const current = currentTask(combo, taskType, dataType)
           if (current === null) {
             expect(number).toBeNull()
-            continue
+          } else {
+            const all = STEP_IDS.flatMap((step) => stepTasks(step, combo, taskType, dataType))
+            expect(number, `${String(taskType)}/${String(dataType)}/${String(bits)}`).toBe(
+              all.findIndex((task) => task.key === current.key) + 1,
+            )
+            expect(number).toBeGreaterThanOrEqual(1)
           }
-          const all = STEP_IDS.flatMap((step) => stepTasks(step, combo, taskType, dataType))
-          expect(number, `${String(taskType)}/${String(dataType)}/${String(bits)}`).toBe(
-            all.findIndex((task) => task.key === current.key) + 1,
-          )
-          expect(number).toBeGreaterThanOrEqual(1)
         }
       }
     }

@@ -96,18 +96,18 @@ describe('node_modules 밖에서 들여온 코드', () => {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
         found.push(...withProvenanceHeader(path))
-        continue
-      }
-      const head = readFileSync(path, 'utf8').split('\n').slice(0, 20)
-      const has = (label: string): boolean =>
-        head.some((line) => new RegExp(`^\\s*\\*?\\s*${label}: `).test(line))
-      if (has('출처') && has('라이선스')) {
-        found.push(
-          path
-            .slice(process.cwd().length + 1)
-            .split('\\')
-            .join('/'),
-        )
+      } else {
+        const head = readFileSync(path, 'utf8').split('\n').slice(0, 20)
+        const has = (label: string): boolean =>
+          head.some((line) => new RegExp(`^\\s*\\*?\\s*${label}: `).test(line))
+        if (has('출처') && has('라이선스')) {
+          found.push(
+            path
+              .slice(process.cwd().length + 1)
+              .split('\\')
+              .join('/'),
+          )
+        }
       }
     }
     return found
@@ -121,8 +121,12 @@ describe('node_modules 밖에서 들여온 코드', () => {
 
   it('VENDORED의 소스와 전문 파일이 실제로 있고 허용 목록 안이다', () => {
     for (const [src, entry] of Object.entries(VENDORED)) {
-      expect(existsSync(join(process.cwd(), src)), src).toBe(true)
-      expect(existsSync(join(SUPPLIED_DIR, entry.file)), entry.file).toBe(true)
+      // 읽히고 비어 있지 않아야 한다 — 없으면 읽다가 던진다.
+      expect(readFileSync(join(process.cwd(), src), 'utf8').length, src).toBeGreaterThan(0)
+      expect(
+        readFileSync(join(SUPPLIED_DIR, entry.file), 'utf8').length,
+        entry.file,
+      ).toBeGreaterThan(0)
     }
     expect(unallowed(Object.values(VENDORED).map((entry) => readShipped(entry.name)))).toEqual([])
   })
