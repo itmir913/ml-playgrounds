@@ -18,7 +18,8 @@ import { describe, expect, it } from 'vitest'
 
 import AppButton from '../src/components/AppButton.vue'
 import { lockFor } from '../src/locks'
-import { contrast, token } from './fixtures/contrast'
+import { contrast, over, token } from './fixtures/contrast'
+import { glassBackdrops, glassSolidTokens, glassTokens } from './fixtures/glass'
 
 const VARIANTS = ['primary', 'secondary', 'subtle', 'ghost', 'ghost-danger', 'danger'] as const
 
@@ -158,6 +159,32 @@ describe('잠긴 모양', () => {
       const ground = token(file, face!)
       expect(contrast(token(file, text!), ground), `${file} text`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(token(file, line!), ground), `${file} dashed line`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('유리 두 배색에서도 그렇다 - 카드 위의 면은 반투명한 층을 합성해서 잰다', () => {
+    const classes = button({ lock: locked() }).classes()
+    const named = (prefix: string) =>
+      classes.filter((name) => name.startsWith(prefix)).map((name) => name.slice(prefix.length))
+    const [face] = named('bg-')
+    const [text] = named('text-').filter((name) => name !== 'base' && name !== 'lg')
+    const [line] = named('border-')
+    for (const theme of ['light', 'dark'] as const) {
+      const tokens = glassTokens(theme)
+      const solid = glassSolidTokens(theme)
+      // 카드(반투명) 위, 바탕 바로 위, 붙는 것의 불투명한 층.
+      const grounds = {
+        card: glassBackdrops(theme).map((back) => over(back, tokens.surface!, tokens[face!]!)),
+        canvas: glassBackdrops(theme).map((back) => over(back, tokens[face!]!)),
+        solid: [over(solid.surface!, solid[face!]!)],
+      }
+      for (const [place, list] of Object.entries(grounds)) {
+        for (const ground of list) {
+          const measured = (color: string) => contrast(over(ground, color), ground)
+          expect(measured(tokens[text!]!), `${theme} text on ${place}`).toBeGreaterThanOrEqual(4.5)
+          expect(measured(tokens[line!]!), `${theme} line on ${place}`).toBeGreaterThanOrEqual(3)
+        }
+      }
     }
   })
 
