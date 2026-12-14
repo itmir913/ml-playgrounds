@@ -9,7 +9,7 @@ defineProps<{
   /** 칸의 이름. */
   label: string
   /** 잘렸을 때 온전한 값. 없으면 안 준다. */
-  title?: string
+  title?: string | undefined
 }>()
 </script>
 
