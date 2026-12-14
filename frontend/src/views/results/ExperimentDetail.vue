@@ -179,7 +179,7 @@ function failureDetailOf(run: Run): string | null {
   <div class="flex flex-col gap-5">
     <!-- 제목 줄 오른쪽은 부르는 화면의 몫이다 — 결과 화면만 지우기를 채우고, 점검은 읽기 전용이라 비운다. -->
     <div class="flex items-center justify-between gap-3">
-      <h3 class="font-bold text-ink-soft">
+      <h3 class="text-xl leading-tight font-bold">
         {{ t('results.experimentName', { index: props.order }) }}
       </h3>
       <slot name="actions" />
