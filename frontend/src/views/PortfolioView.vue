@@ -443,17 +443,20 @@ function remove(): void {
           **좁은 화면에서는 글자를 접고 그림만 남긴다** (§8.18). 바가 두 줄이 되면 그만큼
           아래 글 칸이 줄어든다 - 읽을 이름은 `label`이 갖는다.
         -->
-        <TemplateSourceMenu
-          compact
-          :pick-file="pickFile"
-          @pick="importMarkdown"
-          @failed="toasts.pushError"
-        />
+        <!-- 가져오기와 [문항 추가]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [미리보기]만 선다. -->
+        <template #more>
+          <TemplateSourceMenu
+            compact
+            :pick-file="pickFile"
+            @pick="importMarkdown"
+            @failed="toasts.pushError"
+          />
 
-        <AppButton variant="secondary" :label="t('portfolio.addSection')" @click="addSection">
-          <component :is="ACTION_ICONS.addSection" :size="18" aria-hidden="true" />
-          <span class="max-md:hidden">{{ t('portfolio.addSection') }}</span>
-        </AppButton>
+          <AppButton variant="secondary" :label="t('portfolio.addSection')" @click="addSection">
+            <component :is="ACTION_ICONS.addSection" :size="18" aria-hidden="true" />
+            <span class="max-md:hidden">{{ t('portfolio.addSection') }}</span>
+          </AppButton>
+        </template>
 
         <!--
           **진행은 목차가 말한다** (§8.18). 여기에도 같은 문장이 있었는데, 한 화면에서

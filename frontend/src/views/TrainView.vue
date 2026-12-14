@@ -883,15 +883,13 @@ function leave(): void {
       엄지 바에 선다(`open-decisions.md` 59). 상태와 진행은 `below` 한 자리다 — 잠김 이유, 진행 문장, 게이지.
     -->
     <StepActionBar step="train">
-      <template #end>
-        <AppButton
-          v-if="hasResults && !training.running.value"
-          variant="secondary"
-          @click="goResults"
-        >
+      <!-- [결과 보기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [학습하기]·[취소]·[멈추기]만 선다. -->
+      <template v-if="hasResults && !training.running.value" #more>
+        <AppButton variant="secondary" @click="goResults">
           {{ t('train.seeResults') }}
         </AppButton>
-
+      </template>
+      <template #end>
         <!--
           **준비 중에는 [취소]다** (architecture.md §8.10.4, 코드 소유자 결정 11). 백본을 받는 동안
           멈출 길이 떠나기뿐이었다. 끊으면 아무것도 안 남으므로 묻지 않는다 — [멈추기]가 묻는 것은

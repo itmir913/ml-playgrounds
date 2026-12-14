@@ -564,19 +564,22 @@ async function run(): Promise<void> {
         함께 쓴다"). 이미지 경로와 같은 컴포넌트이고 같은 자리다.
       -->
       <StepActionBar v-if="inputMode === 'value'">
-        <!-- 좁은 폭에서는 짧은 이름표로 — 바가 두 줄로 접히지 않게. 낭독기는 긴 이름을 읽는다. -->
-        <AppButton
-          variant="secondary"
-          :lock="predictLock"
-          :label="t('predict.tabular.fromData')"
-          @click="sample"
-        >
-          <span class="sm:hidden">{{ t('predict.tabular.fromDataShort') }}</span>
-          <span class="hidden sm:inline">{{ t('predict.tabular.fromData') }}</span>
-        </AppButton>
-        <AppButton variant="secondary" :lock="predictLock" @click="clear">
-          {{ t('predict.tabular.clear') }}
-        </AppButton>
+        <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
+        <template #more>
+          <!-- 좁은 폭에서는 짧은 이름표로 — 낭독기는 긴 이름을 읽는다. -->
+          <AppButton
+            variant="secondary"
+            :lock="predictLock"
+            :label="t('predict.tabular.fromData')"
+            @click="sample"
+          >
+            <span class="sm:hidden">{{ t('predict.tabular.fromDataShort') }}</span>
+            <span class="hidden sm:inline">{{ t('predict.tabular.fromData') }}</span>
+          </AppButton>
+          <AppButton variant="secondary" :lock="predictLock" @click="clear">
+            {{ t('predict.tabular.clear') }}
+          </AppButton>
+        </template>
 
         <template #end>
           <!--
@@ -633,16 +636,9 @@ async function run(): Promise<void> {
           </label>
         </template>
 
-        <template v-if="!picking">
-          <AppButton variant="secondary" :lock="batchLock" @click="pickPredictFile">
-            {{ hasPredictFile ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}
-          </AppButton>
-          <AppButton
-            v-if="hasPredictFile"
-            variant="secondary"
-            :lock="batchLock"
-            :action="() => batch?.remove()"
-          >
+        <!-- [제거]는 본문의 몫이다 — 엄지 바에는 파일을 고르고 내려받는 것만 선다. -->
+        <template v-else-if="hasPredictFile" #more>
+          <AppButton variant="secondary" :lock="batchLock" :action="() => batch?.remove()">
             {{ t('predict.tabular.fileRemove') }}
           </AppButton>
         </template>
@@ -656,10 +652,14 @@ async function run(): Promise<void> {
               {{ t('data.tabular.use') }}
             </AppButton>
           </template>
-
-          <AppButton v-else-if="hasPredictFile" :lock="batchLock" :action="() => batch?.download()">
-            {{ t('predict.tabular.download') }}
-          </AppButton>
+          <template v-else>
+            <AppButton variant="secondary" :lock="batchLock" @click="pickPredictFile">
+              {{ hasPredictFile ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}
+            </AppButton>
+            <AppButton v-if="hasPredictFile" :lock="batchLock" :action="() => batch?.download()">
+              {{ t('predict.tabular.download') }}
+            </AppButton>
+          </template>
         </template>
       </StepActionBar>
 

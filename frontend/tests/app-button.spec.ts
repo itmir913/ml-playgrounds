@@ -105,7 +105,7 @@ describe('잠긴 모양', () => {
   it('모든 변종이 같은 회색 면과 점선 테두리를 갖고, 변종의 색을 벗는다', () => {
     const faces = VARIANTS.map((variant) => {
       const one = button({ variant, lock: locked() })
-      expect(one.attributes('disabled'), variant).toBeDefined()
+      expect(one.attributes('disabled'), variant).toBe('')
       const classes = one.classes()
       expect(classes, variant).toEqual(
         expect.arrayContaining([
@@ -200,7 +200,7 @@ describe('잠긴 모양', () => {
 
       await wrapper.find('button').trigger('click')
       expect(wrapper.find('button').classes(), variant).toEqual(before)
-      expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('button').attributes('disabled')).toBe('')
       expect(wrapper.find('[data-spinner]').attributes('aria-hidden'), variant).toBe('true')
       expect(wrapper.find('[data-spinner]').classes()).toContain('animate-spin')
 

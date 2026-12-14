@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- 할 일 전부: ☑/☐로 끝낸 일과 남은 일을 가른다. -->
-  <ul v-if="hasCard" class="flex flex-wrap gap-x-5 gap-y-1.5 px-1" :aria-label="t('tasks.title')">
+  <ul v-if="hasCard" class="flex flex-wrap gap-x-5 gap-y-1.5 px-1">
     <li
       v-for="task in tasks"
       :key="task.key"

@@ -930,9 +930,13 @@
   }
 }
 
-/* 엄지 바(`StepActionBar`)의 단추 줄: 한 줄에 같은 폭으로 늘어난다. 비면 바 전체가 서지 않는다. */
+/*
+ * 엄지 바(`StepActionBar`)의 단추 줄: 한 줄에 같은 폭으로 늘어난다. 단추도 상태·진행도 없으면 바 전체가
+ * 서지 않는다. **단추가 없어도 상태·진행 줄(`[data-bar-below]`)이 차 있으면 바는 남는다** — 진행을 보이는
+ * 것이 바의 몫이다.
+ */
 @utility thumb-bar {
-  &:has(> [data-thumb-actions]:empty) {
+  &:has(> [data-thumb-actions]:empty):not(:has(> [data-bar-below]:not(:empty))) {
     display: none;
   }
 }

@@ -823,37 +823,40 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
       (`StepActionBar` 주석).
     -->
     <StepActionBar>
-      <!--
-        **빈 상태에서는 이 버튼이 없다** (architecture.md §8.9). 화면 가운데 빈 상태가
-        이미 같은 버튼을 들고 있고, **그것이 그 동작의 유일한 출처여야** 학생이 "둘이
-        같은 것인가"를 묻지 않는다. 데이터 화면이 같은 것을 잡히고 세운 규칙인데
-        예측 화면만 어긋나 있었다 (2026-08-29 화면 실측 B-5).
-      -->
-      <ImageSourceMenu
-        v-if="photos.length > 0"
-        :label="t('predict.image.add')"
-        :context="sources"
-        :pick="pickPhotos"
-        :lock="photosLocked"
-      />
+      <!-- 사진 고르기 메뉴와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
+      <template #more>
+        <!--
+          **빈 상태에서는 이 버튼이 없다** (architecture.md §8.9). 화면 가운데 빈 상태가
+          이미 같은 버튼을 들고 있고, **그것이 그 동작의 유일한 출처여야** 학생이 "둘이
+          같은 것인가"를 묻지 않는다. 데이터 화면이 같은 것을 잡히고 세운 규칙인데
+          예측 화면만 어긋나 있었다 (2026-08-29 화면 실측 B-5).
+        -->
+        <ImageSourceMenu
+          v-if="photos.length > 0"
+          :label="t('predict.image.add')"
+          :context="sources"
+          :pick="pickPhotos"
+          :lock="photosLocked"
+        />
+        <!--
+          **초기화 경로가 있어야 한다.** 잘못 올린 사진을 빼는 길이 없으면 학생이 할 수
+          있는 일이 프로젝트를 새로 만드는 것뿐이다.
+        -->
+        <AppButton
+          v-if="photos.length > 0"
+          variant="secondary"
+          :lock="photosLocked"
+          @click="clearing = true"
+        >
+          {{ t('predict.image.clear') }}
+        </AppButton>
+      </template>
       <!--
         **굽는 동안만 선다** (§8.10.4, 코드 소유자 결정 11). 깨진 사진에 워커가 붙들려도 떠나지
         않고 물릴 수 있다. 이름은 데이터 화면의 굽기 [취소]와 같다.
       -->
       <AppButton v-if="bakingJob" variant="secondary" @click="cancelBaking">
         {{ t('common.cancel') }}
-      </AppButton>
-      <!--
-        **초기화 경로가 있어야 한다.** 잘못 올린 사진을 빼는 길이 없으면 학생이 할 수
-        있는 일이 프로젝트를 새로 만드는 것뿐이다.
-      -->
-      <AppButton
-        v-if="photos.length > 0"
-        variant="secondary"
-        :lock="photosLocked"
-        @click="clearing = true"
-      >
-        {{ t('predict.image.clear') }}
       </AppButton>
 
       <template v-if="progress" #below>

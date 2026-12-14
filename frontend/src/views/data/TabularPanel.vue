@@ -441,15 +441,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         <span v-if="!hasHeader" class="text-ink-soft">{{ t('data.tabular.noHeaderNote') }}</span>
       </template>
 
-      <AppButton
-        v-if="saved && !opened"
-        variant="secondary"
-        :lock="busyLock"
-        @click="fileInput?.click()"
-      >
-        {{ busy ? t('data.tabular.reading') : t('data.tabular.change') }}
-      </AppButton>
-
+      <!-- 단추는 한 사슬이다 — 고르는 중이면 [취소]·[이 데이터 사용], 아니면 [데이터 교체]. 한꺼번에 서지 않는다. -->
       <template #end>
         <template v-if="opened">
           <AppButton variant="secondary" @click="opened = null">
@@ -457,6 +449,14 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
           </AppButton>
           <AppButton :lock="busyLock" :action="requestApply">{{ t('data.tabular.use') }}</AppButton>
         </template>
+        <AppButton
+          v-else-if="saved"
+          variant="secondary"
+          :lock="busyLock"
+          @click="fileInput?.click()"
+        >
+          {{ busy ? t('data.tabular.reading') : t('data.tabular.change') }}
+        </AppButton>
       </template>
     </StepActionBar>
 

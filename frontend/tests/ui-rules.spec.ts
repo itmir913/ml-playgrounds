@@ -3443,6 +3443,8 @@ describe('도착 지점은 붙박이 바를 비켜선다', () => {
     expect(utility('stick-thumb')).toContain('bottom: var(--shell-bottom)')
     expect(utility('stick-task-card')).toContain('--shell-top')
     expect(utility('thumb-bar')).toContain('[data-thumb-actions]:empty')
+    // 단추가 없어도 상태·진행 줄이 차 있으면 바는 남는다.
+    expect(utility('thumb-bar')).toContain(':not(:has(> [data-bar-below]:not(:empty)))')
     // 붙는 것은 비치지 않는다 (`styles/glass.css`의 `[data-solid]`).
     for (const kind of ['task-card', 'action-row', 'thumb-bar']) {
       expect(open(kind), `${kind} is see-through`).toMatch(/\sdata-solid\b/)
@@ -5242,5 +5244,160 @@ describe('잠금 낱말은 기본 부품에만 있다', () => {
     expect(primitiveFaults(entry, good.replace('forwardAttrs($attrs)', '$attrs'))).toEqual([
       '$attrs',
     ])
+  })
+})
+
+/**
+ * **엄지 바에는 살아 있는 단추가 둘까지다** (#52, `open-decisions.md` 123). `StepActionBar`의 기본 자리와 `end`
+ * 자리에 한꺼번에 서는 단추를 센다 — 좁은 폭에서 둘이 엄지 바 한 줄에 서므로, 셋이 되면 바가 접히고 눌러야 할
+ * 것이 묻힌다. 나머지는 `#more`(본문)로 보낸다. **한꺼번에**는 `v-if`·`v-else-if`·`v-else` 사슬이 가른다 —
+ * 사슬 안의 가지는 서로 배타이므로 가장 큰 가지만 센다. 조건을 읽어 배타를 짐작하지 않는다(사슬로 적는다).
+ */
+describe('동작 바의 살아 있는 단추는 둘까지다', () => {
+  interface Node {
+    type: number
+    tag?: string
+    props?: { type: number; name: string; arg?: { content?: string } }[]
+    children?: Node[]
+  }
+  const ELEMENT = 1
+  const DIRECTIVE = 7
+  const BUTTONS = new Set([
+    'AppButton',
+    'AppPlainButton',
+    'ImageSourceMenu',
+    'TemplateSourceMenu',
+    'ExportButton',
+    'FlowButton',
+    'button',
+  ])
+  const LIMIT = 2
+
+  const directive = (node: Node, name: string) =>
+    node.props?.find((prop) => prop.type === DIRECTIVE && prop.name === name)
+
+  /** 같은 자리에 한꺼번에 설 수 있는 단추 수. 사슬은 가장 큰 가지만 센다. */
+  function count(nodes: readonly Node[]): number {
+    let total = 0
+    let chain = 0
+    let open = false
+    const close = (): void => {
+      total += chain
+      chain = 0
+      open = false
+    }
+    for (const node of nodes.filter((one) => one.type === ELEMENT)) {
+      const own = BUTTONS.has(node.tag ?? '') ? 1 : count(node.children ?? [])
+      if (directive(node, 'else') || directive(node, 'else-if')) {
+        chain = Math.max(chain, own)
+      } else {
+        close()
+        if (directive(node, 'if')) {
+          chain = own
+          open = true
+        } else {
+          total += own
+        }
+      }
+    }
+    if (open) close()
+    return total
+  }
+
+  /** 템플릿의 모든 `StepActionBar`와 그 기본·`end` 자리의 단추 수. */
+  function bars(source: string, name: string): { count: number; where: string }[] {
+    const ast = parseSfc(source, { filename: name }).descriptor.template?.ast as Node | undefined
+    const found: { count: number; where: string }[] = []
+    const visit = (node: Node): void => {
+      if (
+        node.type === ELEMENT &&
+        (node.tag === 'StepActionBar' || node.tag === 'step-action-bar')
+      ) {
+        const live: Node[] = []
+        for (const child of node.children ?? []) {
+          const slot = child.tag === 'template' ? directive(child, 'slot') : undefined
+          const slotName = slot?.arg?.content ?? 'default'
+          if (child.tag === 'template' && slot) {
+            if (slotName === 'end' || slotName === 'default') live.push(...(child.children ?? []))
+          } else {
+            live.push(child)
+          }
+        }
+        found.push({ count: count(live), where: name })
+      }
+      for (const child of node.children ?? []) visit(child)
+    }
+    if (ast) visit(ast)
+    return found
+  }
+
+  it('어느 화면도 기본·end 자리에 단추를 셋 이상 한꺼번에 세우지 않는다', () => {
+    let seen = 0
+    for (const file of sourceFiles(SRC).filter((one) => one.endsWith('.vue'))) {
+      const name = relative(SRC, file).split(sep).join('/')
+      for (const one of bars(readFileSync(file, 'utf-8'), name)) {
+        seen++
+        expect(
+          one.count,
+          `${name} stands ${one.count} live buttons in the bar`,
+        ).toBeLessThanOrEqual(LIMIT)
+      }
+    }
+    expect(seen, 'no bar found - the walker is blind').toBeGreaterThanOrEqual(9)
+  })
+
+  it('검사기가 잡는다: 셋, 사슬의 가지, 더 좁은 자리', () => {
+    const bar = (inner: string): number =>
+      bars(`<template><StepActionBar>${inner}</StepActionBar></template>`, 'probe.vue')[0]!.count
+    const b = '<AppButton />'
+    expect(bar(`${b}${b}<template #end>${b}</template>`)).toBe(3)
+    expect(
+      bar(
+        `<template #end><template v-if="x">${b}${b}</template><${'AppButton'} v-else />${b}</template>`,
+      ),
+    ).toBe(3)
+    expect(
+      bar(`<template #end><template v-if="x">${b}${b}</template><AppButton v-else /></template>`),
+    ).toBe(2)
+    expect(bar(`<template #more>${b}${b}${b}</template><template #end>${b}</template>`)).toBe(1)
+    expect(bar(`<AppButton v-if="a" /><AppButton v-else-if="b" /><AppButton v-else />`)).toBe(1)
+    expect(bar(`<AppButton v-if="a" /><AppButton v-if="b" />`)).toBe(2)
+  })
+})
+
+/**
+ * **뿌리에는 스크롤 막대 자리를 걸지 않는다** (#52). 목업의 `:root { scrollbar-gutter: stable }`를 옮겼더니 막대가
+ * 없는 넓은 화면 오른쪽에 15px 빈 띠가 섰다 — 자리는 `AppShell`의 `<main>`이 이미 잡는다(`scroll-gutter-stable`).
+ */
+describe('스크롤 막대 자리는 뿌리에 걸지 않는다', () => {
+  const dir = join(SRC, 'styles')
+  const files = readdirSync(dir).filter((one) => one.endsWith('.css'))
+
+  /** 선택자가 뿌리(`:root`·`html`)이면서 `scrollbar-gutter`를 선언하는 규칙의 선택자들. */
+  function rootGutterRules(css: string): string[] {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    return [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /scrollbar-gutter\s*:/.test(body ?? ''))
+      .map(([, selector]) => (selector ?? '').trim())
+      .filter((selector) => /(^|[\s,>+~])(:root|html)\b/.test(selector))
+  }
+
+  it('styles/*.css의 :root·html 규칙은 scrollbar-gutter를 선언하지 않는다', () => {
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      expect(
+        rootGutterRules(readFileSync(join(dir, file), 'utf-8')),
+        `${file} puts a scrollbar gutter on the root`,
+      ).toEqual([])
+    }
+  })
+
+  it('검사기가 잡는다: 뿌리의 scrollbar-gutter, 놓아도 되는 자리는 잡지 않는다', () => {
+    expect(rootGutterRules(':root[data-glass] { scrollbar-gutter: stable; }')).toHaveLength(1)
+    expect(rootGutterRules('html { scrollbar-gutter: stable both-edges }')).toHaveLength(1)
+    expect(rootGutterRules('@utility scroll-gutter-stable { scrollbar-gutter: stable; }')).toEqual(
+      [],
+    )
+    expect(rootGutterRules('/* :root { scrollbar-gutter: stable } */')).toEqual([])
   })
 })

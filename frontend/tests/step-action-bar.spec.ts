@@ -117,6 +117,18 @@ describe('할 일이 없는 화면', () => {
     wrapper.unmount()
   })
 
+  it('단추 없이 상태만 있으면 바가 남는다 — 단추 칸은 비고 상태 줄이 차 있다', () => {
+    wide = false
+    const wrapper = bar(undefined, { below: SLOTS.below })
+    expect(wrapper.find('[data-thumb-actions]').element.children).toHaveLength(0)
+    expect(home(wrapper, 'status')).toBe('thumb-bar')
+    // 걷는 규칙(`thumb-bar`)은 이 줄이 차 있는지를 본다 — ui-rules.spec.ts가 CSS를 문다.
+    const below = wrapper.find('[data-bar-below]')
+    expect(wrapper.findAll('[data-bar-below]')).toHaveLength(1)
+    expect(below.element.children.length).toBeGreaterThan(0)
+    wrapper.unmount()
+  })
+
   it('할 일이 없는 단계는 step을 줘도 카드가 없다', () => {
     useProjectStore().file = projectFile()
     const wrapper = bar('results')
@@ -144,7 +156,7 @@ describe('할 일이 있는 단계', () => {
   it('좁으면 카드에는 단추가 없고 엄지 바에 선다', () => {
     wide = false
     const wrapper = bar('preprocess')
-    expect(wrapper.find('[data-kind="task-card"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-kind="task-card"]')).toHaveLength(1)
     expect(wrapper.find('[data-kind="task-card"] button').exists()).toBe(false)
     expect(home(wrapper, 'end')).toBe('thumb-bar')
     expect(home(wrapper, 'status')).toBe('thumb-bar')

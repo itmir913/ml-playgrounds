@@ -733,21 +733,12 @@ async function commitRemoveCategory(): Promise<void> {
       **아무것도 없을 때는 단추가 안 선다** (카드만 선다). 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
     -->
     <StepActionBar step="data">
-      <template v-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
-        <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
-          {{ t('data.image.newCategory') }}
-        </AppButton>
-        <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->
-        <ImageSourceMenu
-          :label="t('data.image.add')"
-          :context="sources"
-          :pick="pickUnlabeled"
-          :lock="busyLock"
-        />
-      </template>
-
+      <!--
+        **단추는 한 사슬이다.** 읽은 묶음이 서 있으면 [취소]·[이 사진 사용]이고, 아니면 [범주 만들기]·[사진 추가]다
+        (main의 `v-if="shownBatch"`/`v-else` 그대로) — 둘이 한꺼번에 서지 않는다.
+      -->
       <template #end>
-        <template v-if="shownBatch">
+        <template v-if="shownBatch && (pending || entries.length > 0 || categories.length > 0)">
           <!--
             **이름은 하나다.** 굽는 중에는 이 단추가 도는 준비를 끊고 아닐 때는 확인 판을
             접지만, 그 차이를 **단추 이름으로 말하지 않는다** — 상태에 따라 글자가 바뀌는
@@ -758,6 +749,18 @@ async function commitRemoveCategory(): Promise<void> {
             {{ t('common.cancel') }}
           </AppButton>
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
+        </template>
+        <template v-else-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
+          <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
+            {{ t('data.image.newCategory') }}
+          </AppButton>
+          <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->
+          <ImageSourceMenu
+            :label="t('data.image.add')"
+            :context="sources"
+            :pick="pickUnlabeled"
+            :lock="busyLock"
+          />
         </template>
       </template>
 
