@@ -32,13 +32,21 @@ const axes = computed<Axis[]>(() => [
   {
     id: 'experiment',
     label: t('predict.filterExperiments'),
-    options: props.experiments.map((e) => ({ id: String(e), label: t('results.experimentName', { index: e }), on: onExp.value.has(e) })),
+    options: props.experiments.map((e) => ({
+      id: String(e),
+      label: t('results.experimentName', { index: e }),
+      on: onExp.value.has(e),
+    })),
     allOn: onExp.value.size === props.experiments.length,
   },
   {
     id: 'algorithm',
     label: t('predict.filterAlgorithms'),
-    options: props.algorithms.map((a) => ({ id: a, label: t(`algorithms.${a}`), on: onAlg.value.has(a) })),
+    options: props.algorithms.map((a) => ({
+      id: a,
+      label: t(`algorithms.${a}`),
+      on: onAlg.value.has(a),
+    })),
     allOn: onAlg.value.size === props.algorithms.length,
   },
 ])
@@ -73,7 +81,9 @@ const chip = 'min-h-11.5 rounded-field border px-3 font-medium'
     >
       <h3 :class="[cardTitle, 'text-ink-soft', index === 0 ? '-mt-px' : '']">{{ axis.label }}</h3>
       <p v-if="index === 0" class="tabular-nums text-ink-soft">{{ count }}</p>
-      <AppButton variant="ghost" class="-my-2" @click="toggleAll(axis)">{{ axis.allOn ? t('common.clearAll') : t('common.selectAll') }}</AppButton>
+      <AppButton variant="ghost" class="-my-2" @click="toggleAll(axis)">{{
+        axis.allOn ? t('common.clearAll') : t('common.selectAll')
+      }}</AppButton>
       <!-- 좁은 화면은 칩을 제목 아래 줄로, md~ 는 제목과 한 줄(APPROVED.md 예측 필터) -->
       <div class="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 md:contents">
         <button
@@ -81,7 +91,10 @@ const chip = 'min-h-11.5 rounded-field border px-3 font-medium'
           :key="o.id"
           type="button"
           :aria-pressed="o.on"
-          :class="[chip, o.on ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-soft']"
+          :class="[
+            chip,
+            o.on ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-soft',
+          ]"
           @click="toggle(axis, o.id)"
         >
           {{ o.label }}

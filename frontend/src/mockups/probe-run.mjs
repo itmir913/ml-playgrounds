@@ -14,8 +14,23 @@ import { join } from 'node:path'
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const ORIGIN = 'http://localhost:5173'
-const SCREENS = process.env.PROBE_SCREENS ? process.env.PROBE_SCREENS.split(',') : ['welcome', 'dashboard', 'steps', 'data-image', 'preprocess-image', 'train-image', 'results', 'predict', 'portfolio', 'inspect']
-const WIDTHS = process.env.PROBE_WIDTHS ? process.env.PROBE_WIDTHS.split(',').map(Number) : [375, 768, 1280]
+const SCREENS = process.env.PROBE_SCREENS
+  ? process.env.PROBE_SCREENS.split(',')
+  : [
+      'welcome',
+      'dashboard',
+      'steps',
+      'data-image',
+      'preprocess-image',
+      'train-image',
+      'results',
+      'predict',
+      'portfolio',
+      'inspect',
+    ]
+const WIDTHS = process.env.PROBE_WIDTHS
+  ? process.env.PROBE_WIDTHS.split(',').map(Number)
+  : [375, 768, 1280]
 const THEMES = process.env.PROBE_THEMES ? process.env.PROBE_THEMES.split(',') : ['light', 'dark']
 const PORT = 9333
 
@@ -59,9 +74,15 @@ function send(method, params = {}) {
   return new Promise((r) => pending.set(id, r))
 }
 async function evaluate(expression) {
-  const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, timeout: 600000 })
+  const m = await send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+    timeout: 600000,
+  })
   if (m.error) throw new Error(JSON.stringify(m.error).slice(0, 600))
-  if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 600))
+  if (m.result?.exceptionDetails)
+    throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 600))
   return m.result?.result?.value
 }
 async function go(url) {
@@ -92,7 +113,11 @@ async function ready(url, theme) {
   const t0 = Date.now()
   while (Date.now() - t0 < READY_MS) {
     try {
-      if (await evaluate(`typeof window.__probeScreen === 'function' && !!document.querySelector('main')`)) {
+      if (
+        await evaluate(
+          `typeof window.__probeScreen === 'function' && !!document.querySelector('main')`,
+        )
+      ) {
         await evaluate(`document.documentElement.dataset.theme = '${theme}'; 1`)
         await sleep(300)
         return true
@@ -105,7 +130,12 @@ async function ready(url, theme) {
 const all = []
 const fails = []
 for (const width of WIDTHS) {
-  await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 })
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: width < 768,
+  })
   for (const theme of THEMES) {
     for (const screen of SCREENS) {
       let found = null
@@ -141,8 +171,17 @@ process.stdout.write('\n')
 
 // ── 요약 ──
 // 첫 화면 카드는 '제목↔소개문↔단추 24, 단추 사이·단추↔링크 16'이 승인 값이다(소유자 결정, APPROVED.md 첫 화면) — 그 카드의 보이는 간격 차이는 허용한다
-const approvedInk = (f) => f.kind === 'ink-gap' && f.screen === 'welcome' && /^panel section "Machine Learning/.test(f.where)
-const problems = all.filter((f) => !approvedInk(f) && f.kind !== 'box' && f.kind !== 'frame' && f.kind !== 'task-h' && f.kind !== 'task-h-below' && f.kind !== 'task-gap')
+const approvedInk = (f) =>
+  f.kind === 'ink-gap' && f.screen === 'welcome' && /^panel section "Machine Learning/.test(f.where)
+const problems = all.filter(
+  (f) =>
+    !approvedInk(f) &&
+    f.kind !== 'box' &&
+    f.kind !== 'frame' &&
+    f.kind !== 'task-h' &&
+    f.kind !== 'task-h-below' &&
+    f.kind !== 'task-gap',
+)
 const uniq = new Map()
 for (const f of problems) {
   const k = `${f.kind} | ${f.screen} | ${f.where}`
@@ -191,7 +230,8 @@ for (const c of closedLater) {
 for (const [kind, m] of boxes) {
   const own = [...m].filter(([sig]) => !sig.includes('[app '))
   if (own.length > 1) {
-    for (const [sig, e] of own) uniq.set(`variant | ${kind} | ${sig}`, { n: e.n, at: new Set([e.ex]) })
+    for (const [sig, e] of own)
+      uniq.set(`variant | ${kind} | ${sig}`, { n: e.n, at: new Set([e.ex]) })
   }
 }
 // 카드 제목: 글자 크기 한 가지(폭별), 그리고 카드마다 테두리 안쪽 → 제목 글자 윗면 = 테두리 안쪽 → 제목 글자 왼쪽(±1, APPROVED.md 공통).
@@ -203,21 +243,28 @@ for (const width of WIDTHS) {
     if (d.app || d.titleOffset == null) continue
     if (f.theme === 'light') tally(sizes, d.titleSize, `${f.screen}: ${f.where}`)
     // 예측의 실험·모델 필터 머리줄은 md 이상에서 제목과 46px 칩이 한 줄이다(소유자 승인, APPROVED.md 예측 필터) — 제목 위 여백이 칩 높이를 따른다
-    const filterHead = f.screen === 'predict' && f.width >= 768 && /^section "(실험|모델)/.test(f.where)
+    const filterHead =
+      f.screen === 'predict' && f.width >= 768 && /^section "(실험|모델)/.test(f.where)
     if (d.titleLeft != null && !filterHead && Math.abs(d.titleOffset - d.titleLeft) > 1) {
       const k = `title-offset | ${f.screen} | ${f.where}`
       const v = uniq.get(k) ?? { n: 0, at: new Set() }
       v.n += 1
-      v.at.add(`${f.width}${f.theme === 'dark' ? 'd' : ''} ${f.state}: top ${d.titleOffset} ≠ left ${d.titleLeft}`)
+      v.at.add(
+        `${f.width}${f.theme === 'dark' ? 'd' : ''} ${f.state}: top ${d.titleOffset} ≠ left ${d.titleLeft}`,
+      )
       uniq.set(k, v)
     }
   }
-  if (sizes.size > 1) for (const [k, e] of sizes) uniq.set(`title-size | @${width} | ${k}`, { n: e.n, at: new Set([e.ex]) })
+  if (sizes.size > 1)
+    for (const [k, e] of sizes)
+      uniq.set(`title-size | @${width} | ${k}`, { n: e.n, at: new Set([e.ex]) })
 }
 // 카드 사이 간격도 종류당 하나
 // 그림 칸(thumb)은 사진 격자의 칸·답 줄의 그림처럼 놓이는 자리마다 이웃 간격이 다르다 — 카드 사이 간격 비교에서 뺀다
 for (const [kind, x] of extra) {
-  if (x.between.size > 1 && !kind.startsWith('thumb@')) for (const [k, e] of x.between) uniq.set(`variant | ${kind} | between=${k}`, { n: e.n, at: new Set([e.ex]) })
+  if (x.between.size > 1 && !kind.startsWith('thumb@'))
+    for (const [k, e] of x.between)
+      uniq.set(`variant | ${kind} | between=${k}`, { n: e.n, at: new Set([e.ex]) })
 }
 // 화면을 넘겨도 제목·할 일 카드·그 안쪽 시작점이 같은 자리(폭·테마마다, 다수결 값과 1px 넘게 다르면 문제)
 const frames = new Map()
@@ -295,13 +342,19 @@ for (const [wt, list] of frames) {
 }
 const states = new Set(all.map((f) => `${f.width}${f.theme}${f.screen}${f.state}`)).size
 console.log(`measured states (width×theme×screen×branch): ${states}`)
-for (const x of fails) uniq.set(`FAIL | ${x.screen} | @${x.width}${x.theme === 'dark' ? 'd' : ''} | ${x.why}`, { n: 1, at: new Set() })
+for (const x of fails)
+  uniq.set(`FAIL | ${x.screen} | @${x.width}${x.theme === 'dark' ? 'd' : ''} | ${x.why}`, {
+    n: 1,
+    at: new Set(),
+  })
 console.log(`problems: ${uniq.size}`)
-for (const [k, v] of [...uniq].sort()) console.log(`  ${k}  ×${v.n}  [${[...v.at].slice(0, 3).join(' ; ')}]`)
+for (const [k, v] of [...uniq].sort())
+  console.log(`  ${k}  ×${v.n}  [${[...v.at].slice(0, 3).join(' ; ')}]`)
 console.log('box variants (kind@width → border/padding combos):')
 for (const [kind, m] of [...boxes].sort()) {
   console.log(`  ${kind}: ${m.size} variant(s)`)
-  for (const [sig, e] of [...m].sort((a, b) => b[1].n - a[1].n)) console.log(`     ${sig}  ×${e.n}  e.g. ${e.ex}`)
+  for (const [sig, e] of [...m].sort((a, b) => b[1].n - a[1].n))
+    console.log(`     ${sig}  ×${e.n}  e.g. ${e.ex}`)
 }
 console.log('gap between cards / align-items of rows inside (kind@width, mockup boxes only):')
 for (const [kind, x] of [...extra].sort()) {

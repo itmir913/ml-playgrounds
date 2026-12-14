@@ -48,7 +48,12 @@ function rankOf(m: MockModel): number | null {
       <div class="flex flex-wrap items-start gap-2">
         <slot name="fold" />
         <ul v-if="tally.length > 0" class="flex flex-wrap gap-2">
-          <li v-for="e in tally" :key="String(e.value)" class="flex items-baseline gap-2 rounded-field border px-3 py-1.5" :class="tallyTone(e.value, ranks)">
+          <li
+            v-for="e in tally"
+            :key="String(e.value)"
+            class="flex items-baseline gap-2 rounded-field border px-3 py-1.5"
+            :class="tallyTone(e.value, ranks)"
+          >
             <span class="font-bold tabular-nums">{{ e.value }}</span>
             <span class="text-ink-soft">{{ t('meta.countUnit', { count: e.count }) }}</span>
           </li>
@@ -57,13 +62,26 @@ function rankOf(m: MockModel): number | null {
     </section>
 
     <ul v-show="cardsShown !== false" :class="answerGrid">
-      <li v-for="m in models" :key="m.id" data-kind="answer" :class="[answerCard, cardTone(m.omitted || m.failed ? null : rankOf(m)), m.omitted ? 'opacity-60' : '']">
+      <li
+        v-for="m in models"
+        :key="m.id"
+        data-kind="answer"
+        :class="[
+          answerCard,
+          cardTone(m.omitted || m.failed ? null : rankOf(m)),
+          m.omitted ? 'opacity-60' : '',
+        ]"
+      >
         <div class="flex flex-col gap-1">
           <p class="-mt-1 font-bold">{{ t(`algorithms.${m.algorithm}`) }}</p>
           <p class="text-ink-soft">{{ t(m.runtime) }}</p>
           <AppPopover side="top">
             <template #trigger="{ open }">
-              <button type="button" :aria-expanded="open" class="flex items-center gap-1 rounded-control text-ink-soft transition-colors hover:text-ink">
+              <button
+                type="button"
+                :aria-expanded="open"
+                class="flex items-center gap-1 rounded-control text-ink-soft transition-colors hover:text-ink"
+              >
                 {{ t('results.experimentName', { index: m.exp }) }}
                 <component :is="ACTION_ICONS.explainTerm" :size="16" aria-hidden="true" />
               </button>
@@ -71,44 +89,97 @@ function rankOf(m: MockModel): number | null {
             <h5 class="font-bold text-ink">{{ t('results.paramTitle') }}</h5>
             <p v-if="m.params.length === 0" class="mt-2 text-ink-soft">{{ t('train.noTuning') }}</p>
             <dl v-else class="mt-2 flex flex-col gap-1.5">
-              <div v-for="p in m.params" :key="p.label" class="flex items-baseline justify-between gap-4"><dt class="text-ink-soft">{{ p.label }}</dt><dd class="font-bold tabular-nums">{{ p.value }}</dd></div>
+              <div
+                v-for="p in m.params"
+                :key="p.label"
+                class="flex items-baseline justify-between gap-4"
+              >
+                <dt class="text-ink-soft">{{ p.label }}</dt>
+                <dd class="font-bold tabular-nums">{{ p.value }}</dd>
+              </div>
             </dl>
           </AppPopover>
-          <div v-if="m.answer && !pending && !m.omitted && !m.failed" class="flex items-center gap-1.5">
+          <div
+            v-if="m.answer && !pending && !m.omitted && !m.failed"
+            class="flex items-center gap-1.5"
+          >
             <AppPopover v-if="evidence && m.clustering" side="top" size="photos">
               <template #trigger="{ open }">
-                <button type="button" :aria-expanded="open" :aria-label="t('predict.clusterEvidenceOpen', { answer: m.answer })" :class="factValue" class="rounded-control text-brand-strong underline decoration-dotted decoration-1 underline-offset-4 transition-colors hover:text-brand">{{ m.answer }}</button>
+                <button
+                  type="button"
+                  :aria-expanded="open"
+                  :aria-label="t('predict.clusterEvidenceOpen', { answer: m.answer })"
+                  :class="factValue"
+                  class="rounded-control text-brand-strong underline decoration-dotted decoration-1 underline-offset-4 transition-colors hover:text-brand"
+                >
+                  {{ m.answer }}
+                </button>
               </template>
               <div class="flex flex-col gap-2">
-                <h5 class="font-bold">{{ t('predict.clusterEvidenceTitle', { name: m.answer }) }}</h5>
+                <h5 class="font-bold">
+                  {{ t('predict.clusterEvidenceTitle', { name: m.answer }) }}
+                </h5>
                 <p class="text-ink-soft break-keep">{{ t('predict.clusterEvidenceNote') }}</p>
                 <p class="text-ink-soft">{{ t('predict.clusterEvidenceLoading') }}</p>
                 <ul class="grid grid-cols-3 gap-1.5">
-                  <li v-for="i in 9" :key="i" data-kind="thumb" :class="thumb" class="aspect-square bg-surface-sunken" role="img" :aria-label="t('results.image.trainingPhoto')" />
+                  <li
+                    v-for="i in 9"
+                    :key="i"
+                    data-kind="thumb"
+                    :class="thumb"
+                    class="aspect-square bg-surface-sunken"
+                    role="img"
+                    :aria-label="t('results.image.trainingPhoto')"
+                  />
                 </ul>
               </div>
             </AppPopover>
             <p v-else :class="factValue" class="text-brand-strong">{{ m.answer }}</p>
           </div>
         </div>
-        <section v-if="m.probs.length > 0 && !pending && !m.omitted && !m.failed" class="mt-3 flex flex-col gap-2">
+        <section
+          v-if="m.probs.length > 0 && !pending && !m.omitted && !m.failed"
+          class="mt-3 flex flex-col gap-2"
+        >
           <h5 class="-mb-1 text-ink-soft">{{ t('predict.probability') }}</h5>
           <ul class="flex flex-col gap-2">
             <li v-for="b in m.probs" :key="b.name" class="flex flex-col gap-1">
               <div class="flex items-baseline justify-between gap-2">
-                <span class="truncate" :class="b.name === m.answer ? 'font-bold' : 'text-ink-soft'">{{ b.name }}</span>
-                <span class="shrink-0 tabular-nums" :class="b.name === m.answer ? 'font-bold' : 'text-ink-soft'">{{ Math.round(b.p * 100) }}%</span>
+                <span
+                  class="truncate"
+                  :class="b.name === m.answer ? 'font-bold' : 'text-ink-soft'"
+                  >{{ b.name }}</span
+                >
+                <span
+                  class="shrink-0 tabular-nums"
+                  :class="b.name === m.answer ? 'font-bold' : 'text-ink-soft'"
+                  >{{ Math.round(b.p * 100) }}%</span
+                >
               </div>
-              <div class="h-2 w-full overflow-hidden rounded-pill border border-line-strong bg-surface-sunken">
-                <div class="h-full rounded-pill" :class="b.name === m.answer ? 'bg-brand' : 'bg-brand-line'" :style="{ width: `${b.p * 100}%` }" />
+              <div
+                class="h-2 w-full overflow-hidden rounded-pill border border-line-strong bg-surface-sunken"
+              >
+                <div
+                  class="h-full rounded-pill"
+                  :class="b.name === m.answer ? 'bg-brand' : 'bg-brand-line'"
+                  :style="{ width: `${b.p * 100}%` }"
+                />
               </div>
             </li>
           </ul>
         </section>
-        <p v-if="m.unseen && !pending" class="mt-1 -mb-1 font-medium text-caution break-keep">{{ t('predict.tabular.unseenNote', { columns: m.unseen.join(', ') }) }}</p>
-        <p v-if="m.omitted" class="mt-1 -mb-1 text-ink-soft break-keep">{{ t(`modelOmission.${omission ?? m.omitted}`) }}</p>
-        <p v-else-if="m.failed" class="mt-1 -mb-1 font-medium text-danger break-keep">{{ m.failed }}</p>
-        <p v-else-if="pending || m.pending" class="mt-1 -mb-1 text-ink-faint break-keep">{{ waiting }}</p>
+        <p v-if="m.unseen && !pending" class="mt-1 -mb-1 font-medium text-caution break-keep">
+          {{ t('predict.tabular.unseenNote', { columns: m.unseen.join(', ') }) }}
+        </p>
+        <p v-if="m.omitted" class="mt-1 -mb-1 text-ink-soft break-keep">
+          {{ t(`modelOmission.${omission ?? m.omitted}`) }}
+        </p>
+        <p v-else-if="m.failed" class="mt-1 -mb-1 font-medium text-danger break-keep">
+          {{ m.failed }}
+        </p>
+        <p v-else-if="pending || m.pending" class="mt-1 -mb-1 text-ink-faint break-keep">
+          {{ waiting }}
+        </p>
       </li>
     </ul>
     <slot name="detail" />

@@ -58,10 +58,12 @@ export const off = 'border-line hover:border-brand-line'
  * ④ 빈 상태: 점선 큰 상자. 배치(flex/grid·최소 높이)와 점선 색은 부르는 쪽이 준다 — 끌어 놓을 수 있는 빈 상태는
  * 끄는 동안 색이 바뀌기 때문이다. 쉬는 때의 색은 `dashedIdle`.
  */
-export const empty = 'flex flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-12 text-center break-keep'
+export const empty =
+  'flex flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-12 text-center break-keep'
 
 /** ④ 끌어 놓는 자리: 작업판 안의 작은 점선 상자. 색은 `empty`와 같은 이유로 부르는 쪽이 준다. */
-export const drop = 'flex flex-col items-center justify-center gap-2 rounded-panel border-2 border-dashed px-4 py-6 text-center break-keep'
+export const drop =
+  'flex flex-col items-center justify-center gap-2 rounded-panel border-2 border-dashed px-4 py-6 text-center break-keep'
 
 /**
  * 대화상자의 상자(<dialog>): 여백·선·자식 사이 간격 하나. 자리(fixed·폭·최대 높이)는 부르는 쪽이 준다.

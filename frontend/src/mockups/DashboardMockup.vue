@@ -24,14 +24,22 @@ import { STEP_ICONS } from '@/icons'
 import { PROJECT_FILE_WARN_BYTES } from '@/limits'
 import { dataKindFor, lockedSentenceFor, stepTextKey } from '@/data/kinds'
 import type { DataType, TaskType } from '@/project/schema'
-import { currentTask, isStepUnlocked, NO_FACTS, stepBlockers, stepTasks, STEP_IDS, type ProjectFacts, type StepId } from '@/router/steps'
+import {
+  currentTask,
+  isStepUnlocked,
+  NO_FACTS,
+  stepBlockers,
+  stepTasks,
+  STEP_IDS,
+  type ProjectFacts,
+  type StepId,
+} from '@/router/steps'
 import MockStepFrame from './MockStepFrame.vue'
 import FlowCard from '@/components/flow/FlowCard.vue'
 import { flowMockFile } from './flowFiles'
 
 const { t } = useI18n()
 const format = useFormat()
-
 
 /* ── 목업 상태 ── */
 type State = 'fresh' | 'early' | 'late' | 'done' | 'image' | 'big'
@@ -50,14 +58,41 @@ const isImage = computed(() => state.value === 'image')
 const FACTS_BY_STATE: Record<State, Partial<ProjectFacts>> = {
   fresh: {},
   early: { datasetReady: true, targetChosen: true },
-  late: { datasetReady: true, targetChosen: true, featuresChosen: true, taskTypeChosen: true, algorithmsChosen: true, trainingDone: true, modelReady: true },
-  done: { datasetReady: true, targetChosen: true, featuresChosen: true, taskTypeChosen: true, algorithmsChosen: true, trainingDone: true, modelReady: true, portfolioAnswered: true },
+  late: {
+    datasetReady: true,
+    targetChosen: true,
+    featuresChosen: true,
+    taskTypeChosen: true,
+    algorithmsChosen: true,
+    trainingDone: true,
+    modelReady: true,
+  },
+  done: {
+    datasetReady: true,
+    targetChosen: true,
+    featuresChosen: true,
+    taskTypeChosen: true,
+    algorithmsChosen: true,
+    trainingDone: true,
+    modelReady: true,
+    portfolioAnswered: true,
+  },
   image: { datasetReady: true },
-  big: { datasetReady: true, targetChosen: true, featuresChosen: true, taskTypeChosen: true, algorithmsChosen: true, trainingDone: true, modelReady: true },
+  big: {
+    datasetReady: true,
+    targetChosen: true,
+    featuresChosen: true,
+    taskTypeChosen: true,
+    algorithmsChosen: true,
+    trainingDone: true,
+    modelReady: true,
+  },
 }
 const facts = computed<ProjectFacts>(() => ({ ...NO_FACTS, ...FACTS_BY_STATE[state.value] }))
 const dataType = computed<DataType>(() => (isImage.value ? 'image' : 'tabular'))
-const taskType = computed<TaskType | undefined>(() => (facts.value.taskTypeChosen ? 'classification' : undefined))
+const taskType = computed<TaskType | undefined>(() =>
+  facts.value.taskTypeChosen ? 'classification' : undefined,
+)
 const kind = computed(() => dataKindFor(dataType.value))
 const trained = computed(() => facts.value.trainingDone)
 
@@ -84,7 +119,13 @@ const nowNumber = computed(() => {
   return i >= 0 ? i + 1 : undefined
 })
 function lockedText(step: StepId): string {
-  return lockedSentenceFor(kind.value, step, stepBlockers(step, facts.value, taskType.value, dataType.value), dataType.value, t)
+  return lockedSentenceFor(
+    kind.value,
+    step,
+    stepBlockers(step, facts.value, taskType.value, dataType.value),
+    dataType.value,
+    t,
+  )
 }
 
 /* ── 요약 ── */
@@ -92,16 +133,34 @@ const algorithms = computed(() =>
   state.value === 'fresh' || state.value === 'early' || isImage.value
     ? []
     : state.value === 'big'
-      ? ['decision_tree', 'knn', 'random_forest', 'logistic_regression', 'naive_bayes', 'svm', 'neural_network', 'k_means', 'linear_regression']
+      ? [
+          'decision_tree',
+          'knn',
+          'random_forest',
+          'logistic_regression',
+          'naive_bayes',
+          'svm',
+          'neural_network',
+          'k_means',
+          'linear_regression',
+        ]
       : ['decision_tree', 'knn', 'random_forest'],
 )
 const runs = computed(() => (trained.value ? 6 : 0))
-const bytes = computed(() => (state.value === 'big' ? 132_000_000 : isImage.value ? 46_000_000 : 2_400_000))
+const bytes = computed(() =>
+  state.value === 'big' ? 132_000_000 : isImage.value ? 46_000_000 : 2_400_000,
+)
 const warn = computed(() => bytes.value > PROJECT_FILE_WARN_BYTES)
 const tabular = computed(() =>
   state.value === 'fresh'
     ? null
-    : { file: 'iris.csv', rows: 150, columns: 5, target: facts.value.targetChosen ? 'species' : undefined, features: facts.value.featuresChosen ? 4 : 0 },
+    : {
+        file: 'iris.csv',
+        rows: 150,
+        columns: 5,
+        target: facts.value.targetChosen ? 'species' : undefined,
+        features: facts.value.featuresChosen ? 4 : 0,
+      },
 )
 const image = { photos: 200, categories: 3, unlabeled: 80 }
 
@@ -119,12 +178,29 @@ const dt = 'shrink-0 font-bold whitespace-nowrap text-ink-soft'
 <template>
   <div class="flex min-h-full flex-col">
     <!-- 목업 전용 -->
-    <div data-mock-strip class="mx-4 mt-4 flex flex-wrap items-center gap-2 rounded-field border border-dashed border-line-strong px-3 py-2 sm:mx-5">
+    <div
+      data-mock-strip
+      class="mx-4 mt-4 flex flex-wrap items-center gap-2 rounded-field border border-dashed border-line-strong px-3 py-2 sm:mx-5"
+    >
       <span class="font-bold text-ink-soft">목업 대시보드</span>
-      <button v-for="s in states" :key="s.id" type="button" :class="[seg, state === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']" @click="state = s.id">{{ s.label }}</button>
+      <button
+        v-for="s in states"
+        :key="s.id"
+        type="button"
+        :class="[seg, state === s.id ? 'bg-brand-soft text-brand' : 'text-ink-soft']"
+        @click="state = s.id"
+      >
+        {{ s.label }}
+      </button>
       <span class="mx-1 h-6 w-px bg-line-strong" aria-hidden="true" />
       <!-- 전부 켬: 이 화면에서 동시에 켤 수 있는 조건부(문구·경고·잠김 이유·배지·진행 막대 등)를 다 켠다. 배타적인 분기는 가장 긴 쪽 -->
-      <button type="button" :class="[seg, 'text-ink-soft']" @click="state = states[states.length - 1]!.id">전부 켬</button>
+      <button
+        type="button"
+        :class="[seg, 'text-ink-soft']"
+        @click="state = states[states.length - 1]!.id"
+      >
+        전부 켬
+      </button>
     </div>
 
     <MockStepFrame
@@ -160,12 +236,19 @@ const dt = 'shrink-0 font-bold whitespace-nowrap text-ink-soft'
           <li
             v-for="entry in steps"
             :key="entry.step"
-            data-kind="choice" :class="[choice, entry.here ? on : entry.unlocked ? 'border-line' : lockedCls]"
+            data-kind="choice"
+            :class="[choice, entry.here ? on : entry.unlocked ? 'border-line' : lockedCls]"
           >
             <div class="flex items-center gap-2 font-bold break-keep">
               <span
                 class="grid size-9 shrink-0 place-items-center rounded-full"
-                :class="entry.complete ? 'bg-positive text-ink-invert' : entry.here ? 'bg-brand text-ink-invert' : 'bg-surface-sunken text-ink-soft'"
+                :class="
+                  entry.complete
+                    ? 'bg-positive text-ink-invert'
+                    : entry.here
+                      ? 'bg-brand text-ink-invert'
+                      : 'bg-surface-sunken text-ink-soft'
+                "
                 aria-hidden="true"
               >
                 <component :is="STEP_ICONS[entry.step]" :size="18" />
@@ -175,16 +258,29 @@ const dt = 'shrink-0 font-bold whitespace-nowrap text-ink-soft'
 
             <!-- 할 일 ☑/☐ 목록 — main ProjectHomeView처럼 단계마다. 할 일이 없는 단계는 목록을 그리지 않는다 -->
             <ul v-if="entry.tasks.length > 0" class="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
-              <li v-for="task in entry.tasks" :key="task.key" class="whitespace-nowrap" :class="task.done ? 'text-ink-faint line-through' : 'text-ink-soft'">
+              <li
+                v-for="task in entry.tasks"
+                :key="task.key"
+                class="whitespace-nowrap"
+                :class="task.done ? 'text-ink-faint line-through' : 'text-ink-soft'"
+              >
                 <span aria-hidden="true">{{ task.done ? '☑' : '☐' }}</span>
                 {{ t(task.labelKey) }}
               </li>
             </ul>
 
-            <p v-if="entry.explains && kind" class="text-ink-soft break-keep" :class="entry.tasks.length > 0 ? '' : 'pt-1'">{{ t(stepTextKey(kind, entry.step, 'purpose')) }}</p>
+            <p
+              v-if="entry.explains && kind"
+              class="text-ink-soft break-keep"
+              :class="entry.tasks.length > 0 ? '' : 'pt-1'"
+            >
+              {{ t(stepTextKey(kind, entry.step, 'purpose')) }}
+            </p>
 
             <div class="mt-auto" :class="entry.explains && kind ? 'pt-1' : ''">
-              <AppButton v-if="entry.unlocked" variant="secondary" class="w-full">{{ t('project.openStep') }}</AppButton>
+              <AppButton v-if="entry.unlocked" variant="secondary" class="w-full">{{
+                t('project.openStep')
+              }}</AppButton>
               <p v-else class="font-bold text-ink-soft break-keep">{{ lockedText(entry.step) }}</p>
             </div>
           </li>
@@ -196,7 +292,9 @@ const dt = 'shrink-0 font-bold whitespace-nowrap text-ink-soft'
           <dl class="-my-1 flex flex-col gap-1.5">
             <div :class="row">
               <dt :class="dt">{{ t('meta.taskType') }}</dt>
-              <dd class="text-right">{{ taskType === undefined ? t('meta.none') : t(`taskTypes.${taskType}`) }}</dd>
+              <dd class="text-right">
+                {{ taskType === undefined ? t('meta.none') : t(`taskTypes.${taskType}`) }}
+              </dd>
             </div>
 
             <!-- 표 데이터 줄 -->

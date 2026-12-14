@@ -833,7 +833,9 @@
   & > div:is(:not(.flex), .flex-col) > p:first-child:not([data-kind], .truncate, [class*='mt-']) {
     margin-top: calc(var(--spacing) * -1);
   }
-  & > div:is(:not(.flex), .flex-col) > p:last-child:not([data-kind], .truncate, [class*='mb-'], [class*='pb-']) {
+  &
+    > div:is(:not(.flex), .flex-col)
+    > p:last-child:not([data-kind], .truncate, [class*='mb-'], [class*='pb-']) {
     margin-bottom: calc(var(--spacing) * -1);
   }
   & > div:is(:not(.flex), .flex-col) > :is(h2, h3).leading-tight:first-child {

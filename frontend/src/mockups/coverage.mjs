@@ -21,16 +21,53 @@ const src = join(here, '..')
 /** 화면 → 실제 파일들과 목업 파일들 */
 const SCREENS = {
   welcome: { real: ['views/WelcomeView.vue'], mock: ['mockups/WelcomeMockup.vue'] },
-  dashboard: { real: ['views/ProjectHomeView.vue', 'components/ProjectSummary.vue', 'components/summary'], mock: ['mockups/DashboardMockup.vue'] },
-  data: { real: ['views/DataView.vue', 'views/data'], mock: ['mockups/StepsMockup.vue', 'mockups/DataImageMockup.vue'] },
-  preprocess: { real: ['views/PreprocessView.vue', 'views/preprocess'], mock: ['mockups/StepsMockup.vue', 'mockups/PreprocessImageMockup.vue'] },
-  train: { real: ['views/TrainView.vue', 'views/train'], mock: ['mockups/StepsMockup.vue', 'mockups/TrainImageMockup.vue'] },
-  results: { real: ['views/ResultsView.vue', 'views/results'], mock: ['mockups/ResultsMockup.vue', 'mockups/MockChangeList.vue'] },
-  predict: { real: ['views/PredictView.vue', 'views/predict'], mock: ['mockups/PredictMockup.vue', 'mockups/MockAnswerList.vue', 'mockups/MockPredictFilters.vue'] },
-  portfolio: { real: ['views/PortfolioView.vue', 'views/portfolio'], mock: ['mockups/PortfolioMockup.vue'] },
-  inspect: { real: ['views/InspectView.vue', 'views/inspect', 'components/ProjectSummary.vue', 'components/summary'],
+  dashboard: {
+    real: ['views/ProjectHomeView.vue', 'components/ProjectSummary.vue', 'components/summary'],
+    mock: ['mockups/DashboardMockup.vue'],
+  },
+  data: {
+    real: ['views/DataView.vue', 'views/data'],
+    mock: ['mockups/StepsMockup.vue', 'mockups/DataImageMockup.vue'],
+  },
+  preprocess: {
+    real: ['views/PreprocessView.vue', 'views/preprocess'],
+    mock: ['mockups/StepsMockup.vue', 'mockups/PreprocessImageMockup.vue'],
+  },
+  train: {
+    real: ['views/TrainView.vue', 'views/train'],
+    mock: ['mockups/StepsMockup.vue', 'mockups/TrainImageMockup.vue'],
+  },
+  results: {
+    real: ['views/ResultsView.vue', 'views/results'],
+    mock: ['mockups/ResultsMockup.vue', 'mockups/MockChangeList.vue'],
+  },
+  predict: {
+    real: ['views/PredictView.vue', 'views/predict'],
+    mock: [
+      'mockups/PredictMockup.vue',
+      'mockups/MockAnswerList.vue',
+      'mockups/MockPredictFilters.vue',
+    ],
+  },
+  portfolio: {
+    real: ['views/PortfolioView.vue', 'views/portfolio'],
+    mock: ['mockups/PortfolioMockup.vue'],
+  },
+  inspect: {
+    real: [
+      'views/InspectView.vue',
+      'views/inspect',
+      'components/ProjectSummary.vue',
+      'components/summary',
+    ],
     // 요약은 목업이 실제 ProjectSummary를 가짜 파일로 그린다 — 그 부품이 목업 쪽 요소다.
-    mock: ['mockups/InspectMockup.vue', 'mockups/MockChangeList.vue', 'components/ProjectSummary.vue', 'components/summary'] },
+    mock: [
+      'mockups/InspectMockup.vue',
+      'mockups/MockChangeList.vue',
+      'components/ProjectSummary.vue',
+      'components/summary',
+    ],
+  },
 }
 
 function files(rel) {
@@ -130,7 +167,9 @@ for (const [screen, ex] of Object.entries(exclude)) {
       : []
     const errors = [...parsed, ...compiled.map((e) => (typeof e === 'string' ? { message: e } : e))]
     if (errors.length) {
-      console.log(`BAD  ${f}: ${errors.map((e) => `${e.message} @${e.loc?.start.line}`).join('; ')}`)
+      console.log(
+        `BAD  ${f}: ${errors.map((e) => `${e.message} @${e.loc?.start.line}`).join('; ')}`,
+      )
       process.exitCode = 1
     }
   }
@@ -151,7 +190,9 @@ for (const [screen, ex] of Object.entries(exclude)) {
   const byText = new Map()
   for (const f of readdirSync(here).filter((f) => f.endsWith('.vue'))) {
     const text = readFileSync(join(here, f), 'utf8')
-    for (const m of text.matchAll(/data-kind="fact"[^>]*>\s*<dt[^>]*>\{\{\s*t\('([A-Za-z0-9_.]+)'/g)) {
+    for (const m of text.matchAll(
+      /data-kind="fact"[^>]*>\s*<dt[^>]*>\{\{\s*t\('([A-Za-z0-9_.]+)'/g,
+    )) {
       const said = ko[m[1]]
       if (said === undefined) continue
       if (!byText.has(said)) byText.set(said, new Set())
@@ -189,7 +230,10 @@ for (const [name, cfg] of Object.entries(SCREENS)) {
   const ex = exclude[name] ?? {}
   // 목업이 동적 키(t(`a.b.${x}`))로 쓰는 접두 아래의 키는 덮인 것으로 본다 — 같은 묶음을 값마다 돈다.
   const missing = [...real.keys].filter(
-    (k) => !mockText.includes(`'${k}'`) && ![...mock.prefixes].some((p) => k.startsWith(p)) && !(k in ex),
+    (k) =>
+      !mockText.includes(`'${k}'`) &&
+      ![...mock.prefixes].some((p) => k.startsWith(p)) &&
+      !(k in ex),
   )
   const missingPrefix = [...real.prefixes].filter(
     (p) => !mockText.includes(`'${p}`) && !mockText.includes(`\`${p}`) && !(p + '*' in ex),
@@ -200,7 +244,12 @@ for (const [name, cfg] of Object.entries(SCREENS)) {
   // 팝오버: 실제의 AppPopover는 목업에서도 AppPopover거나, 이유와 함께 제외한다("AppPopover": "이유").
   const popGap = 'AppPopover' in ex ? 0 : Math.max(0, real.popovers - mock.popovers)
   const ok =
-    missing.length === 0 && missingPrefix.length === 0 && termGap === 0 && thGap === 0 && popGap === 0 && mockPaths.length > 0
+    missing.length === 0 &&
+    missingPrefix.length === 0 &&
+    termGap === 0 &&
+    thGap === 0 &&
+    popGap === 0 &&
+    mockPaths.length > 0
   if (!ok) failed = true
   console.log(
     `${ok ? 'OK  ' : 'MISS'} ${name}: keys ${real.keys.size - missing.length}/${real.keys.size}, ` +

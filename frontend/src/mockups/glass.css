@@ -14,8 +14,7 @@
   background:
     radial-gradient(60rem 40rem at 0% 0%, oklch(0.9 0.08 275 / 0.9), transparent 70%),
     radial-gradient(50rem 40rem at 100% 10%, oklch(0.92 0.07 220 / 0.9), transparent 70%),
-    radial-gradient(60rem 50rem at 60% 100%, oklch(0.93 0.06 320 / 0.8), transparent 70%),
-    #f4f6fb;
+    radial-gradient(60rem 50rem at 60% 100%, oklch(0.93 0.06 320 / 0.8), transparent 70%), #f4f6fb;
   background-attachment: fixed;
 
   --color-canvas: transparent;
@@ -44,8 +43,7 @@
   --color-brand-soft: rgb(238 242 255 / 0.7);
 
   /* 유리의 두께: 위 가장자리에 빛 한 줄 + 아래로 번지는 그림자 */
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 24px -12px oklch(0.45 0.12 275 / 0.35);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 24px -12px oklch(0.45 0.12 275 / 0.35);
   --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 8px -4px oklch(0.45 0.12 275 / 0.3);
 }
 
@@ -54,8 +52,7 @@
     /* 색 감사: 소유자 — 블루가 강해 눈이 아프다. 채도·밝기를 낮추고 바탕을 중성 먹색으로(번짐은 은은히 남긴다). */
     radial-gradient(60rem 40rem at 0% 0%, oklch(0.28 0.07 280 / 0.8), transparent 70%),
     radial-gradient(50rem 40rem at 100% 10%, oklch(0.26 0.045 220 / 0.65), transparent 70%),
-    radial-gradient(60rem 50rem at 60% 100%, oklch(0.25 0.06 320 / 0.65), transparent 70%),
-    #0a0b0f;
+    radial-gradient(60rem 50rem at 60% 100%, oklch(0.25 0.06 320 / 0.65), transparent 70%), #0a0b0f;
   background-attachment: fixed;
 
   --color-canvas: transparent;
@@ -86,8 +83,7 @@
   --color-danger: #fb7185;
   --color-info: #60a5fa;
 
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.1), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 10px 30px -12px rgb(0 0 0 / 0.6);
   --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 8px -4px rgb(0 0 0 / 0.5);
 }
 
@@ -117,7 +113,9 @@
 :root[data-glass][data-theme='dark'] .toast-stack > *,
 :root[data-glass][data-theme='dark'] [data-solid],
 :root[data-glass][data-theme='dark'] main .sticky,
-:root[data-glass][data-theme='dark'] main :is(.overflow-auto, .overflow-x-auto, .overflow-y-auto, .overflow-scroll) {
+:root[data-glass][data-theme='dark']
+  main
+  :is(.overflow-auto, .overflow-x-auto, .overflow-y-auto, .overflow-scroll) {
   --color-surface: #1d1f26;
   --color-surface-sunken: #14151a;
   --color-brand-soft: #24224a;
@@ -135,7 +133,9 @@
   --color-ink-invert: #ffffff;
   background-image: linear-gradient(135deg, #4f46e5, #7c3aed);
   border-color: rgb(255 255 255 / 0.25);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 6px 18px -8px rgb(99 70 229 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 6px 18px -8px rgb(99 70 229 / 0.7);
 }
 :root[data-glass] .bg-brand.border-brand.text-ink-invert:hover {
   background-image: linear-gradient(135deg, #4338ca, #6d28d9);
@@ -153,16 +153,22 @@
 :root[data-glass] nav:not(main *) {
   --color-surface-sunken: #e8ebf5;
   background-color: #e8ebf5;
-  box-shadow: 1px 0 0 rgb(71 85 105 / 0.2), 4px 0 16px -8px oklch(0.45 0.12 275 / 0.35);
+  box-shadow:
+    1px 0 0 rgb(71 85 105 / 0.2),
+    4px 0 16px -8px oklch(0.45 0.12 275 / 0.35);
 }
 :root[data-glass][data-theme='dark'] nav:not(main *) {
   --color-surface-sunken: #101115;
   background-color: #101115;
-  box-shadow: 1px 0 0 rgb(255 255 255 / 0.08), 4px 0 16px -8px rgb(0 0 0 / 0.7);
+  box-shadow:
+    1px 0 0 rgb(255 255 255 / 0.08),
+    4px 0 16px -8px rgb(0 0 0 / 0.7);
 }
 @media (width < 48rem) {
   :root[data-glass] nav:not(main *) {
-    box-shadow: 0 -1px 0 rgb(71 85 105 / 0.2), 0 -4px 16px -8px oklch(0.45 0.12 275 / 0.35);
+    box-shadow:
+      0 -1px 0 rgb(71 85 105 / 0.2),
+      0 -4px 16px -8px oklch(0.45 0.12 275 / 0.35);
   }
 }
 
@@ -188,7 +194,10 @@
 @media (width >= 64rem) {
   .stick-under-task {
     top: calc(var(--shell-top) + var(--spacing) * 10 + var(--task-card-h, 6rem));
-    max-height: calc(100dvh - var(--spacing-toolbar) - var(--spacing) * 15 - var(--task-card-h, 6rem) - var(--overlay-bottom, 0px));
+    max-height: calc(
+      100dvh - var(--spacing-toolbar) - var(--spacing) * 15 - var(--task-card-h, 6rem) -
+        var(--overlay-bottom, 0px)
+    );
     overflow-y: auto;
   }
 }
@@ -196,7 +205,10 @@
    같은 간격을 빼서 판이 엄지 바 밑으로 들어가지 않는다(겹침 금지, 소유자). */
 @media (48rem <= width < 64rem) {
   .stick-under-task {
-    max-height: calc(100dvh - var(--spacing-toolbar) - var(--overlay-bottom, 0px) - var(--spacing) * 8 - var(--thumb-bar-h, 0px));
+    max-height: calc(
+      100dvh - var(--spacing-toolbar) - var(--overlay-bottom, 0px) - var(--spacing) * 8 -
+        var(--thumb-bar-h, 0px)
+    );
     overflow-y: auto;
   }
 }

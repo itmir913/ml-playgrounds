@@ -16,8 +16,16 @@ export default defineComponent({
   props: { size: { type: Number, default: 16 } },
   setup(props) {
     return () =>
-      h('svg', { xmlns: 'http://www.w3.org/2000/svg', width: props.size, height: props.size, viewBox: '0 0 16 16', fill: 'currentColor' }, [
-        h('path', { d: PATH }),
-      ])
+      h(
+        'svg',
+        {
+          xmlns: 'http://www.w3.org/2000/svg',
+          width: props.size,
+          height: props.size,
+          viewBox: '0 0 16 16',
+          fill: 'currentColor',
+        },
+        [h('path', { d: PATH })],
+      )
   },
 })

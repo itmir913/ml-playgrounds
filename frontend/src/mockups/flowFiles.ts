@@ -41,7 +41,11 @@ function experiment(file: ProjectFile): Experiment {
       taskType: 'classification',
       runtime: s.runtime,
       selectedAlgorithms: s.selectedAlgorithms.map((x) => ({ ...x, runtime: s.runtime })),
-      data: { features: FEATURES, target: 'species', preprocessing: { missing: 'drop', scaling: 'none', categoricalEncoding: 'onehot' } },
+      data: {
+        features: FEATURES,
+        target: 'species',
+        preprocessing: { missing: 'drop', scaling: 'none', categoricalEncoding: 'onehot' },
+      },
       split: { ...s.split },
       trainIndices: [0, 2, 4],
       testIndices: [1, 3, 5],
@@ -56,7 +60,12 @@ function experiment(file: ProjectFile): Experiment {
         trainedAt: '2026-08-04T10:30:04Z',
         status: 'done',
         metrics: { accuracy: 0.9333 },
-        model: { format: 'mlpx-tree-v1', path: 'model/run-1.json', includesPreprocessing: false, sizeBytes: 1284 },
+        model: {
+          format: 'mlpx-tree-v1',
+          path: 'model/run-1.json',
+          includesPreprocessing: false,
+          sizeBytes: 1284,
+        },
       },
     ],
   } as Experiment
@@ -67,12 +76,21 @@ function tabular(stage: 'fresh' | 'early' | 'late' | 'done'): ProjectFile {
   if (stage === 'fresh') return file
   file.dataset = { bytes: CSV, hash: hashBytes(CSV) }
   const data = file.document.settings.data as Record<string, unknown>
-  data.dataset = { path: 'dataset/data.csv', originalFileName: 'iris.csv', hasHeader: true, encoding: 'utf-8' }
+  data.dataset = {
+    path: 'dataset/data.csv',
+    originalFileName: 'iris.csv',
+    hasHeader: true,
+    encoding: 'utf-8',
+  }
   data.target = 'species'
   if (stage === 'early') return file
   data.features = [...FEATURES]
   file.document.manifest.taskType = 'classification'
-  file.document.settings.selectedAlgorithms = [{ algorithm: 'decision_tree' }, { algorithm: 'knn' }, { algorithm: 'random_forest' }]
+  file.document.settings.selectedAlgorithms = [
+    { algorithm: 'decision_tree' },
+    { algorithm: 'knn' },
+    { algorithm: 'random_forest' },
+  ]
   file.document.runs.experiments = [experiment(file)]
   file.models.set('model/run-1.json', enc.encode('{"tree":[]}'))
   file.models.set('model/preprocessor-experiment-1.json', enc.encode('{"columns":[]}'))
@@ -84,7 +102,11 @@ function image(): ProjectFile {
   const file = base('image')
   const folders = ['cat', 'dog', 'rabbit', IMAGE_UNLABELED]
   folders.forEach((folder, i) => {
-    for (let n = 0; n < 3; n += 1) file.images.set(`${IMAGE_DATA_DIR}${folder}/${'0'.repeat(63)}${i * 3 + n}.webp`, new Uint8Array([0]))
+    for (let n = 0; n < 3; n += 1)
+      file.images.set(
+        `${IMAGE_DATA_DIR}${folder}/${'0'.repeat(63)}${i * 3 + n}.webp`,
+        new Uint8Array([0]),
+      )
   })
   return file
 }

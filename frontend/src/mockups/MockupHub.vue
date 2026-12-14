@@ -18,7 +18,11 @@ const SCREENS: { id: string; label: string; load: () => Promise<Component> }[] =
   { id: 'dashboard', label: '대시보드', load: () => import('./DashboardMockup.vue') },
   { id: 'steps', label: '데이터, 전처리, 학습 (표)', load: () => import('./StepsMockup.vue') },
   { id: 'data-image', label: '데이터 (사진)', load: () => import('./DataImageMockup.vue') },
-  { id: 'preprocess-image', label: '전처리 (사진)', load: () => import('./PreprocessImageMockup.vue') },
+  {
+    id: 'preprocess-image',
+    label: '전처리 (사진)',
+    load: () => import('./PreprocessImageMockup.vue'),
+  },
   { id: 'train-image', label: '학습 (사진)', load: () => import('./TrainImageMockup.vue') },
   { id: 'results', label: '결과', load: () => import('./ResultsMockup.vue') },
   { id: 'predict', label: '예측', load: () => import('./PredictMockup.vue') },
@@ -40,13 +44,18 @@ function pick(id: string): void {
 
 <template>
   <div class="flex min-h-full flex-col">
-    <nav class="mx-4 mt-4 flex flex-wrap gap-1 rounded-field border border-dashed border-line-strong p-1 sm:mx-5" aria-label="목업 화면">
+    <nav
+      class="mx-4 mt-4 flex flex-wrap gap-1 rounded-field border border-dashed border-line-strong p-1 sm:mx-5"
+      aria-label="목업 화면"
+    >
       <button
         v-for="s in SCREENS"
         :key="s.id"
         type="button"
         class="rounded-field px-3 py-1 font-bold"
-        :class="current === s.id ? 'bg-brand text-ink-invert' : 'text-ink-soft hover:bg-surface-sunken'"
+        :class="
+          current === s.id ? 'bg-brand text-ink-invert' : 'text-ink-soft hover:bg-surface-sunken'
+        "
         @click="pick(s.id)"
       >
         {{ s.label }}

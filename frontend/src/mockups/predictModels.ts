@@ -27,5 +27,8 @@ export type MockModel = {
  */
 export function asPredictable(m: MockModel): PredictableModel {
   const taskType: TaskType = m.clustering === true ? 'clustering' : 'classification'
-  return { experiment: { settings: { taskType } }, run: { id: m.id, algorithm: m.algorithm } } as unknown as PredictableModel
+  return {
+    experiment: { settings: { taskType } },
+    run: { id: m.id, algorithm: m.algorithm },
+  } as unknown as PredictableModel
 }
