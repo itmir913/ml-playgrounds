@@ -85,7 +85,7 @@ describe('대시보드의 겉', () => {
 
   it('단계는 카드이고 요약은 AppPanel이며 범주별 막대는 없다', () => {
     expect(home).toContain('data-kind="choice"')
-    expect(home).toMatch(/<AppPanel v-if="project.file"[^>]*:title="t\('meta.title'\)"/)
+    expect(home).toMatch(/<aside v-if="project.file"[^>]*>\s*<AppPanel :title="t\('meta.title'\)"/)
     expect(home).not.toMatch(/<aside[^>]*rounded-/)
     expect(home).not.toMatch(/category|categories|분포/)
   })
@@ -93,6 +93,6 @@ describe('대시보드의 겉', () => {
   it('동작 바는 카드 없는 값을 못 준다 — current가 있으면 모두 마침이 아니고 ☑ 줄은 안 선다', () => {
     const bar = source('components/StepActionBar.vue')
     expect(bar).toContain('props.current === undefined &&')
-    expect(bar).toContain('<ul v-if="tasks.length > 0"')
+    expect(bar).toMatch(/<ul\s+v-if="tasks.length > 0"/)
   })
 })

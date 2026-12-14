@@ -842,6 +842,14 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
           **초기화 경로가 있어야 한다.** 잘못 올린 사진을 빼는 길이 없으면 학생이 할 수
           있는 일이 프로젝트를 새로 만드는 것뿐이다.
         -->
+        <!--
+          **굽는 동안만 선다** (§8.10.4, 코드 소유자 결정 11). 깨진 사진에 워커가 붙들려도 떠나지
+          않고 물릴 수 있다. 이름은 데이터 화면의 굽기 [취소]와 같다. 넓은 폭의 순서는
+          [사진 추가][취소][지우기] | [예측]이다.
+        -->
+        <AppButton v-if="bakingJob" variant="secondary" @click="cancelBaking">
+          {{ t('common.cancel') }}
+        </AppButton>
         <AppButton
           v-if="photos.length > 0"
           variant="secondary"
@@ -851,13 +859,6 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
           {{ t('predict.image.clear') }}
         </AppButton>
       </template>
-      <!--
-        **굽는 동안만 선다** (§8.10.4, 코드 소유자 결정 11). 깨진 사진에 워커가 붙들려도 떠나지
-        않고 물릴 수 있다. 이름은 데이터 화면의 굽기 [취소]와 같다.
-      -->
-      <AppButton v-if="bakingJob" variant="secondary" @click="cancelBaking">
-        {{ t('common.cancel') }}
-      </AppButton>
 
       <template v-if="progress" #below>
         <p class="tabular-nums font-bold" role="status">

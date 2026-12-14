@@ -206,3 +206,4 @@ script line removed in frontend/src/components/ProjectSummary.vue: const allRuns
 script line removed in frontend/src/components/ProjectSummary.vue: runs: allRuns.length,  # replaced by runs: runCountOf(runs.experiments): same value as main's allRuns.length
 script line removed in frontend/src/views/ResultsView.vue: )  # closing line of the removed detailDivider computed (#52, stage 5), see the lines above; no behaviour of its own
 logic file changed: frontend/redesign-candidates/APPROVED.md  # the owner-approved design record, kept beside the candidates when src/mockups/ was removed (git mv from src/mockups/APPROVED.md); a decision record, not app code
+logic file changed: frontend/src/data/kinds.ts  # comment only: prepContext docstring now points at StepFacts (the StepHeader #context it named is gone); no code changed

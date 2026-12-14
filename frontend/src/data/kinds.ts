@@ -58,7 +58,7 @@ export interface DataKind {
    */
   readonly prepPanel: Component
   /**
-   * 전처리 화면 **머리**의 문맥 (`StepHeader`의 `#context`).
+   * 전처리 화면 **머리**의 문맥 (`StepFacts`의 숫자 칸).
    *
    * 판과 따로인 이유는 자리가 다르기 때문이다 — 머리는 제목·목적과 한 덩어리라
    * 종류마다 다시 그리면 그 셋이 종류 수만큼 복제된다. **그렇다고 화면이 갖고 있을

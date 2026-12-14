@@ -220,7 +220,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
               {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
             </span>
           </summary>
-          <div class="mt-3 max-h-96 overflow-y-auto">
+          <div class="mt-3 max-h-dvh overflow-y-auto">
             <ExperimentList :experiments="experiments" :selected="selected" @pick="pick" />
           </div>
         </details>

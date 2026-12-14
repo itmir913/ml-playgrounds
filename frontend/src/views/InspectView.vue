@@ -1179,7 +1179,7 @@ function reasonOf(code: string): string {
             나머지가 맨몸이면 한 열에 두 문법이 서고, 그 열이 통째로 흐트러져 보인다 —
             **카드 안의 절 리듬은 그대로다**(이름표 `font-bold text-ink-soft`, `gap-1.5`).
           -->
-            <div class="flex min-w-0 flex-col gap-5">
+            <aside class="flex min-w-0 flex-col gap-5">
               <!-- 무슨 데이터를 몇 행, 타깃은 무엇으로. **교사가 가장 먼저 보는 줄들이다.** -->
               <AppPanel>
                 <!-- **제목이 첫 줄이다** (2026-09-18, 사용자). 학생이 이 프로젝트를 뭐라고
@@ -1254,7 +1254,7 @@ function reasonOf(code: string): string {
                   @pick="selected = $event"
                 />
               </AppPanel>
-            </div>
+            </aside>
 
             <!--
             **오른쪽은 결과 화면과 같은 것이다** (§8.21, 2026-09-18 사용자) — 왼쪽에서

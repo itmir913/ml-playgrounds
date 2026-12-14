@@ -756,27 +756,26 @@ async function commitRemoveCategory(): Promise<void> {
           <span v-if="waiting" class="text-ink-soft">
             {{ t('data.image.readWaiting', waiting.length) }}
           </span>
-          <ul class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
-              <span
-                class="max-w-40 truncate font-bold text-ink-soft"
-                :title="labelOf(one.category)"
-              >
-                {{ labelOf(one.category) }}
-              </span>
-              <!--
-                **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
-                모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
-              -->
-              <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
-            </li>
-          </ul>
           <span v-if="progress" class="tabular-nums text-ink-soft">
             {{ t('meta.image.preparing', { done: progress.completed, total: progress.total }) }}
           </span>
         </div>
       </template>
     </StepActionBar>
+
+    <!-- 범주별 개수는 본문의 몫이다 — 엄지 바에는 상태·진행 한 줄까지만 선다. -->
+    <ul v-if="shownBatch" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      <li v-for="one in summary" :key="one.category" class="flex items-baseline gap-1.5">
+        <span class="max-w-40 truncate font-bold text-ink-soft" :title="labelOf(one.category)">
+          {{ labelOf(one.category) }}
+        </span>
+        <!--
+          **여기서 세는 것은 사진이 아니라 파일이다** — 굽기 전이라 사진인지 아직
+          모른다(`data/image/upload.ts`). 그래서 `{count}장`이 아니라 `{count}개`다.
+        -->
+        <span class="tabular-nums">{{ t('meta.countUnit', one.count) }}</span>
+      </li>
+    </ul>
 
     <!-- 한눈 요약 — 사진 수, 범주 수(이전의 머리 맥락). 범주별 막대는 두지 않는다(범주 수에 따라 늘어난다). -->
     <StepFacts v-if="entries.length > 0">
