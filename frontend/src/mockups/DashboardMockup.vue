@@ -16,8 +16,6 @@ import { fact, panel, choice, on, cardTitle, factValue } from './looks'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import './glass.css'
-
 import AppButton from '@/components/AppButton.vue'
 import { useFormat } from '@/composables/useFormat'
 import { STEP_ICONS } from '@/icons'

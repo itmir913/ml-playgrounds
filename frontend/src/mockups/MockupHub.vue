@@ -3,14 +3,10 @@
  * 목업 모음 (#52). 앱 코드가 아니다 — 개발 서버에서만 라우트가 선다.
  * 화면마다 목업 파일이 따로 있고, 여기는 고르기만 한다. 고른 화면은 주소의 ?screen= 에 남는다.
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, type Component } from 'vue'
+import { computed, defineAsyncComponent, type Component } from 'vue'
 
-import './glass.css'
 import './layout-probe'
 
-/** 유리 질감은 목업의 기본이자 유일한 모양이다(소유자 결정) — 끄는 단추는 없다. 목업을 떠날 때만 뗀다. */
-document.documentElement.dataset.glass = ''
-onBeforeUnmount(() => document.documentElement.removeAttribute('data-glass'))
 import { useRoute, useRouter } from 'vue-router'
 
 const SCREENS: { id: string; label: string; load: () => Promise<Component> }[] = [

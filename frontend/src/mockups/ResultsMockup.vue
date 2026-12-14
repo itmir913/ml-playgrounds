@@ -19,8 +19,6 @@ import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
 import { isWeakestPerClass, weakestPerClass } from '@/ml/results'
 
-import './glass.css'
-
 import MockChangeList from './MockChangeList.vue'
 import AppBadge from '@/components/AppBadge.vue'
 import AppEmpty from '@/components/AppEmpty.vue'

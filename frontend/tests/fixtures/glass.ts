@@ -1,5 +1,5 @@
 /**
- * **유리 토큰을 읽는다** (`mockups/glass.css`, `open-decisions.md` 123).
+ * **유리 토큰을 읽는다** (`styles/glass.css`, `open-decisions.md` 123).
  *
  * 화면에 나오는 색은 `theme.css` → (`dark.css`) → 유리의 밝은 쪽 블록 → (유리의 어두운 쪽 블록) 차례로 덮인
  * 값이다. 밝은 쪽 블록(`:root[data-glass]`)은 `[data-theme='dark']`와 특정도가 같고 뒤에 실리므로 **어두운
@@ -21,7 +21,7 @@ export type GlassTheme = 'light' | 'dark'
 const read = (...path: string[]): string =>
   readFileSync(join(process.cwd(), 'src', ...path), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '')
 
-export const glassCss = (): string => read('mockups', 'glass.css')
+export const glassCss = (): string => read('styles', 'glass.css')
 
 const tidy = (selector: string): string => selector.replace(/\s+/g, ' ').trim()
 

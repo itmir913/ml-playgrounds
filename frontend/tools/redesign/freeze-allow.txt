@@ -3,3 +3,4 @@ logic file changed: frontend/src/router/index.ts  # mockup dev route (#52), remo
 logic file changed: CLAUDE.md  # decision 123 pointer (96258d4), docs-first rule, not app logic
 logic file changed: frontend/welcome-shots6/welcome-1280-dark-1.png  # untracked mockup screenshot, never committed
 logic file changed: frontend/welcome-shots6/welcome-375-light-1.png  # untracked mockup screenshot, never committed
+logic file changed: frontend/index.html  # <html data-glass> turns the glass tokens on (decision 123)

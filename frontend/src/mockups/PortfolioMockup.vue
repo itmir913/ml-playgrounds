@@ -14,8 +14,6 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
 
-import './glass.css'
-
 import AppButton from '@/components/AppButton.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import { ACTION_ICONS } from '@/icons'

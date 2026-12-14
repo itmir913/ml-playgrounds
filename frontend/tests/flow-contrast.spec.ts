@@ -37,7 +37,7 @@ const CSS = readFileSync(join(process.cwd(), 'src', 'styles', 'utilities.css'), 
 const FLOW_BLOCK = CSS.slice(CSS.indexOf('프로젝트 흐름도의 색'))
 
 /**
- * 유리 배색(`mockups/glass.css`)에서도 흐름도는 대화상자 안이라 **불투명한 층**의 토큰을 쓴다.
+ * 유리 배색(`styles/glass.css`)에서도 흐름도는 대화상자 안이라 **불투명한 층**의 토큰을 쓴다.
  */
 const THEMES = ['theme.css', 'dark.css', 'glass light', 'glass dark'] as const
 

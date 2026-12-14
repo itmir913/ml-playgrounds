@@ -28,8 +28,6 @@ import {
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import './glass.css'
-
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppChoices, { type Choice } from '@/components/AppChoices.vue'

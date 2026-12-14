@@ -1,5 +1,5 @@
 /*
- * 목업 — 유리 질감 토큰 (#52). 앱 코드가 아니다. `<html data-glass>`일 때만 켜진다.
+ * **유리 질감 토큰** (#52, `open-decisions.md` 123). `index.html`의 `<html data-glass>`가 늘 켠다.
  *
  * 구조와 컴포넌트는 손대지 않고 **토큰 값만** 덮는다 — theme.css·dark.css가 쓰임새 이름
  * (`--color-surface` 등)만 노출하므로 값만 바꿔도 화면 전체가 같이 바뀐다.
@@ -178,15 +178,6 @@
  */
 :root[data-glass] main .overflow-x-auto :is(th, td) {
   white-space: nowrap;
-}
-
-/*
- * 셸 본문 스크롤 상자의 스크롤바 자리를 늘 잡아 둔다. 내용이 짧아 스크롤바가 사라지는 분기에서 본문 폭이
- * 스크롤바 폭(15px)만큼 넓어져(문서 자체에 세로 스크롤바가 생기는 분기도 있다 — 예측 ④·⑤) 할 일 카드·숫자 칸·작업판이 옆으로 움직였다(측정기 shift·geometry).
- */
-:root[data-glass],
-:root[data-glass] main:not(main *) {
-  scrollbar-gutter: stable;
 }
 
 /* 붙는 할 일 카드 또는 카드 없는 화면의 단추 줄(lg~) 아래에 같이 붙는 판(예측 입력·포트폴리오 목차) — 그 높이(--task-card-h, MockStepFrame이 잼) + 간격 둘만큼 내려 선다. 겹침 금지(소유자). */
