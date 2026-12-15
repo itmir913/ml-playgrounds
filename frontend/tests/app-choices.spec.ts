@@ -12,8 +12,11 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import AppChoices, { type Choice } from '../src/components/AppChoices.vue'
+import { LOCKED_FACE } from '../src/components/locked-face'
 import { i18n, setLocale } from '../src/i18n'
 import { lockFor } from '../src/locks'
+import { contrast, luminance, over } from './fixtures/contrast'
+import { glassBackdrops, glassTokens } from './fixtures/glass'
 
 function textOf(label: string): string {
   const wrapper = mount(AppChoices, {
@@ -67,6 +70,56 @@ describe('잠긴 칸에는 이유가 있다', () => {
     const open: Choice = { id: 'a', label: 'a' }
 
     expect([silent, blank, told, open]).toHaveLength(4)
+  })
+})
+
+/**
+ * **못 고르는 칸은 한눈에 갈린다** (`open-decisions.md` 123). 유리에서 면의 진하기만 달랐을 때는 고를 수 있는
+ * 칸과 같아 보였다. 글자와 점선의 대비는 같은 모양을 쓰는 `app-button.spec.ts`가 잰다.
+ */
+describe('못 고르는 칸', () => {
+  const cells = () =>
+    mount(AppChoices, {
+      props: {
+        label: '축',
+        items: [
+          { id: 'open', label: '선형 회귀' },
+          { id: 'off', label: 'K-평균', lock: lockFor('pageFirst', { page: 0 }), reason: '이유' },
+        ],
+      },
+      global: { plugins: [i18n] },
+    })
+
+  it('잠긴 단추와 같은 모양에 자물쇠가 서고, 이름은 그대로다', () => {
+    const [open, off] = cells().findAll('button')
+    expect(off!.classes()).toEqual(expect.arrayContaining(LOCKED_FACE.split(' ')))
+    expect(off!.classes()).not.toContain('shadow-float')
+    expect(off!.find('[data-lock-mark]').attributes('aria-hidden')).toBe('true')
+    expect(off!.text()).toBe('K-평균')
+    // 이름과 한 덩어리다 - 밖에 서면 긴 이름에서 자물쇠만 윗줄에 남는다.
+    expect(off!.find('span.inline-block > [data-lock-mark]').exists()).toBe(true)
+
+    expect(open!.classes()).toContain('shadow-float')
+    expect(open!.classes()).not.toContain('lock-outline')
+    expect(open!.find('[data-lock-mark]').exists()).toBe(false)
+  })
+
+  it('유리 두 배색에서 잠긴 면이 살아 있는 면보다 어둡다', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const tokens = glassTokens(theme)
+      for (const back of glassBackdrops(theme)) {
+        const card = over(back, tokens.surface!)
+        const live = luminance(over(card, tokens.choice!))
+        const off = luminance(over(card, tokens.locked!))
+        expect(off, `${theme} on ${back}`).toBeLessThan(live)
+        // 밝은 쪽은 옅게 둔다 - 잠긴 칸이 많은 화면에서 회색이 무겁다. 어두운 쪽은 그림자가 안 보여 면이 더 갈려야 한다.
+        const gap = (live + 0.05) / (off + 0.05)
+        expect(gap, `${theme} on ${back}`).toBeGreaterThan(theme === 'light' ? 1.12 : 1.6)
+        // 얹힌 칸도 이름이 읽힌다.
+        for (const face of [tokens.choice!, tokens['choice-hover']!])
+          expect(contrast(tokens.ink!, over(card, face)), theme).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 })
 

@@ -20,6 +20,12 @@
   --color-canvas: transparent;
   --color-surface: rgb(255 255 255 / 0.62);
   --color-surface-sunken: rgb(255 255 255 / 0.4);
+  /* 잠긴 단추의 면: 흰색이 아니라 회색을 얹는다. 잠긴 칸이 더 많은 화면이 있어 옅게 둔다. */
+  --color-locked: rgb(100 116 139 / 0.12);
+  --color-locked-ink: #475569;
+  --color-locked-line: #64748b;
+  --color-choice: rgb(255 255 255 / 0.62);
+  --color-choice-hover: rgb(255 255 255 / 0.4);
   /* 감사: 흰색 75% 선은 면과 대비 1.02~1.09라 사라졌다. 남회색으로 바꾼다. */
   --color-line: rgb(71 85 105 / 0.18);
   --color-line-strong: rgb(71 85 105 / 0.32);
@@ -58,6 +64,14 @@
   --color-canvas: transparent;
   --color-surface: rgb(38 40 48 / 0.58);
   --color-surface-sunken: rgb(14 15 20 / 0.45);
+  /* 어두운 쪽에서는 밝히면 떠 보인다 — 더 어둡게 가라앉힌다. */
+  --color-locked: rgb(0 0 0 / 0.55);
+  /* 잠긴 것의 글자와 점선이 살아 있는 칸만큼 밝으면 점선이 먼저 눈에 든다. 읽히는 만큼만 남긴다. */
+  --color-locked-ink: #9aa0ad;
+  --color-locked-line: #7b818e;
+  /* 고를 수 있는 칸은 밝은 회색으로 떠 있다. 얹히면 더 밝아진다 — 어두워지면 잠긴 것처럼 보인다. */
+  --color-choice: rgb(255 255 255 / 0.18);
+  --color-choice-hover: rgb(255 255 255 / 0.26);
   /* 소유자: 어두운 쪽에서 카드 선이 흐려 "테두리 없는 카드"처럼 보였다. 밝은 쪽(0.18 남회색)과 같은 무게로. */
   --color-line: rgb(255 255 255 / 0.2);
   --color-line-strong: rgb(255 255 255 / 0.32);

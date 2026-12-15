@@ -35,6 +35,7 @@ import {
   Info,
   LayoutDashboard,
   Library,
+  Lock,
   Moon,
   Pencil,
   Plus,
@@ -134,6 +135,8 @@ export const ACTION_ICONS = {
   clearSketch: Eraser,
   remove: Trash2,
   dismiss: X,
+  /** 지금은 못 고르는 칸(`AppChoices`). 조건이 맞으면 열린다 — 고장이나 삭제가 아니다. */
+  lockedChoice: Lock,
   /**
    * 이 기기의 상한을 여는 자리 (`limits-switch.ts`). **눈금이 곧 상한이다.**
    *

@@ -34,6 +34,13 @@
   --color-canvas: #f8fafc;
   --color-surface: #ffffff;
   --color-surface-sunken: #f1f5f9;
+  /* 잠긴 단추의 면(`components/locked-face.ts`). 살아 있는 면과 눈으로 갈려야 한다. */
+  --color-locked: #e2e8f0;
+  --color-locked-ink: #475569;
+  --color-locked-line: #64748b;
+  /* 고를 수 있는 칸의 면(`AppChoices`). 어두운 배색에서 카드보다 밝아야 해서 `surface`와 따로 둔다. */
+  --color-choice: #ffffff;
+  --color-choice-hover: #f1f5f9;
   /*
    * 마우스가 얹힌 줄 (2026-09-18, 사용자). **색이 드는 것이 아니라 한 단계 어두워지는
    * 것이다** — 색이 들면 고른 줄(`brand-soft`)과 같은 말을 하게 된다.

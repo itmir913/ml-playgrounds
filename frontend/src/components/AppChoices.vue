@@ -17,7 +17,9 @@
 
 import { computed, ref } from 'vue'
 
+import { LOCKED_FACE } from '@/components/locked-face'
 import { splitLabel } from '@/i18n'
+import { ACTION_ICONS } from '@/icons'
 import { forwardAttrs, isLocked, type Lock } from '@/locks'
 
 /**
@@ -113,11 +115,14 @@ function press(item: Choice): void {
 /**
  * **테두리는 늘 있고 색만 바뀐다.** 골랐을 때만 테두리를 주면 안쪽 폭이 상태에 따라
  * 달라져서 카드가 한 픽셀씩 움직인다.
+ *
+ * **못 고르는 칸은 가라앉고 고를 수 있는 칸은 떠 있다** (`open-decisions.md` 123). 유리에서는 면의 진하기만으로
+ * 둘이 안 갈려서 회색 면·점선·자물쇠가 함께 말한다. `app-choices.spec.ts`의 "못 고르는 칸"이 문다.
  */
 const STATES = {
   selected: 'border-brand bg-brand text-ink-invert shadow-card',
-  idle: 'border-line-strong bg-surface text-ink hover:bg-surface-sunken',
-  off: 'cursor-not-allowed border-line bg-surface-sunken text-ink-faint',
+  idle: 'border-line-strong bg-choice text-ink shadow-float hover:bg-choice-hover',
+  off: `cursor-not-allowed ${LOCKED_FACE}`,
 } as const
 
 function stateOf(item: Choice): string {
@@ -200,10 +205,19 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
           칸으로 읽어 `의사결정트리 (Decision Tree)`가 된다. 조각 사이의 공백은 그래서
           줄바꿈이 아니라 **보간으로** 넣는다 - 여백 정리가 지워 버리지 않는 유일한 방법이다.
           공백은 라벨에 있던 만큼만 넣는다(`gap`) — 일본어 `、` 뒤에는 없다.
+
+          자물쇠는 첫 조각 **안에** 선다 - 밖에 두면 이름이 긴 칸에서 자물쇠만 윗줄에 남는다.
+          곁들임이다: 못 누른다는 것은 `aria-disabled`가, 이유는 아래 한 줄이 말한다.
         -->
         <template v-for="(part, index) in cell.parts" :key="index"
           ><span class="inline-block"
-            >{{ part.head }}<span v-if="part.term" class="inline-block">{{ part.term }}</span
+            ><component
+              :is="ACTION_ICONS.lockedChoice"
+              v-if="index === 0 && isLocked(cell.item.lock)"
+              data-lock-mark
+              aria-hidden="true"
+              class="mr-1.5 inline-block size-4 align-text-bottom"
+            />{{ part.head }}<span v-if="part.term" class="inline-block">{{ part.term }}</span
             >{{ part.tail }}</span
           >{{ part.gap }}</template
         >

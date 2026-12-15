@@ -26,6 +26,11 @@
   --color-canvas: #172033;
   --color-surface: #1e293b;
   --color-surface-sunken: #0f172a;
+  --color-locked: #0f172a;
+  --color-locked-ink: #94a3b8;
+  --color-locked-line: #8491a6;
+  --color-choice: #334155;
+  --color-choice-hover: #475569;
   /* 얹힌 줄. **여기서는 밝은 한 겹이다** — 어두운 배색에서 더 어두워지면 바탕에 묻힌다. */
   --color-row-hover: rgb(255 255 255 / 0.08);
 

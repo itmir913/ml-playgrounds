@@ -111,9 +111,9 @@ describe('잠긴 모양', () => {
         expect.arrayContaining([
           'border',
           'lock-outline',
-          'border-ink-faint',
-          'bg-surface-sunken',
-          'text-ink-soft',
+          'border-locked-line',
+          'bg-locked',
+          'text-locked-ink',
         ]),
       )
       for (const gone of ['bg-brand', 'bg-danger', 'bg-surface', 'text-ink-invert', 'text-danger'])

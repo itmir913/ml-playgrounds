@@ -26,6 +26,7 @@
 
 import { computed, ref } from 'vue'
 
+import { LOCKED_FACE } from '@/components/locked-face'
 import { forwardAttrs, isLocked, type Lock } from '@/locks'
 
 /**
@@ -126,17 +127,16 @@ const VARIANTS: Readonly<Record<Variant, string>> = {
     'border border-transparent text-danger underline decoration-1 underline-offset-4 hover:bg-danger-soft',
 }
 
-/**
+/*
  * **잠긴 모양은 흐림이 아니다** (`open-decisions.md` 123). 흐리면 글자 대비가 바탕에 따라 떨어지고, 살아 있는
  * `subtle`과도 같아 보인다. 회색 면 + 점선 테두리 + 진한 회색 글자가 모든 변종에 같다. 변종의 색을 얹지 않고
  * **갈아 끼운다** — 변종이 가진 배경 그림(유리 단추의 그러데이션)도 함께 빠진다. 대비는 `app-button.spec.ts`가 잰다.
  *
  * 점선은 `border-dashed`가 아니라 `lock-outline`이다 — 끌어 놓는 자리를 그 클래스로 찾는 검사가 있어,
- * 잠긴 단추가 같은 이름을 달면 검사가 단추를 잰다.
+ * 잠긴 단추가 같은 이름을 달면 검사가 단추를 잰다. 모양은 `LOCKED_FACE` 하나이고 `AppChoices`도 같은 것을 쓴다.
  *
  * 도는 중인 버튼(`running`)은 잠긴 것이 아니라 일하는 중이라 제 색을 지키고, 도는 표시를 함께 건다.
  */
-const LOCKED = 'lock-outline border border-ink-faint bg-surface-sunken text-ink-soft'
 
 const SIZES: Readonly<Record<Size, string>> = {
   md: 'px-4 py-2.5 text-base',
@@ -152,7 +152,7 @@ const SIZES: Readonly<Record<Size, string>> = {
     :aria-label="label"
     :aria-busy="running"
     class="relative inline-flex items-center justify-center gap-2 rounded-control font-bold transition-colors disabled:pointer-events-none"
-    :class="[isLocked(lock) && !running ? LOCKED : VARIANTS[variant], SIZES[size]]"
+    :class="[isLocked(lock) && !running ? LOCKED_FACE : VARIANTS[variant], SIZES[size]]"
     @click="run"
   >
     <!--
