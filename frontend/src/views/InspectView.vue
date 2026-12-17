@@ -845,12 +845,6 @@ function reasonOf(code: string): string {
       :note="t('inspect.csvFormulaCaution')"
     />
 
-    <StepFacts v-if="roster.items.value.length > 0">
-      <StepFact :label="t('inspect.submissions')">
-        {{ t('inspect.readOf', { read: progress.read, total: progress.total }) }}
-      </StepFact>
-    </StepFacts>
-
     <input
       ref="fileInput"
       type="file"
@@ -903,51 +897,65 @@ function reasonOf(code: string): string {
         된다. **`more`에는 명렬을 채우는 것과 [멈추기]**가, **`end`에는 이 화면의 결론**이 선다(좁은 폭의 엄지 바에는 결론만) —
         교사가 가져가는 것이 포트폴리오 묶음이다.
       -->
-      <StepActionBar>
-        <template #more>
-          <AppButton variant="secondary" @click="folderInput?.click()">
-            <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
-            {{ t('inspect.pickFolder') }}
-          </AppButton>
-          <AppButton variant="secondary" @click="fileInput?.click()">
-            <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
-            {{ t('inspect.pickFiles') }}
-          </AppButton>
-          <DeadlineSetter :deadline="deadline" @set="setDeadline" />
-          <!-- 결론 앞이라 맨 끝의 채점 단추 자리에 안 선다 — 두 번 눌러도 안 끊긴다. -->
-          <AppButton v-if="grading" variant="secondary" @click="grading.cancel()">
-            {{ t('train.stop') }}
-          </AppButton>
-        </template>
+      <!--
+        **넓으면 숫자 칸과 단추 줄이 한 줄이다** (코드 소유자 결정, 예측 화면과 같은 모양). 단추 줄은
+        제 내용 폭 그대로 한 줄이고, 남는 폭을 숫자 칸이 받는다. 표와 상세는 `basis-full`로 그 아래 줄이다.
+        **이 상자가 표와 상세까지 감싸는 이유:** 붙박이(sticky)는 부모 안에서만 붙는다 — 첫 줄만 감싸면
+        스크롤하자마자 단추 줄이 떨어진다. `xl` 미만에서는 이 상자가 녹는다(`contents`) — 단추 줄이
+        좁은 폭의 엄지 바가 되어 화면 아래에 붙으려면 화면의 세로 흐름에 그대로 있어야 한다.
+      -->
+      <div class="contents xl:flex xl:flex-wrap xl:items-end xl:gap-5">
+        <StepFacts class="xl:min-w-0 xl:flex-1">
+          <StepFact :label="t('inspect.submissions')">
+            {{ t('inspect.readOf', { read: progress.read, total: progress.total }) }}
+          </StepFact>
+        </StepFacts>
 
-        <template #end>
-          <AppButton variant="secondary" :lock="busyLock" :action="downloadPortfolios">
-            <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
-            {{
-              busy && !grading
-                ? t('inspect.bundling', { done: bundled, total: progress.total })
-                : t('inspect.bundle')
-            }}
-          </AppButton>
-          <AppButton :lock="busyLock" :action="downloadGrading">
-            <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
-            {{
-              grading
-                ? t('inspect.bundling', { done: bundled, total: progress.total })
-                : t('inspect.grading')
-            }}
-          </AppButton>
-        </template>
-      </StepActionBar>
+        <StepActionBar>
+          <template #more>
+            <AppButton variant="secondary" @click="folderInput?.click()">
+              <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
+              {{ t('inspect.pickFolder') }}
+            </AppButton>
+            <AppButton variant="secondary" @click="fileInput?.click()">
+              <component :is="ACTION_ICONS.openFile" :size="18" aria-hidden="true" />
+              {{ t('inspect.pickFiles') }}
+            </AppButton>
+            <DeadlineSetter :deadline="deadline" @set="setDeadline" />
+            <!-- 결론 앞이라 맨 끝의 채점 단추 자리에 안 선다 — 두 번 눌러도 안 끊긴다. -->
+            <AppButton v-if="grading" variant="secondary" @click="grading.cancel()">
+              {{ t('train.stop') }}
+            </AppButton>
+          </template>
 
-      <div class="flex flex-col gap-2">
-        <!--
+          <template #end>
+            <AppButton variant="secondary" :lock="busyLock" :action="downloadPortfolios">
+              <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
+              {{
+                busy && !grading
+                  ? t('inspect.bundling', { done: bundled, total: progress.total })
+                  : t('inspect.bundle')
+              }}
+            </AppButton>
+            <AppButton :lock="busyLock" :action="downloadGrading">
+              <component :is="ACTION_ICONS.exportFile" :size="18" aria-hidden="true" />
+              {{
+                grading
+                  ? t('inspect.bundling', { done: bundled, total: progress.total })
+                  : t('inspect.grading')
+              }}
+            </AppButton>
+          </template>
+        </StepActionBar>
+
+        <div class="flex flex-col gap-2 xl:basis-full">
+          <!--
           **묶음이 있으면 표 위에서 먼저 말한다** (§8.21, 2026-09-18 사용자). 배지 하나로는
           서른 줄을 훑다 지나친다. **있을 때만 선다** — 드문 것이 눈에 띄어야 한다.
         -->
-        <p v-if="sameProject.files > 0" class="text-ink-soft">{{ sameProject.line }}</p>
+          <p v-if="sameProject.files > 0" class="text-ink-soft">{{ sameProject.line }}</p>
 
-        <!--
+          <!--
           **표의 껍데기는 `AppTable`이 갖는다** — 머리 줄의 색도, 줄 사이의 선도, 넘칠 때의
           처리도 거기 있다(`data-table`). 여기서 다시 그리면 이 앱의 표 아홉 중 하나만
           다른 모양이 된다.
@@ -959,60 +967,60 @@ function reasonOf(code: string): string {
           **그래서 머리 줄을 고정한다.** 안에서 스크롤하는 동안 열 이름이 사라지면 어느
           칸을 보고 있는지 알 수 없다.
         -->
-        <AppTable class="lg:max-h-150">
-          <thead class="sticky top-0 z-10">
-            <tr>
-              <!--
+          <AppTable class="lg:max-h-150">
+            <thead class="sticky top-0 z-10">
+              <tr>
+                <!--
                   **열 머리가 곧 정렬 기준이다.** 누르면 그 열로 서고 다시 누르면 뒤집힌다 —
                   지금 무엇으로 서 있는지가 화살표로 그 자리에 있다.
 
                   **좁은 화면에서는 열을 줄인다.** 표를 카드로 바꾸는 것이 아니라 덜 중요한
                   열을 접는 것이라, 교사가 두 화면을 따로 배우지 않는다.
                 -->
-              <th
-                v-for="column in COLUMNS"
-                :key="column.key"
-                scope="col"
-                :class="[
-                  column.width,
-                  alignClass(column),
-                  column.fold ?? (column.wide ? 'hidden md:table-cell' : ''),
-                ]"
-              >
-                <!--
+                <th
+                  v-for="column in COLUMNS"
+                  :key="column.key"
+                  scope="col"
+                  :class="[
+                    column.width,
+                    alignClass(column),
+                    column.fold ?? (column.wide ? 'hidden md:table-cell' : ''),
+                  ]"
+                >
+                  <!--
                   **오른쪽 열은 화살표가 글자 왼쪽이다.** 오른쪽에 두면 그 자리만큼 이름표가
                   안으로 밀려 **머리와 칸의 오른쪽 끝이 어긋난다** (2026-09-18, 사용자).
                 -->
-                <button
-                  v-if="column.sort"
-                  type="button"
-                  class="flex w-full items-center gap-1"
-                  :class="column.align === 'right' ? 'flex-row-reverse justify-start' : ''"
-                  @click="sortBy(column.sort)"
-                >
-                  {{ t(column.label) }}
-                  <!--
+                  <button
+                    v-if="column.sort"
+                    type="button"
+                    class="flex w-full items-center gap-1"
+                    :class="column.align === 'right' ? 'flex-row-reverse justify-start' : ''"
+                    @click="sortBy(column.sort)"
+                  >
+                    {{ t(column.label) }}
+                    <!--
                       **화살표 자리는 늘 있다.** 누를 때마다 생겼다 사라지면 그 열의
                       글자가 좌우로 밀리고, 정렬을 바꿀 때마다 머리 줄이 출렁인다.
                     -->
-                  <component
-                    :is="descending ? ACTION_ICONS.moveDown : ACTION_ICONS.moveUp"
-                    :size="16"
-                    :class="sort === column.key ? '' : 'invisible'"
-                    aria-hidden="true"
-                  />
-                </button>
-                <!-- 정렬 기준이 아닌 열. 여기서는 `th`의 정렬이 곧 이 글자의 정렬이다. -->
-                <template v-else>{{ t(column.label) }}</template>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <!--
+                    <component
+                      :is="descending ? ACTION_ICONS.moveDown : ACTION_ICONS.moveUp"
+                      :size="16"
+                      :class="sort === column.key ? '' : 'invisible'"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <!-- 정렬 기준이 아닌 열. 여기서는 `th`의 정렬이 곧 이 글자의 정렬이다. -->
+                  <template v-else>{{ t(column.label) }}</template>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <!--
               **못 여는 파일도 줄을 갖는다.** 조용히 빠지면 교사는 그 제출물이 없는 것으로
                 읽고, 그것이 이 화면이 가장 하면 안 되는 일이다.
               -->
-            <!--
+              <!--
               **고른 줄은 색으로도 말한다** (2026-09-18, 사용자). 굵게만 하면 훑는 눈이
               어느 줄을 열어 둔 것인지 못 찾는다. 색은 이 앱이 "고른 것"에 쓰는 그 색이다
               (`ExperimentList`의 `bg-brand-soft`) — 표라고 다른 말을 쓰지 않는다.
@@ -1026,73 +1034,73 @@ function reasonOf(code: string): string {
               이름에 CSS를 안 만들어서 강조도 hover도 처음부터 없었다
               (`tests/ui-rules.spec.ts`의 "없는 색 토큰을 부르지 않는다"가 이제 운다).
             -->
-            <tr
-              v-for="row in rows"
-              :key="row.item.label"
-              class="cursor-pointer"
-              :class="opened?.label === row.item.label ? 'bg-brand-soft font-bold' : ''"
-              @click="select(row.item)"
-            >
-              <!--
+              <tr
+                v-for="row in rows"
+                :key="row.item.label"
+                class="cursor-pointer"
+                :class="opened?.label === row.item.label ? 'bg-brand-soft font-bold' : ''"
+                @click="select(row.item)"
+              >
+                <!--
                 **칸도 머리와 같은 목록에서 나온다** (2026-09-18, 사용자). 손으로 적던
                 시절에는 `상태` 열의 머리와 칸이 서로 다른 자리에서 정렬을 정했고, 그래서
                 갈렸다.
               -->
-              <td
-                v-for="column in COLUMNS"
-                :key="column.key"
-                :class="[
-                  alignClass(column),
-                  column.cell,
-                  column.fold ?? (column.wide ? 'hidden md:table-cell' : ''),
-                ]"
-              >
-                <!--
+                <td
+                  v-for="column in COLUMNS"
+                  :key="column.key"
+                  :class="[
+                    alignClass(column),
+                    column.cell,
+                    column.fold ?? (column.wide ? 'hidden md:table-cell' : ''),
+                  ]"
+                >
+                  <!--
                   **같은 프로젝트에서 나온 짝** (§8.21, 2026-09-18 사용자). 번호가 같은
                   줄끼리 한 프로젝트에서 나왔다는 **사실만** 말한다 — 교사가 나눠 준 시작
                   파일이면 반 전체가 같은 번호이므로, 베꼈다는 말은 화면이 하지 않는다.
                 -->
-                <AppBadge
-                  v-if="column.key === 'sameProject' && row.cells.sameProject !== ''"
-                  class="whitespace-nowrap"
-                  >{{ row.cells.sameProject }}</AppBadge
-                >
+                  <AppBadge
+                    v-if="column.key === 'sameProject' && row.cells.sameProject !== ''"
+                    class="whitespace-nowrap"
+                    >{{ row.cells.sameProject }}</AppBadge
+                  >
 
-                <!-- 상태는 값이 아직 없는 줄을 회색으로 둔다. -->
-                <span
-                  v-else-if="column.key === 'state'"
-                  :class="row.faint ? 'text-ink-faint' : 'text-ink-soft'"
-                >
-                  {{ row.cells[column.key] }}
-                </span>
-                <!-- 마감이 지난 줄은 **글자색만** 바뀐다(배경 그대로). 이내는 평문이다. -->
-                <span v-else-if="column.key === 'updatedAt' && row.late" class="text-danger">
-                  {{ row.cells[column.key] }}
-                </span>
-                <!-- 판정이 없는 줄(읽는 중·못 읽음)은 `상태` 칸처럼 회색이다. -->
-                <span v-else-if="column.key === 'updatedAt' && row.faint" class="text-ink-faint">
-                  {{ row.cells[column.key] }}
-                </span>
-                <!--
+                  <!-- 상태는 값이 아직 없는 줄을 회색으로 둔다. -->
+                  <span
+                    v-else-if="column.key === 'state'"
+                    :class="row.faint ? 'text-ink-faint' : 'text-ink-soft'"
+                  >
+                    {{ row.cells[column.key] }}
+                  </span>
+                  <!-- 마감이 지난 줄은 **글자색만** 바뀐다(배경 그대로). 이내는 평문이다. -->
+                  <span v-else-if="column.key === 'updatedAt' && row.late" class="text-danger">
+                    {{ row.cells[column.key] }}
+                  </span>
+                  <!-- 판정이 없는 줄(읽는 중·못 읽음)은 `상태` 칸처럼 회색이다. -->
+                  <span v-else-if="column.key === 'updatedAt' && row.faint" class="text-ink-faint">
+                    {{ row.cells[column.key] }}
+                  </span>
+                  <!--
                   **교사가 고친 값에는 표시를 안 단다** (§8.21, 2026-09-18 사용자). 한때
                   `(수정)`을 달았는데 **학번 칸에만** 붙어서, 이름만 적게 한 수업에서는
                   학번 열이 안 서므로 표시가 어디에도 없었다. 칸마다 제대로 다는 대신
                   없앤 이유는 **그 값을 방금 넣은 사람이 교사 자신**이고, 그 고침이 이
                   목록에만 산다는 것은 고치는 자리의 안내가 이미 말하기 때문이다.
                 -->
-                <template v-else>{{ row.cells[column.key] }}</template>
-              </td>
-            </tr>
-          </tbody>
-        </AppTable>
-      </div>
+                  <template v-else>{{ row.cells[column.key] }}</template>
+                </td>
+              </tr>
+            </tbody>
+          </AppTable>
+        </div>
 
-      <!--
+        <!--
         고른 하나. **열람은 결과 화면의 부품을 그대로 쓴다** (open-decisions.md "점검은
         읽기 전용 열람기다"의 "화면 부품도 사본을 만들지 않는다") — 여기서 다시 그리면
         교사가 보는 화면과 학생이 보던 화면이 갈린다. 무결성과 대조는 이 아래에 붙는다.
       -->
-      <!--
+        <!--
         **고른 것이 서는 자리** (2026-09-18, 사용자). 줄을 누르면 여기로 굴러온다.
 
         **누르면 화면이 맨 위로 튀었다.** 읽는 동안 이 자리가 한 줄로 접히면서 문서가
@@ -1102,26 +1110,29 @@ function reasonOf(code: string): string {
         **도착 지점은 붙박이 동작 바 아래에서 멈춘다**(`scroll-below-shell`). 그 자리에
         여백이 없으면 바가 머리줄을 덮는다.
       -->
-      <!--
+        <!--
         **머리줄은 제 판들과 가깝고, 표와는 멀다** (2026-09-18, 사용자). 이 상자 안의
         간격은 제목과 그 내용 사이(`gap-3`)이고, 표와의 사이는 바깥 리듬(`gap-5`)에
         한 칸을 더 둔다 — 제목이 표에 붙어 서면 표의 마지막 줄처럼 읽힌다.
       -->
-      <div ref="detailEl" class="mt-2 flex min-h-0 flex-col gap-3 scroll-below-shell">
-        <p v-if="!opened" class="text-ink-soft">{{ t('inspect.pickOne') }}</p>
-        <AppPanel v-else-if="summaryOfOpened?.state === 'unreadable'">
-          <p>{{ reasonOf(summaryOfOpened.code) }}</p>
-        </AppPanel>
-        <p v-else-if="!viewing" class="text-ink-soft">{{ t('inspect.reading') }}</p>
-        <template v-else>
-          <!--
+        <div
+          ref="detailEl"
+          class="mt-2 flex min-h-0 xl:basis-full flex-col gap-3 scroll-below-shell"
+        >
+          <p v-if="!opened" class="text-ink-soft">{{ t('inspect.pickOne') }}</p>
+          <AppPanel v-else-if="summaryOfOpened?.state === 'unreadable'">
+            <p>{{ reasonOf(summaryOfOpened.code) }}</p>
+          </AppPanel>
+          <p v-else-if="!viewing" class="text-ink-soft">{{ t('inspect.reading') }}</p>
+          <template v-else>
+            <!--
           **머리줄은 누구의 무엇인지만 말한다.** 학번·이름을 고치는 일은 서른 명 중 두셋에게만
           생기는 드문 일이라, 폼으로 상시 자리를 먹지 않고 팝오버로 접어 둔다
           (2026-09-18, 사용자).
         -->
-          <header class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex min-w-0 flex-col gap-1">
-              <!--
+            <header class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex min-w-0 flex-col gap-1">
+                <!--
                 **제목은 파일 이름이다** (2026-09-18, 사용자). 점검에서 줄의 정체는 파일이고,
                 교사가 누른 것도 명렬의 그 글자다 — 머리줄이 다른 글자를 받으면 누른 것과
                 보고 있는 것을 한 번 더 대조해야 한다. **학생이 붙인 제목은 요약 카드의 첫
@@ -1133,38 +1144,38 @@ function reasonOf(code: string): string {
 
                 **화면 제목보다 크면 안 된다.** `StepHeader`의 제목과 같은 눈금으로 선다.
               -->
-              <h3 class="truncate text-xl leading-tight font-bold">{{ opened?.label }}</h3>
-              <p v-if="studentLine !== ''" class="truncate text-ink-soft">{{ studentLine }}</p>
-            </div>
+                <h3 class="truncate text-xl leading-tight font-bold">{{ opened?.label }}</h3>
+                <p v-if="studentLine !== ''" class="truncate text-ink-soft">{{ studentLine }}</p>
+              </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <!--
+              <div class="flex flex-wrap items-center gap-2">
+                <!--
               **모드 스위치는 바꾸는 대상 바로 위에 선다** (2026-09-18, 사용자). 고른 쪽만
               색이 차고 자리는 그대로다 — `AppChoices`와 같은 문법이되, 머리줄에 서는
               것이라 그쪽의 이름표와 격자를 데려오지 않는다.
             -->
-              <div class="flex gap-2" role="group" :aria-label="t('inspect.viewMode')">
-                <AppButton
-                  v-for="one in VIEW_MODES"
-                  :key="one.id"
-                  :variant="mode === one.id ? 'primary' : 'secondary'"
-                  :aria-pressed="mode === one.id"
-                  @click="mode = one.id"
-                >
-                  <component :is="one.icon" :size="18" aria-hidden="true" />
-                  {{ t(one.label) }}
-                </AppButton>
+                <div class="flex gap-2" role="group" :aria-label="t('inspect.viewMode')">
+                  <AppButton
+                    v-for="one in VIEW_MODES"
+                    :key="one.id"
+                    :variant="mode === one.id ? 'primary' : 'secondary'"
+                    :aria-pressed="mode === one.id"
+                    @click="mode = one.id"
+                  >
+                    <component :is="one.icon" :size="18" aria-hidden="true" />
+                    {{ t(one.label) }}
+                  </AppButton>
+                </div>
+
+                <StudentEditor
+                  :student-id="studentFields.studentId"
+                  :student-name="studentFields.studentName"
+                  @correct="correctStudent"
+                />
               </div>
+            </header>
 
-              <StudentEditor
-                :student-id="studentFields.studentId"
-                :student-name="studentFields.studentName"
-                @correct="correctStudent"
-              />
-            </div>
-          </header>
-
-          <!--
+            <!--
           **왼쪽이 고르는 자리, 오른쪽이 고른 것의 속이다** (§8.12, 결과 화면의 두 열과
           같은 관계다, 2026-09-18 사용자). 목록을 상세 위에 쌓으면 실험이 여럿일 때
           상세가 그만큼 아래로 밀리고, 무엇보다 **학생이 보던 결과 화면과 문법이 갈린다.**
@@ -1172,50 +1183,50 @@ function reasonOf(code: string): string {
           **점선으로 가르지 않는다** — 왼쪽이 카드로 서 있는 자리에서는 그 선이 카드
           테두리와 겹쳐 보인다.
         -->
-          <!-- 칸 사이 간격은 다른 화면의 두 열과 같다 (`gap-5`, 전처리·대시보드·포트폴리오). -->
-          <div v-if="mode === 'model'" class="grid gap-5 lg:grid-cols-3">
-            <!--
+            <!-- 칸 사이 간격은 다른 화면의 두 열과 같다 (`gap-5`, 전처리·대시보드·포트폴리오). -->
+            <div v-if="mode === 'model'" class="grid gap-5 lg:grid-cols-3">
+              <!--
             **왼쪽 판 셋은 같은 카드에 담긴다** (2026-09-18, 사용자). 요약만 카드이고
             나머지가 맨몸이면 한 열에 두 문법이 서고, 그 열이 통째로 흐트러져 보인다 —
             **카드 안의 절 리듬은 그대로다**(이름표 `font-bold text-ink-soft`, `gap-1.5`).
           -->
-            <aside class="flex min-w-0 flex-col gap-5">
-              <!-- 무슨 데이터를 몇 행, 타깃은 무엇으로. **교사가 가장 먼저 보는 줄들이다.** -->
-              <AppPanel>
-                <!-- **제목이 첫 줄이다** (2026-09-18, 사용자). 학생이 이 프로젝트를 뭐라고
+              <aside class="flex min-w-0 flex-col gap-5">
+                <!-- 무슨 데이터를 몇 행, 타깃은 무엇으로. **교사가 가장 먼저 보는 줄들이다.** -->
+                <AppPanel>
+                  <!-- **제목이 첫 줄이다** (2026-09-18, 사용자). 학생이 이 프로젝트를 뭐라고
                    불렀는지가 요약의 머리에 선다 — 파일 이름과 다를 수 있다. -->
-                <ProjectSummary :file="viewing.file" with-name :late="openedLate" />
-                <!--
+                  <ProjectSummary :file="viewing.file" with-name :late="openedLate" />
+                  <!--
                   **프로젝트 흐름도는 그림이 아니라 단추 하나다** (§8.22). 점검은 읽는 화면이라 그림을 미리 그리지
                   않는다 — 누르면 학생이 쓰던 것과 같은 창이 열리고, 행 수는 계획을 거치지 않고 윤곽으로 그린다.
                 -->
-                <div>
-                  <FlowGuard :key="opened?.label ?? ''"
-                    ><FlowOpenButton :file="viewing.file" lite
-                  /></FlowGuard>
-                </div>
-              </AppPanel>
+                  <div>
+                    <FlowGuard :key="opened?.label ?? ''"
+                      ><FlowOpenButton :file="viewing.file" lite
+                    /></FlowGuard>
+                  </div>
+                </AppPanel>
 
-              <!--
+                <!--
               **어디서 왔나는 무엇인가 다음이다** (§8.21). 짝이 있을 때만 서므로, 이 판이
               보이는 것 자체가 드문 일이라는 신호다.
             -->
-              <SameProjectPanel
-                v-if="sameProjectPeers.length > 0"
-                :labels="sameProjectPeers"
-                :current="opened?.label ?? ''"
-                :name="sameProjectText(opened?.label ?? '')"
-                :project-id="viewing.file.document.manifest.projectId"
-              />
+                <SameProjectPanel
+                  v-if="sameProjectPeers.length > 0"
+                  :labels="sameProjectPeers"
+                  :current="opened?.label ?? ''"
+                  :name="sameProjectText(opened?.label ?? '')"
+                  :project-id="viewing.file.document.manifest.projectId"
+                />
 
-              <!--
+                <!--
               **무결성이 요약 바로 아래다.** 교사가 제출물에서 묻는 순서가 "무엇인가 →
               손댄 흔적이 있나 → 점수가 진짜인가"이고, **세 판이 이 열에 그 순서로 선다**
               (§8.21). 무결성은 파일 전체의 일이라 실험마다 다른 값이 아니다.
             -->
-              <IntegrityPanel :integrity="viewing.integrity" />
+                <IntegrityPanel :integrity="viewing.integrity" />
 
-              <!--
+                <!--
               **대조는 무결성 바로 아래다** (2026-09-18, 사용자). 둘 다 "이 제출물을 믿을
               수 있나"의 답이라, 사이에 다른 것이 끼면 묻는 흐름이 끊긴다. 대조가 **그
               실험**의 일이라는 것은 자리가 아니라 판이 말한다(`:order`).
@@ -1223,8 +1234,8 @@ function reasonOf(code: string): string {
               **단추로 돈다.** 열자마자 돌면 무결성만 훑는 한 바퀴가 불가능해지고, 서른 개
               동선이 거기서 무너진다 (open-decisions.md "명렬은 메타만 읽는다").
             -->
-              <template v-if="viewing.current">
-                <!--
+                <template v-if="viewing.current">
+                  <!--
                 **판정 꾸러미는 제출물마다 새로 선다** (2026-09-18, 사용자). 판은 실험을
                 바꿔도 판정을 들고 있는데(그래야 3번을 대조하고 2번을 들렀다 돌아왔을 때
                 다시 안 돌린다), **파일이 바뀌면 그 기억은 남의 것**이다. 실험 id는 같은
@@ -1235,64 +1246,68 @@ function reasonOf(code: string): string {
                 다시 서므로, 지워도 남의 판정이 앉을 자리는 없다 — **뜻을 자리가 아니라
                 이름으로 적어 두는 것**이라 남긴다.
               -->
-                <ReproducePanel
-                  :key="opened?.label"
-                  :experiment="viewing.current"
-                  :order="viewing.order.get(viewing.current.id) ?? 0"
-                  :data-type="viewing.file.document.manifest.dataType"
-                  :dataset="viewing.dataset"
-                  :test-dataset="viewing.testDataset"
-                  :preprocessor="viewing.preprocessor"
-                  :app-version="viewing.file.document.manifest.appVersion"
-                />
-              </template>
+                  <ReproducePanel
+                    :key="opened?.label"
+                    :experiment="viewing.current"
+                    :order="viewing.order.get(viewing.current.id) ?? 0"
+                    :data-type="viewing.file.document.manifest.dataType"
+                    :dataset="viewing.dataset"
+                    :test-dataset="viewing.testDataset"
+                    :preprocessor="viewing.preprocessor"
+                    :app-version="viewing.file.document.manifest.appVersion"
+                  />
+                </template>
 
-              <AppPanel v-if="viewing.experiments.length > 0" :title="t('results.experimentTitle')">
-                <ExperimentList
-                  :experiments="viewing.experiments"
-                  :selected="viewing.current?.id ?? null"
-                  @pick="selected = $event"
-                />
-              </AppPanel>
-            </aside>
+                <AppPanel
+                  v-if="viewing.experiments.length > 0"
+                  :title="t('results.experimentTitle')"
+                >
+                  <ExperimentList
+                    :experiments="viewing.experiments"
+                    :selected="viewing.current?.id ?? null"
+                    @pick="selected = $event"
+                  />
+                </AppPanel>
+              </aside>
 
-            <!--
+              <!--
             **오른쪽은 결과 화면과 같은 것이다** (§8.21, 2026-09-18 사용자) — 왼쪽에서
             실험을 고르고 여기에 그 상세가 선다. 점검이 새로 만든 판은 전부 왼쪽에 모인다.
           -->
-            <div class="flex min-w-0 flex-col gap-5 lg:col-span-2">
-              <AppPanel v-if="viewing.current" class="min-w-0">
-                <ExperimentDetail
-                  :experiment="viewing.current"
-                  :order="viewing.order.get(viewing.current.id) ?? 0"
-                  :previous="viewing.previous"
-                  :data-type="viewing.file.document.manifest.dataType"
-                  :dataset="viewing.dataset"
-                  :preprocessor="viewing.preprocessor"
-                  :models="viewing.file.models"
-                  :file="viewing.file"
-                />
-              </AppPanel>
-              <!--
+              <div class="flex min-w-0 flex-col gap-5 lg:col-span-2">
+                <AppPanel v-if="viewing.current" class="min-w-0">
+                  <ExperimentDetail
+                    :experiment="viewing.current"
+                    :order="viewing.order.get(viewing.current.id) ?? 0"
+                    :previous="viewing.previous"
+                    :data-type="viewing.file.document.manifest.dataType"
+                    :dataset="viewing.dataset"
+                    :preprocessor="viewing.preprocessor"
+                    :models="viewing.file.models"
+                    :file="viewing.file"
+                  />
+                </AppPanel>
+                <!--
                 **빈 상태는 자리를 넉넉히 잡는다** (2026-09-18, 사용자, 포트폴리오 빈 자리와
                 같은 처리). 한 줄짜리 판이면 오른쪽 열이 통째로 접혀서, 왼쪽 판들만 선
                 화면이 한쪽으로 쏠린다. 다른 화면의 빈 상태와 같은 부품이고 같은 여백이다.
               -->
-              <AppPanel v-else class="min-h-64 flex-1 items-center justify-center">
-                <AppEmpty
-                  :reason="t('inspect.noExperiment')"
-                  :next="t('inspect.noExperimentNext')"
-                />
-              </AppPanel>
+                <AppPanel v-else class="min-h-64 flex-1 items-center justify-center">
+                  <AppEmpty
+                    :reason="t('inspect.noExperiment')"
+                    :next="t('inspect.noExperimentNext')"
+                  />
+                </AppPanel>
+              </div>
             </div>
-          </div>
 
-          <!--
+            <!--
           **글은 한 열로 넓게 선다** (§8.21). 학생이 [완성본]에서 보던 폭이고, 두 열에
           끼우면 읽는 폭이 아니다.
         -->
-          <PortfolioPanel v-else :file="viewing.file" />
-        </template>
+            <PortfolioPanel v-else :file="viewing.file" />
+          </template>
+        </div>
       </div>
     </template>
   </div>
