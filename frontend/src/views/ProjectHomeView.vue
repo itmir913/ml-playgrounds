@@ -41,6 +41,7 @@ import { STEP_ICONS } from '@/icons'
 import {
   currentTask,
   currentTaskNumber,
+  isStepDone,
   isStepUnlocked,
   stepBlockers,
   stepTasks,
@@ -78,7 +79,7 @@ const steps = computed(() =>
       step,
       unlocked,
       tasks,
-      done: tasks.length > 0 && tasks.every((task) => task.done),
+      done: isStepDone(step, project.facts, project.taskType, project.dataType),
       here,
       /**
        * 이 줄이 설명문을 다는가. **템플릿에서 조건을 조립하지 않는다** (§10).
@@ -198,6 +199,24 @@ function lockedText(step: StepId): string {
             </span>
             {{ t(`steps.${entry.step}.label`) }}
           </div>
+          <!--
+            **설명문은 지금 있는 단계에만 붙인다** - 여섯 칸이 모두 설명을 달면 훑을 수가 없고, 각 단계의 설명은 그
+            단계 화면의 머리가 이미 갖고 있다 (§8.9). **종류를 모르면 설명문이 없다** — `stepTextKey`가 `steps.{단계}.purpose`로
+            떨어지는데 그 열쇠는 로케일에 없다.
+          -->
+          <p v-if="entry.explains" class="text-ink-soft break-keep">
+            {{ t(stepTextKey(kind, entry.step, 'purpose')) }}
+          </p>
+
+          <!--
+            **못 가는 이유는 이름 바로 아래, 설명문이 서는 자리다** (코드 소유자 결정). 전에는 [열기] 자리(카드 바닥)에
+            굵게 서서, 옆 카드의 할 일과 높이가 어긋나고 위가 빈 카드가 됐다. 잠긴 카드는 바닥에 아무것도 없다.
+          -->
+          <p v-if="!entry.unlocked" class="text-ink-soft break-keep">
+            {{ lockedText(entry.step) }}
+          </p>
+
+          <!-- **설명이 먼저, 할 일이 그 아래다** (코드 소유자 결정) — 이 단계가 무엇인지 읽고 나서 할 일을 본다. -->
 
           <!--
             할 일은 줄바꿈되며 늘어선다. **등록부가 준 키를 그대로 쓴다.** `tasks.{key}`를 조립하면 종류마다
@@ -215,27 +234,10 @@ function lockedText(step: StepId): string {
               {{ t(task.labelKey) }}
             </li>
           </ul>
-
-          <!--
-            **설명문은 지금 있는 단계에만 붙인다** - 여섯 칸이 모두 설명을 달면 훑을 수가 없고, 각 단계의 설명은 그
-            단계 화면의 머리가 이미 갖고 있다 (§8.9). **종류를 모르면 설명문이 없다** — `stepTextKey`가 `steps.{단계}.purpose`로
-            떨어지는데 그 열쇠는 로케일에 없다.
-          -->
-          <p v-if="entry.explains" class="text-ink-soft break-keep">
-            {{ t(stepTextKey(kind, entry.step, 'purpose')) }}
-          </p>
-
-          <div class="mt-auto">
-            <AppButton
-              v-if="entry.unlocked"
-              variant="secondary"
-              class="w-full"
-              @click="go(entry.step)"
-            >
+          <div v-if="entry.unlocked" class="mt-auto">
+            <AppButton variant="secondary" class="w-full" @click="go(entry.step)">
               {{ t('project.openStep') }}
             </AppButton>
-            <!-- 못 가는 이유는 [들어가기]와 같은 칸을 쓴다. 한 칸에 둘 다 있는 일이 없다. -->
-            <p v-else class="font-bold text-ink-soft break-keep">{{ lockedText(entry.step) }}</p>
           </div>
         </li>
       </ol>

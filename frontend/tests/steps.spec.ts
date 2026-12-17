@@ -16,6 +16,7 @@ import {
   currentTaskNumber,
   DERIVED_FACTS,
   FIRST_STEP,
+  isStepDone,
   isStepId,
   isStepUnlocked,
   NO_FACTS,
@@ -93,6 +94,29 @@ describe('단계 목록', () => {
     for (const value of ['', 'Data', 'settings', null, undefined, 3]) {
       expect(isStepId(value), String(value)).toBe(false)
     }
+  })
+})
+
+describe('단계를 마쳤는가 — 대시보드의 녹색 원', () => {
+  it('할 일이 없는 결과·예측은 열리면 마친 것이다', () => {
+    expect(isStepDone('results', NO_FACTS)).toBe(false)
+    expect(isStepDone('predict', NO_FACTS)).toBe(false)
+    const ready = facts({
+      datasetReady: true,
+      targetChosen: true,
+      featuresChosen: true,
+      trainingDone: true,
+      modelReady: true,
+    })
+    expect(isStepUnlocked('results', ready)).toBe(true)
+    expect(isStepDone('results', ready)).toBe(true)
+    expect(isStepDone('predict', ready)).toBe(true)
+  })
+
+  it('할 일이 있는 단계는 할 일을 모두 마쳐야 마친 것이다 — 열렸다고 마친 것이 아니다', () => {
+    expect(isStepUnlocked('data', NO_FACTS)).toBe(true)
+    expect(isStepDone('data', NO_FACTS)).toBe(false)
+    expect(isStepDone('data', facts({ datasetReady: true }))).toBe(true)
   })
 })
 

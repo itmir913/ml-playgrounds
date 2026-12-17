@@ -434,6 +434,25 @@ export function stepTasks(
 }
 
 /**
+ * 이 단계를 **마쳤는가** — 대시보드 카드의 녹색 원이 이것이다.
+ *
+ * 할 일이 있는 단계는 할 일을 모두 마치면 마친 것이다. **할 일이 없는 단계(결과·예측)는 열리면 마친 것이다**
+ * (코드 소유자 결정, 2026-12-17). 그 둘은 파생 사실로만 열리므로 학생이 체크할 것이 없고, 열렸다는 것이 곧
+ * 앞에서 해야 할 일(학습 결과·쓸 수 있는 모델)이 생겼다는 뜻이다. 이 판정이 없던 때는 둘이 영영 녹색이 못 됐다.
+ */
+export function isStepDone(
+  step: StepId,
+  facts: ProjectFacts,
+  taskType?: TaskType | undefined,
+  dataType?: DataType | undefined,
+): boolean {
+  const tasks = stepTasks(step, facts, taskType, dataType)
+  return tasks.length === 0
+    ? isStepUnlocked(step, facts, taskType, dataType)
+    : tasks.every((task) => task.done)
+}
+
+/**
  * 학생이 **지금 해야 하는 일** 하나. 없으면 null.
  *
  * 앞 단계부터 훑어 열려 있는 단계의 첫 미완료 항목을 고른다. 상태 팝오버가
