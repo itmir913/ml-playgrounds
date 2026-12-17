@@ -45,13 +45,14 @@ describe('첫 화면의 겉', () => {
     expect(welcome).not.toContain('text-3xl')
   })
 
-  it('법적 링크 셋은 좁은 화면에서 아이콘이고 이름을 aria-label과 title이 말한다', () => {
+  it('법적 링크 셋은 너비와 상관없이 아이콘이고 이름을 aria-label과 title이 말한다', () => {
     const footer = welcome.slice(welcome.indexOf('<footer'))
     for (const key of ['legal.privacy', 'legal.notices', 'legal.source']) {
       expect(footer, key).toContain(`:aria-label="t('${key}')"`)
       expect(footer, key).toContain(`:title="t('${key}')"`)
     }
-    expect(footer.match(/class="sm:hidden"/g)?.length, 'three icons').toBe(3)
+    expect(footer.match(/:size="22" aria-hidden="true" \/>/g)?.length, 'three icons').toBe(3)
+    expect(footer, 'no text labels').not.toContain('sm:inline')
     expect(footer).toContain('<GitHubMark')
   })
 

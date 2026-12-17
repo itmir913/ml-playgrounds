@@ -3535,7 +3535,6 @@ describe('폭에 따라 글자를 숨기는 손잡이', () => {
       'components/StepRail.vue',
       'components/flow/FlowOpenButton.vue',
       'views/PortfolioView.vue',
-      'views/WelcomeView.vue',
       'views/portfolio/TemplateSourceMenu.vue',
       'views/predict/TabularPredictPanel.vue',
     ])
