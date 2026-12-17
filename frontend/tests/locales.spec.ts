@@ -1103,6 +1103,8 @@ describe('언어들이 나란히 말한다', () => {
     // 병기가 없으므로 짝이 하나로 모인다.
     ['meta.tabular.target', 'preprocess.tabular.roleTarget'],
     ['meta.taskType', 'train.taskTitle'],
+    // 모델 선택 카드의 축 이름은 유형 축과 나란히 병기한다(코드 소유자 결정, 2026-12-17).
+    ['inspect.model', 'predict.filterAlgorithms', 'results.model', 'train.pickModel'],
     // 한국어에 복수 표시가 없어 한 낱말로 모인다. 결과 화면의 배지는 **개수를 세는
     // 자리**(`Experiments 3`)라 복수이고, 예측 필터의 축 이름은 **무엇으로 거르는지**를
     // 가리키는 자리라 옆의 `Model`과 같이 단수다. **점검 요약의 줄은 세는 자리**라
@@ -1148,9 +1150,6 @@ describe('언어들이 나란히 말한다', () => {
     // 한국어는 두 화면에서 동사만 달리 골랐고(`사용되는`·`들어가는`) 뜻은 같다.
     // 일본어는 같은 뜻을 같은 말로 적었다.
     ['meta.tabular.usableFeatures', 'preprocess.tabular.summaryFeatures'],
-    // 한국어는 고르는 자리(`학습 환경`)와 결과의 자리(`학습한 환경`)를 시제로 가른다.
-    // 일본어는 둘 다 `実行環境`이다 — 고를 때도 결과를 읽을 때도 가리키는 것이 같다.
-    ['results.where', 'train.pickRuntime'],
     // 한국어 `실제 값`·`예측한 값`은 분류의 답과 회귀의 답을 함께 덮는다. 일본어는 분류의
     // 답을 `クラス`, 회귀의 답을 `実測値`·`予測値`로 가른다 (`docs/copy.md` §7.3).
     ['results.actual', 'results.cellActual', 'results.regression.axisActual'],

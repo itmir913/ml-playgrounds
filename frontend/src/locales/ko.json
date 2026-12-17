@@ -634,8 +634,8 @@
     "nothingTrainable": "추가한 모델이 모두 지금 선택한 기계학습 유형에 맞지 않아 학습할 수 없습니다.",
     "nothingTrainableRefused": "추가한 모델이 모두 지금 선택한 기계학습 유형에 맞지 않습니다. 유형에 맞는 모델을 선택하고 [추가]를 누른 뒤 학습해 주세요.",
     "outOfRange": "입력할 수 있는 범위를 벗어난 값이라 이대로 학습하면 실패합니다.",
-    "pickModel": "모델",
-    "pickRuntime": "학습 환경",
+    "pickModel": "모델(Model)",
+    "pickRuntime": "학습 환경(Training Environment)",
     "pickRuntimeHint": "ml.js와 scikit-learn은 같은 이름의 모델을 각자 구현한 라이브러리입니다. 계산 방식이 조금씩 달라 같은 데이터로 학습해도 점수가 다를 수 있습니다.",
     "engineCost": "이 학습 환경은 인터넷에서 약 {size}의 파일을 다운로드하며, 학습할 때마다 준비에 약 {seconds}초가 더 걸립니다.",
     "progress": "모델 {total}개 중 {completed}개를 학습했습니다.",
@@ -650,7 +650,7 @@
     "stopGo": "멈추기",
     "stop": "멈추기",
     "taskTitle": "기계학습 유형(Task Type)",
-    "tuning": "하이퍼파라미터(Hyperparameter) 조정"
+    "tuning": "하이퍼파라미터(Hyperparameter)"
   },
   "projects": {
     "dataType": "데이터 종류",

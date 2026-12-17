@@ -1015,40 +1015,46 @@ function leave(): void {
       조용히 갈리는 자리다 (2026-09-02 R22 A-1). `train-preparing.spec.ts`가 축·가드·이
       목록이 **셋 다 `working`을 보는지** 지킨다.
     -->
-    <AppPanel class="min-w-0">
-      <div>
-        <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
-        <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
-      </div>
+    <!--
+      **넓으면 고르는 카드와 담은 카드가 나란히 선다** (코드 소유자 결정, redesign-candidates/APPROVED.md
+      2026-12-17). 위아래로만 쌓으면 넓은 화면의 옆자리가 빈다. 담은 카드 안의 두 열은 그대로다.
+    -->
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <AppPanel class="min-w-0">
+        <div>
+          <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
+          <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
+        </div>
 
-      <!-- 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 되돌리지 않는다. -->
-      <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
+        <!-- 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 되돌리지 않는다. -->
+        <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
 
-      <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
-        <ModelAxes
-          :task-types="taskTypes"
-          :task-type="project.taskType"
-          :options="options"
-          :chosen="chosen"
-          :preferred-runtime="settings.runtime"
-          @pick-task-type="pickTaskType"
-          @add="addModel"
-        />
-      </AppLockZone>
-    </AppPanel>
+        <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
+          <ModelAxes
+            :task-types="taskTypes"
+            :task-type="project.taskType"
+            :options="options"
+            :chosen="chosen"
+            :preferred-runtime="settings.runtime"
+            @pick-task-type="pickTaskType"
+            @add="addModel"
+          />
+        </AppLockZone>
+      </AppPanel>
 
-    <ChosenModels
-      :chosen="chosen"
-      :values="settings.hyperparameters"
-      :locks="chosenLocks"
-      :statuses="rowStatuses"
-      :estimates="estimates"
-      :started-at="rowStartedAt"
-      :now="training.now.value"
-      :running="working"
-      @remove="removeModel"
-      @set-param="setParam"
-    />
+      <ChosenModels
+        :chosen="chosen"
+        :values="settings.hyperparameters"
+        :locks="chosenLocks"
+        :statuses="rowStatuses"
+        :estimates="estimates"
+        :started-at="rowStartedAt"
+        :now="training.now.value"
+        :running="working"
+        @remove="removeModel"
+        @set-param="setParam"
+      />
+    </div>
 
     <!--
       **학습 중에 나가면 학습이 멈춘다.** 나가기는 [멈추기]와 같은 `training.cancel()`이라

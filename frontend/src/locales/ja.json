@@ -634,8 +634,8 @@
     "nothingTrainable": "追加したモデルのうち、今選択している機械学習の種類に合うものがないため、学習できません。",
     "nothingTrainableRefused": "追加したモデルのうち、今選択している機械学習の種類に合うものがありません。種類に合うモデルを選択して[追加]を押してから学習してください。",
     "outOfRange": "入力できる範囲外の値のため、このまま学習すると失敗します。",
-    "pickModel": "モデル",
-    "pickRuntime": "実行環境",
+    "pickModel": "モデル(Model)",
+    "pickRuntime": "実行環境(Training Environment)",
     "pickRuntimeHint": "ml.jsとscikit-learnは、同じ名前のモデルをそれぞれ独自に実装したライブラリです。計算方法が少しずつ異なるため、同じデータで学習してもスコアに差が出ることがあります。",
     "engineCost": "この実行環境では、インターネットから約{size}のファイルをダウンロードし、学習のたびに、準備にさらに約{seconds}秒かかります。",
     "progress": "モデル{total}個のうち{completed}個の学習が完了しました。",
@@ -650,7 +650,7 @@
     "stopGo": "停止",
     "stop": "停止",
     "taskTitle": "機械学習の種類(Task Type)",
-    "tuning": "ハイパーパラメータ(Hyperparameter)の調整"
+    "tuning": "ハイパーパラメータ(Hyperparameter)"
   },
   "projects": {
     "dataType": "データの種類",
