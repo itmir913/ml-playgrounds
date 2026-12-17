@@ -333,33 +333,35 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
           (TrainView의 같은 판단).
         -->
         <!--
-          **시간과 [제거]는 한 묶음으로 오른쪽 끝이다** (코드 소유자 결정). 자리가 있으면 이름 줄 끝에,
-          모자라면 이름·학습할 곳 **아래** 줄로 내려가 거기서 오른쪽에 선다 — 위로 올라가지 않는다.
-          묶음이 아니던 때는 시간이 없는 카드에서 [제거]가 배지 옆에 붙었다.
+          **[제거]는 오른쪽 위에 고정이다** (코드 소유자 결정). 접히는 것은 왼쪽 묶음뿐이다 —
+          모델 이름, 그 아래(자리가 있으면 옆) 학습 환경·상태, 그 옆이나 아래 시간 순이다.
+          시간을 [제거]와 묶어 두면 시간이 있는 카드와 없는 카드에서 [제거]의 높이가 갈렸다.
         -->
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-            <span class="-my-1 font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
+        <div class="flex items-start gap-x-4">
+          <div class="flex min-w-0 flex-1 flex-col gap-y-2">
+            <span class="font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
 
-            <span v-if="tone" class="rounded-field px-2 py-0.5 font-bold" :class="tone.badge">
-              {{ t(tone.key) }}
-            </span>
-
-            <AppBadge>{{ t(`runtimes.${row.runtime}`) }}</AppBadge>
-          </span>
-
-          <span class="-my-1 ml-auto flex items-center gap-x-4">
-            <span
-              v-if="clocks[index] !== null || showsEstimate"
-              class="-my-1 flex items-baseline gap-x-3 text-ink-soft"
-            >
-              <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
-                {{ t('train.elapsed', clocks[index]!) }}
+            <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span v-if="tone" class="rounded-field px-2 py-0.5 font-bold" :class="tone.badge">
+                {{ t(tone.key) }}
               </span>
-              <span v-if="showsEstimate">{{ estimateText }}</span>
-            </span>
 
-            <AppButton v-if="!props.running" variant="ghost" @click="emit('remove', index)">
+              <AppBadge>{{ t(`runtimes.${row.runtime}`) }}</AppBadge>
+
+              <span
+                v-if="clocks[index] !== null || showsEstimate"
+                class="flex items-baseline gap-x-3 text-ink-soft"
+              >
+                <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
+                  {{ t('train.elapsed', clocks[index]!) }}
+                </span>
+                <span v-if="showsEstimate">{{ estimateText }}</span>
+              </span>
+            </span>
+          </div>
+
+          <span v-if="!props.running" class="-my-1 shrink-0">
+            <AppButton variant="ghost" @click="emit('remove', index)">
               {{ t('train.removeModel') }}
             </AppButton>
           </span>
@@ -380,7 +382,8 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
               {{ t('train.tuning') }}
             </summary>
 
-            <div class="mt-4 grid gap-3 md:grid-cols-2">
+            <!-- 바깥이 두 열(xl)이면 카드가 좁아 한 열로 돌아간다 — 두 열을 고집하면 입력 칸이 옆 칸을 덮었다. -->
+            <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-1 3xl:grid-cols-2">
               <AppField
                 v-for="spec in specsOf(row)"
                 :key="spec.name"
@@ -392,7 +395,7 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
                   <AppInput
                     v-bind="field"
                     type="number"
-                    class="w-40 rounded-field border border-line-strong bg-surface px-2 py-1"
+                    class="w-full max-w-40 rounded-field border border-line-strong bg-surface px-2 py-1"
                     readable
                     :lock="lock"
                     :value="valueOf(row, spec)"
