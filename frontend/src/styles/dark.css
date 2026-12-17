@@ -79,3 +79,13 @@
   --shadow-float: 0 1px 2px oklch(0 0 0 / 0.4);
   --shadow-pop: 0 10px 30px -6px oklch(0 0 0 / 0.55), 0 4px 8px -4px oklch(0 0 0 / 0.4);
 }
+
+/*
+ * **선택 상자의 펼친 목록은 바탕을 스스로 고르지 않는다.** 선택 상자가 `bg-transparent`이면 Windows의
+ * Chrome은 목록을 밝은 바탕으로 그리고 글자는 물려받은 옅은 색이라, `color-scheme: dark`가 있어도 목록만
+ * 라이트로 보였다. 항목에 바탕과 글자를 직접 준다.
+ */
+:root[data-theme='dark'] option {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
