@@ -216,6 +216,16 @@ function onKeydown(event: KeyboardEvent): void {
  */
 function onScroll(event: Event): void {
   if (panel.value?.contains(event.target as Node)) return
+  /*
+   * **패널 안에서 입력 중이면 닫지 않고 자리만 다시 잰다** (2026-12-17, 사용자가 태블릿에서
+   * 겪었다). 입력칸에 초점이 가면 화상 키보드가 올라오고, 브라우저가 입력칸을 보이려고
+   * **문서를 스크롤한다** — 그 스크롤이 여기로 와서 학번·이름 칸을 누르자마자 닫혔다.
+   * 학생이 굴린 것이 아니라 브라우저가 굴린 것이므로, 붙은 자리를 따라가면 된다.
+   */
+  if (panel.value?.contains(document.activeElement)) {
+    void place()
+    return
+  }
   close()
 }
 

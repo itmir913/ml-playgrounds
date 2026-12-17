@@ -117,6 +117,31 @@ describe('스크롤과 닫힘', () => {
 
     expect(document.querySelector(PANEL)).toBeNull()
   })
+
+  /**
+   * **패널 안에서 입력 중이면 문서가 굴러도 안 닫힌다** (2026-12-17, 사용자가 태블릿에서
+   * 겪었다). 입력칸에 초점이 가면 화상 키보드가 올라오고 브라우저가 문서를 스크롤한다 —
+   * 학번·이름 칸을 누르자마자 팝오버가 닫혔다.
+   */
+  it('패널 안 입력칸에 초점이 있으면 문서가 굴러도 안 닫힌다', async () => {
+    const wrapper = mount(AppPopover, {
+      attachTo: document.body,
+      slots: {
+        trigger: '<button type="button">열기</button>',
+        default: '<input class="field" type="text" />',
+      },
+    })
+    mounted.push(wrapper)
+    await wrapper.find('button').trigger('click')
+    const input = document.querySelector<HTMLInputElement>(`${PANEL} .field`)
+    expect(input, 'the input should be in the panel').not.toBeNull()
+    input?.focus()
+
+    document.dispatchEvent(new Event('scroll'))
+    await wrapper.vm.$nextTick()
+
+    expect(document.querySelector(PANEL)).not.toBeNull()
+  })
 })
 
 /**
