@@ -14,6 +14,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import StepFact from '@/components/StepFact.vue'
+import { selectionsToTrain } from '@/ml/selection'
 import { trainableRowsOf, trainingClassesOf } from '@/ml/training-source'
 import { useProjectStore } from '@/stores/project'
 
@@ -33,6 +34,13 @@ const photos = computed(() =>
 const categories = computed(() =>
   project.file === null ? undefined : trainingClassesOf(project.file, project.taskType),
 )
+
+/** 학습할 모델 수 — 표와 체크리스트가 쓰는 같은 함수다(`selectionsToTrain`, `TabularTrainContext`). */
+const modelsToTrain = computed(() =>
+  project.file === null
+    ? 0
+    : selectionsToTrain(project.file.document.settings.selectedAlgorithms, project.taskType).length,
+)
 </script>
 
 <template>
@@ -40,4 +48,5 @@ const categories = computed(() =>
   <StepFact v-if="categories !== undefined" :label="t('meta.image.categories')">{{
     t('meta.countUnit', categories)
   }}</StepFact>
+  <StepFact :label="t('meta.algorithmsToTrain')">{{ t('meta.countUnit', modelsToTrain) }}</StepFact>
 </template>

@@ -917,6 +917,7 @@
     "dataType": "データの種類",
     "taskType": "機械学習の種類",
     "algorithms": "追加したモデル",
+    "algorithmsToTrain": "学習するモデルの数",
     "runs": "学習済みモデル",
     "none": "なし",
     "countUnit": "{count}個",

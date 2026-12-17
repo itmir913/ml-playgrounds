@@ -489,6 +489,18 @@ export function trainableSelections<T extends { readonly algorithm: string }>(
 }
 
 /**
+ * 학습할 모델 — **유형을 아직 안 골랐으면 목록 그대로다.** 유형이 없으면 아무것도 안 잠기기
+ * 때문이다(`featuresInUse`와 같은 모양). 체크리스트(`project/facts.ts`의 `algorithmsChosen`)와
+ * 학습 화면의 '학습할 모델 수' 칸이 이 하나를 같이 쓴다 — 둘이 따로 세면 갈린다.
+ */
+export function selectionsToTrain<T extends { readonly algorithm: string }>(
+  selected: readonly T[],
+  taskType: TaskType | undefined,
+): readonly T[] {
+  return taskType === undefined ? selected : trainableSelections(selected, taskType)
+}
+
+/**
  * 학습이 보낸 줄마다의 값(상태·시작 시각)을 **담긴 줄 자리로** 옮긴다.
  *
  * 학습에는 잠긴 줄을 뺀 목록이 간다(`trainableSelections`). 그래서 학습이 보내는 자리는 **그

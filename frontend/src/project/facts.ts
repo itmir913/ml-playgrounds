@@ -12,7 +12,7 @@
 import { MIN_CLASSIFICATION_CATEGORIES } from '@/limits'
 import type { ProjectFile } from '@/project/format'
 import { labeledCategoryCount, readImages } from '@/project/images'
-import { featuresInUse, trainableSelections, usesTarget } from '@/ml/selection'
+import { featuresInUse, selectionsToTrain, usesTarget } from '@/ml/selection'
 import { isPortfolioAnswered } from '@/project/portfolio'
 import { dataSettings, type DataType } from '@/project/schema'
 import { NO_FACTS, type ProjectFacts } from '@/router/steps'
@@ -114,10 +114,7 @@ export function factsOf(file: ProjectFile | null): ProjectFacts {
     // 목록에 남지만 학습이 무시한다 — 그것만 담겼는데 체크하면 [학습하기]는 잠겼는데 체크리스트는
     // 끝냈다고 한다. 유형이 없으면 아무것도 안 잠기므로 목록 그대로다(특성의 `featuresInUse`와 같은 모양).
     algorithmsChosen:
-      (file.document.manifest.taskType === undefined
-        ? settings.selectedAlgorithms
-        : trainableSelections(settings.selectedAlgorithms, file.document.manifest.taskType)
-      ).length > 0,
+      selectionsToTrain(settings.selectedAlgorithms, file.document.manifest.taskType).length > 0,
     trainingDone: experiments.some((experiment) => experiment.runs.length > 0),
     modelReady: experiments.some((experiment) =>
       experiment.runs.some((run) => run.model !== undefined),

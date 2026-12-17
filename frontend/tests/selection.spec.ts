@@ -24,6 +24,7 @@ import {
   modelAxes,
   requiredTargetKind,
   rowUsage,
+  selectionsToTrain,
   stratifyBlock,
   stratifyApplies,
   stratifyBlockFor,
@@ -197,6 +198,20 @@ describe('유형을 바꾸면 뜻을 잃는 모델', () => {
 
   it('등록부에 없는 알고리즘은 남긴다 - 남의 파일에서 온 것이다', () => {
     expect(algorithmsLosingMeaning([{ algorithm: 'xgboost' }], 'regression')).toEqual([])
+  })
+})
+
+describe('학습할 모델 - 학습 화면 칸과 체크리스트가 같이 쓴다', () => {
+  const selected = [{ algorithm: 'decision_tree' }, { algorithm: 'linear_regression' }]
+
+  it('유형에 안 맞는 줄은 세지 않는다', () => {
+    expect(selectionsToTrain(selected, 'regression')).toEqual([{ algorithm: 'linear_regression' }])
+    expect(selectionsToTrain(selected, 'classification')).toEqual([{ algorithm: 'decision_tree' }])
+    expect(selectionsToTrain(selected, 'clustering')).toEqual([])
+  })
+
+  it('유형을 안 골랐으면 목록 그대로다 - 아무것도 안 잠긴다', () => {
+    expect(selectionsToTrain(selected, undefined)).toEqual(selected)
   })
 })
 

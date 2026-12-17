@@ -64,7 +64,10 @@ describe('학습 화면 머리의 범주 수', () => {
   it('군집에서는 범주 줄이 없다 — 클래스를 안 센다', () => {
     const wrapper = header(twoFilledOneEmpty('clustering'))
 
-    expect(wrapper.findAll('dd'), 'only the photo count stands').toHaveLength(1)
+    expect(
+      wrapper.findAll('dt').map((dt) => dt.text()),
+      'photos and models to train stand, no categories',
+    ).toEqual([i18n.global.t('meta.image.photos'), i18n.global.t('meta.algorithmsToTrain')])
     expect(wrapper.text()).not.toContain(i18n.global.t('meta.image.categories'))
   })
 })

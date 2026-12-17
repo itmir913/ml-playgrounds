@@ -917,6 +917,7 @@
     "dataType": "Data type",
     "taskType": "Task type",
     "algorithms": "Added models",
+    "algorithmsToTrain": "Number of models to train",
     "runs": "Trained models",
     "none": "None",
     "countUnit": "{count}",
