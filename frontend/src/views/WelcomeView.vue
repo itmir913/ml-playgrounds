@@ -623,7 +623,8 @@ onMounted(refresh)
     >
       <!--
         **너비와 상관없이 아이콘이다** (소유자 결정 — #52에서는 sm 미만만 아이콘이었다). 글자보다 조용하고,
-        이름은 `aria-label`·`title`이 말한다 — 모양만으로 말하지 않는다. 누르는 자리는 `md` 단추 높이(44px)다.
+        이름은 `aria-label`·`title`이 말한다 — 모양만으로 말하지 않는다. 누르는 자리는 좁은 화면에서 `md` 단추 높이(44px)이고,
+        sm부터는 36px다 — 푸터의 윗줄이 왼쪽 레일의 구분선과 같은 높이에 서는 값이다(글자 링크 시절의 높이).
         아이콘은 등록부(`ACTION_ICONS`)의 것이고, 소스 코드 링크만 공식 GitHub mark다(`components/GitHubMark.ts` —
         출처·라이선스·상표 조건은 그 파일 머리). **`GitHub` 로고는 GitHub로 가는 링크에만 쓴다.**
       -->
@@ -631,7 +632,7 @@ onMounted(refresh)
         :href="privacyHref"
         target="_blank"
         rel="noopener noreferrer"
-        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-9"
         :aria-label="t('legal.privacy')"
         :title="t('legal.privacy')"
       >
@@ -641,7 +642,7 @@ onMounted(refresh)
         :href="NOTICES_PATH"
         target="_blank"
         rel="noopener noreferrer"
-        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-9"
         :aria-label="t('legal.notices')"
         :title="t('legal.notices')"
       >
@@ -656,7 +657,7 @@ onMounted(refresh)
         :href="REPOSITORY_URL"
         target="_blank"
         rel="noopener noreferrer"
-        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong"
+        class="grid min-h-11 min-w-11 place-items-center rounded-control px-3 py-1.5 text-brand transition-colors hover:bg-surface-sunken hover:text-brand-strong sm:min-h-9"
         :aria-label="t('legal.source')"
         :title="t('legal.source')"
       >
