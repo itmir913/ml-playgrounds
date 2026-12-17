@@ -30,6 +30,7 @@ import { useUiLocale } from '@/composables/useUiLocale'
 import { NOTICES_PATH, privacyPath } from '@/legal'
 import { REPOSITORY_URL } from '@/links'
 import { DEMO_DATASETS_URL } from '@/links'
+import { SHORT_URL } from '@/links'
 import { MAX_FILE_NAME_LENGTH } from '@/limits'
 import { newProjectDocument, newProjectSeed } from '@/project/create'
 import type { DataType } from '@/project/schema'
@@ -61,6 +62,8 @@ const format = useFormat()
  */
 const uiLocale = useUiLocale()
 const privacyHref = computed(() => privacyPath(uiLocale.value))
+/** 칠판에 적는 그대로 — 학생이 치지 않는 `https://`는 뗀다. */
+const shortUrlLabel = SHORT_URL.replace(/^https:\/\//, '')
 
 const summaries = ref<ProjectSummary[]>([])
 
@@ -471,6 +474,17 @@ onMounted(refresh)
           {{ t('datasets.demo') }}
           <component :is="ACTION_ICONS.externalLink" :size="18" aria-hidden="true" />
         </a>
+        <!-- 단축 주소는 글자 그대로 보인다 — 칠판에 적고 학생이 직접 치는 주소다 (`links.ts` SHORT_URL). -->
+        <p class="-mt-1 text-ink-soft">
+          {{ t('app.shortLink') }}
+          <a
+            :href="SHORT_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded-control font-mono font-bold text-brand transition-colors hover:text-brand-strong hover:underline"
+            >{{ shortUrlLabel }}</a
+          >
+        </p>
       </section>
       <input ref="openInput" type="file" :accept="MLPX_ACCEPT" class="hidden" @change="openFile" />
 

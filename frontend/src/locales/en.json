@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Machine Learning Playgrounds",
-    "tagline": "Nothing to install — play freely with AI right in your browser. With just your own data, anyone can build a machine learning model and keep the whole process in a single project."
+    "tagline": "Nothing to install — play freely with AI right in your browser. With just your own data, anyone can build a machine learning model and keep the whole process in a single project.",
+    "shortLink": "Short URL:"
   },
   "datasets": {
     "demo": "No data yet? Try a demo dataset"

@@ -30,3 +30,12 @@ export const DEMO_DATASETS_URL =
  * **한 곳**이라, 학교가 직접 띄운 앱에서도 같은 주소를 가리켜야 맞다.
  */
 export const REPOSITORY_URL = 'https://github.com/itmir913/ml-playgrounds'
+
+/**
+ * 수업에서 칠판에 적는 단축 주소. **첫 화면에서 예시 데이터셋 링크 바로 밑에 글자 그대로 선다** —
+ * 학생이 직접 치는 주소라 보이는 글자가 곧 주소다. 보이는 글자는 화면이 이 값에서 `https://`만 떼어 만든다 —
+ * 여기서 내보내는 문자열은 전부 절대 주소다(`links.spec.ts`).
+ *
+ * 자가호스팅에서도 공식 배포를 가리킨다. 자가호스팅에서 이것을 감출지는 그 경로를 만들 때 정한다.
+ */
+export const SHORT_URL = 'https://4edu.cc/ai'
