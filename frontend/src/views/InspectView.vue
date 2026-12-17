@@ -94,6 +94,18 @@ const grading = shallowRef<Job | null>(null)
 /** 고른 것이 서는 자리. **누르면 여기로 굴러온다** (2026-09-18, 사용자). */
 const detailEl = ref<HTMLElement | null>(null)
 
+/**
+ * 고른 실험의 상세가 서는 자리. **실험 기록을 누르면 여기로 굴러온다** — 결과 화면의 `pick`과 같은 모양이다.
+ * 전에는 고르기만 하고 굴러오지 않아서, 상세가 화면 밖이면 눌렀는데 아무 일도 안 일어난 것처럼 보였다.
+ * 도착 지점의 여백은 `scroll-below-shell-in-panel`이다 — 판 안쪽 여백만큼 더 띄워 위 간격이 판 사이 간격과 같다.
+ */
+const experimentEl = ref<HTMLElement | null>(null)
+
+function pickExperiment(id: string): void {
+  selected.value = id
+  void nextTick(() => experimentEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
 const folderInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
@@ -1265,7 +1277,7 @@ function reasonOf(code: string): string {
                   <ExperimentList
                     :experiments="viewing.experiments"
                     :selected="viewing.current?.id ?? null"
-                    @pick="selected = $event"
+                    @pick="pickExperiment"
                   />
                 </AppPanel>
               </aside>
@@ -1276,16 +1288,18 @@ function reasonOf(code: string): string {
           -->
               <div class="flex min-w-0 flex-col gap-5 lg:col-span-2">
                 <AppPanel v-if="viewing.current" class="min-w-0">
-                  <ExperimentDetail
-                    :experiment="viewing.current"
-                    :order="viewing.order.get(viewing.current.id) ?? 0"
-                    :previous="viewing.previous"
-                    :data-type="viewing.file.document.manifest.dataType"
-                    :dataset="viewing.dataset"
-                    :preprocessor="viewing.preprocessor"
-                    :models="viewing.file.models"
-                    :file="viewing.file"
-                  />
+                  <div ref="experimentEl" class="scroll-below-shell-in-panel">
+                    <ExperimentDetail
+                      :experiment="viewing.current"
+                      :order="viewing.order.get(viewing.current.id) ?? 0"
+                      :previous="viewing.previous"
+                      :data-type="viewing.file.document.manifest.dataType"
+                      :dataset="viewing.dataset"
+                      :preprocessor="viewing.preprocessor"
+                      :models="viewing.file.models"
+                      :file="viewing.file"
+                    />
+                  </div>
                 </AppPanel>
                 <!--
                 **빈 상태는 자리를 넉넉히 잡는다** (2026-09-18, 사용자, 포트폴리오 빈 자리와
