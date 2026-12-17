@@ -1083,6 +1083,8 @@ const encodingHelp = computed(() =>
                 side="bottom"
               />
             </h3>
+            <!-- 설명은 제목 바로 아래 — 선택지를 고르기 전에 읽힌다 (redesign-candidates/APPROVED.md 2026-12-17). -->
+            <p class="mt-1 text-ink-faint">{{ t('preprocess.tabular.missingNote') }}</p>
             <div class="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
               <label
                 v-for="strategy in MISSING_STRATEGIES"
@@ -1099,7 +1101,6 @@ const encodingHelp = computed(() =>
                 {{ t(`missingStrategy.${strategy}`) }}
               </label>
             </div>
-            <p class="mt-1 text-ink-faint">{{ t('preprocess.tabular.missingNote') }}</p>
           </div>
 
           <div>
