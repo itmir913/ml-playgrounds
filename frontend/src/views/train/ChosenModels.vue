@@ -332,37 +332,38 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
           것은 안 바뀐다 - 뺄 수 있게 두면 화면이 지금 무엇이 도는지에 대해 거짓말을 하게 된다
           (TrainView의 같은 판단).
         -->
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span class="-my-1 font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
-
-          <span v-if="tone" class="rounded-field px-2 py-0.5 font-bold" :class="tone.badge">
-            {{ t(tone.key) }}
-          </span>
-
-          <AppBadge>{{ t(`runtimes.${row.runtime}`) }}</AppBadge>
-
-          <span
-            v-if="clocks[index] !== null || showsEstimate"
-            class="-my-1 ml-auto flex items-baseline gap-x-3 text-ink-soft"
-          >
-            <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
-              {{ t('train.elapsed', clocks[index]!) }}
-            </span>
-            <span v-if="showsEstimate">{{ estimateText }}</span>
-          </span>
-
-          <AppButton v-if="!props.running" variant="ghost" @click="emit('remove', index)">
-            {{ t('train.removeModel') }}
-          </AppButton>
-        </div>
-
         <!--
-          **잠긴 이유는 줄 안에 선다** (`open-decisions.md` 55). 유형을 바꾸면 줄이 사라지던 자리다 —
-          이제 줄은 남고, 왜 이번 학습에 안 들어가는지와 유형을 되돌리면 다시 들어간다는 것이 여기서 보인다.
+          **시간과 [제거]는 한 묶음으로 오른쪽 끝이다** (코드 소유자 결정). 자리가 있으면 이름 줄 끝에,
+          모자라면 이름·학습할 곳 **아래** 줄로 내려가 거기서 오른쪽에 선다 — 위로 올라가지 않는다.
+          묶음이 아니던 때는 시간이 없는 카드에서 [제거]가 배지 옆에 붙었다.
         -->
-        <p v-for="reason in reasons" :key="reason" class="text-caution">
-          {{ t(`client.${reason}`) }}
-        </p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="-my-1 font-bold">{{ t(`algorithms.${row.algorithm}`) }}</span>
+
+            <span v-if="tone" class="rounded-field px-2 py-0.5 font-bold" :class="tone.badge">
+              {{ t(tone.key) }}
+            </span>
+
+            <AppBadge>{{ t(`runtimes.${row.runtime}`) }}</AppBadge>
+          </span>
+
+          <span class="-my-1 ml-auto flex items-center gap-x-4">
+            <span
+              v-if="clocks[index] !== null || showsEstimate"
+              class="-my-1 flex items-baseline gap-x-3 text-ink-soft"
+            >
+              <span v-if="clocks[index]" class="tabular-nums" aria-live="off">
+                {{ t('train.elapsed', clocks[index]!) }}
+              </span>
+              <span v-if="showsEstimate">{{ estimateText }}</span>
+            </span>
+
+            <AppButton v-if="!props.running" variant="ghost" @click="emit('remove', index)">
+              {{ t('train.removeModel') }}
+            </AppButton>
+          </span>
+        </div>
 
         <!--
           **잠긴 줄의 손잡이는 값을 보이되 고칠 수 없다** (`open-decisions.md` 55, R38-D55 B-3).
@@ -405,6 +406,16 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
             </div>
           </details>
         </div>
+
+        <!--
+          **잠긴 이유는 줄 안에 선다** (`open-decisions.md` 55). 유형을 바꾸면 줄이 사라지던 자리다 —
+          이제 줄은 남고, 왜 이번 학습에 안 들어가는지와 유형을 되돌리면 다시 들어간다는 것이 여기서 보인다.
+          **안내는 카드 맨 아래, 하이퍼파라미터 조정 뒤다** — 이름 줄과 조정 사이에는 아무것도 두지 않는다
+          (코드 소유자 결정, redesign-candidates/APPROVED.md 2026-12-17).
+        -->
+        <p v-for="reason in reasons" :key="reason" class="text-caution">
+          {{ t(`client.${reason}`) }}
+        </p>
       </li>
     </ul>
   </AppPanel>
