@@ -143,7 +143,7 @@ function onBackdrop(event: MouseEvent): void {
   <dialog
     ref="dialog"
     class="dialog-panel m-auto rounded-card border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-slate-900/40"
-    :class="props.fill ? 'dialog-fill' : props.wide ? 'w-full max-w-7xl' : 'w-full max-w-2xl'"
+    :class="props.fill ? 'dialog-fill' : props.wide ? 'max-w-7xl' : 'max-w-2xl'"
     :autofocus="props.focusPanel || undefined"
     @cancel="emit('cancel', $event)"
     @close="emit('close')"
