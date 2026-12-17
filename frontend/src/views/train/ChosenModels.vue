@@ -297,7 +297,13 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
         t('train.modelSummary', props.chosen.length)
       }}</span>
     </div>
-    <p v-if="props.chosen.length === 0" class="text-ink-soft">{{ t('train.noModelChosen') }}</p>
+    <!-- **빈 자리는 점선 상자다** (redesign-candidates/APPROVED.md 2026-12-17, 모델 선택 카드의 빈 자리와 같은 모양). -->
+    <p
+      v-if="props.chosen.length === 0"
+      class="rounded-panel border-2 border-dashed border-line-strong bg-surface px-6 py-12 text-center text-ink-soft break-keep"
+    >
+      {{ t('train.noModelChosen') }}
+    </p>
 
     <ul v-if="props.chosen.length > 0" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <!--

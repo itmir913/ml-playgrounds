@@ -190,12 +190,16 @@ function onTaskType(id: string): void {
 
     <hr class="border-t border-dashed border-line-strong" />
 
-    <!-- 유형을 안 골랐으면 아래 두 축이 통째로 뜻이 없다. 회색 줄만 늘어놓지 않는다. -->
-    <AppEmpty
+    <!--
+      유형을 안 골랐으면 아래 두 축이 통째로 뜻이 없다. 회색 줄만 늘어놓지 않는다.
+      **빈 자리는 점선 상자다** (redesign-candidates/APPROVED.md 2026-12-17, 점검·예측의 빈 자리와 같은 모양).
+    -->
+    <div
       v-if="props.taskType === undefined"
-      :reason="t('train.noTaskTypeReason')"
-      :next="t('train.noTaskTypeNext')"
-    />
+      class="rounded-panel border-2 border-dashed border-line-strong bg-surface"
+    >
+      <AppEmpty :reason="t('train.noTaskTypeReason')" :next="t('train.noTaskTypeNext')" />
+    </div>
 
     <template v-else>
       <AppChoices
