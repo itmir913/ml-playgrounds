@@ -36,7 +36,7 @@ import { useFormat } from '@/composables/useFormat'
 import WizardTask from '@/components/WizardTask.vue'
 import WizardTurn from '@/components/WizardTurn.vue'
 import { stepTasks, type StepId } from '@/router/steps'
-import type { StepWizard } from '@/step-wizard'
+import { wizardTitle, type StepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -54,15 +54,14 @@ const props = defineProps<{
    */
   beside?: boolean
   /**
-   * 이 화면의 마법사 (open-decisions.md 125). 켜져 있으면 카드도 ☑/☐ 줄도 없이 **바닥 줄 하나**다 — 왼쪽 [이전], 가운데
-   * 남은 할 일이나 상태, 오른쪽에 거드는 단추·[다음]·결론의 차례다. 폭마다 자리만 다르고 차례는 같다.
+   * 이 화면의 마법사 (open-decisions.md 125). 켜져 있으면 카드도 ☑/☐ 줄도 없이 **바닥 줄 하나**다 — 왼쪽 [이전]과 거드는
+   * 단추, 가운데 남은 할 일이나 상태, 맨 오른쪽이 **앞으로 가는 단추**다. 칠한 단추는 거기 하나뿐이다 — 먼저 할 결론이 있으면 결론이 그 자리에
+   * 서고(`endIsNext`), 마치면 [다음]이 서며 결론은 그 왼쪽의 보조로 물러난다.
    */
   wizard?: StepWizard
-  /** [다음]을 칠하지 않는다 — 이 스텝에서 먼저 누를 것이 결론 단추다. */
-  quiet?: boolean
   /** [다음] 대신 쓸 이름. */
   nextLabel?: string | undefined
-  /** [다음]이 없다 — 결론 단추가 다음 스텝으로 데려간다(예측의 [예측하기]). */
+  /** [다음]이 없다 — 이 스텝에서 먼저 누를 결론이 그 자리에 선다([학습하기]·[예측하기]·[이 데이터 사용]). */
   endIsNext?: boolean
   /** `end`가 결론이 아니라 거드는 단추다([데이터 교체]). 마법사에서는 `more`와 같은 자리에 선다. */
   endIsTool?: boolean
@@ -97,6 +96,14 @@ const sentenceKey = computed(
 
 /** 마법사 모드의 바닥 줄이 서는가. */
 const guided = computed(() => props.wizard?.step !== undefined)
+/** 결론이 끝나 [다음]이 그 자리에 선 때. 연달아 누른 것을 `WizardTurn`이 흘린다. */
+const ranAt = ref<number>()
+watch(
+  () => props.endIsNext,
+  (now, was) => {
+    if (was && !now) ranAt.value = performance.now()
+  },
+)
 
 /**
  * **폭에 따라 그리는 곳이 갈린다** — 넓으면 카드·줄 안, 좁으면 엄지 바·본문. 경계는 Tailwind의 `lg`다.
@@ -187,7 +194,7 @@ function isOpen(el: HTMLElement): boolean {
   }
 }
 function placeBoxes(): void {
-  // 마법사에서 거드는 `end`는 `more`와 함께 [다음] 앞(좁으면 본문)에 선다.
+  // 마법사에서 거드는 `end`는 `more`와 함께 [이전] 옆(좁으면 본문)에 선다.
   const tool = guided.value && props.endIsTool
   const tools = tool ? [holders.more, holders.end] : [holders.more]
   const last = tool ? [holders.main] : [holders.main, holders.end]
@@ -280,9 +287,12 @@ onBeforeUnmount(() => {
     data-solid
     class="sticky z-20 order-last -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-line bg-surface p-3 shadow-card stick-thumb max-lg:rounded-t-panel sm:-mx-5 sm:-mb-5 lg:px-5"
   >
-    <div class="flex items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions">
+    <div
+      class="mx-auto flex w-full max-w-7xl items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions"
+    >
       <WizardTurn :wizard="wizard" :by="-1" />
       <template v-if="wide">
+        <div :ref="spotRef('wTools')" class="flex shrink-0 items-center gap-3 slot-spot" />
         <div class="min-w-0 grow">
           <div
             v-if="$slots.below"
@@ -292,21 +302,10 @@ onBeforeUnmount(() => {
           />
           <WizardTask v-else :wizard="wizard" />
         </div>
-        <div :ref="spotRef('wTools')" class="flex shrink-0 items-center gap-3 slot-spot" />
+        <div :ref="spotRef('wActions')" class="flex shrink-0 items-center gap-3 slot-spot" />
       </template>
-      <WizardTurn
-        v-if="!endIsNext"
-        :wizard="wizard"
-        :by="1"
-        :quiet="quiet ?? false"
-        :label="nextLabel"
-      />
-      <div
-        v-if="wide"
-        :ref="spotRef('wActions')"
-        class="flex shrink-0 items-center gap-3 slot-spot"
-      />
       <div v-else :ref="spotRef('nActions')" class="contents" />
+      <WizardTurn v-if="!endIsNext" :wizard="wizard" :by="1" :since="ranAt" :label="nextLabel" />
     </div>
     <template v-if="!wide">
       <div
@@ -404,7 +403,7 @@ onBeforeUnmount(() => {
     :ref="spotRef('nMore')"
     data-kind="more-row"
     class="flex flex-wrap items-center gap-3 slot-spot"
-    :class="guided && wizard && wizard.steps.length > 1 ? 'order-1' : ''"
+    :class="guided && wizardTitle !== undefined ? 'order-1' : ''"
   />
 
   <!-- ② 좁은 폭의 엄지 바: 단추 한 줄 + 상태·진행 한 줄. 단추가 없으면 서지 않는다. -->

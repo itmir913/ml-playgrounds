@@ -35,7 +35,6 @@ import StepActionBar from '@/components/StepActionBar.vue'
 import StepFact from '@/components/StepFact.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
-import WizardSteps from '@/components/WizardSteps.vue'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns, toDataset, type ColumnSummary } from '@/data/columns'
 import {
@@ -366,12 +365,12 @@ const wizard = useStepWizard('data', () =>
   -->
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" stage="data" />
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께
@@ -387,7 +386,7 @@ const wizard = useStepWizard('data', () =>
     <StepActionBar
       step="data"
       :wizard="wizard"
-      :quiet="opened !== null"
+      :end-is-next="opened !== null"
       :end-is-tool="opened === null"
     >
       <!-- 단추는 한 사슬이다 — 고르는 중이면 [취소]·[이 데이터 사용], 아니면 [데이터 교체]. 한꺼번에 서지 않는다. -->
@@ -408,8 +407,6 @@ const wizard = useStepWizard('data', () =>
         </AppButton>
       </template>
     </StepActionBar>
-
-    <WizardSteps :wizard="wizard" />
 
     <!-- 한눈 요약 — 파일 이름, 행·열 개수, 문자 인코딩(이전의 머리 맥락). -->
     <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->

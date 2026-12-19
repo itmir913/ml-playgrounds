@@ -2747,3 +2747,11 @@ export const FLOW_HOVER_RELEASE_MS = 140
  * **분류: 상한이 아니다.**
  */
 export const FLOW_HOVER_LINGER_MS = 450
+
+/**
+ * 마법사 모드에서 [학습하기]·[예측하기]가 끝나고 **같은 자리에 [결과 보기]·[다음]이 선 뒤** 누름을 안 받는 시간(ms).
+ * 짧은 학습은 1초 안에 끝나 두 번 누른 것의 둘째가 그 단추에 떨어지고, 학생은 끝난 화면을 못 본 채 넘어간다.
+ *
+ * **분류: 상한이 아니다.**
+ */
+export const WIZARD_NEXT_SETTLE_MS = 600

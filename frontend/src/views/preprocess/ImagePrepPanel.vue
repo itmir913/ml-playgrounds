@@ -50,6 +50,7 @@ import {
   trainedCategories,
 } from '@/project/images'
 import { withSplit } from '@/project/settings'
+import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 
@@ -572,7 +573,9 @@ function onStratify(event: Event): void {
       항목이 되고, 그건 학생에게 아무것도 안 알려 준다.
     -->
     <AppPanel flow>
-      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
+      <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+        {{ t('preprocess.testDataTitle') }}
+      </h2>
       <!--
         **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
         "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다.

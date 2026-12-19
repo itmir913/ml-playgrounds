@@ -263,6 +263,18 @@
  * 셸이 가리지 않는 높이를 화면이 다 채운다 — 내용이 짧아도 엄지 바가 맨 아래에 선다. **`md` 미만에서만 쓴다**:
  * 거기서는 문서가 스크롤해 작업 공간의 높이가 정해지지 않으므로 `min-h-full`이 듣지 않는다.
  */
+/*
+ * 마법사 모드의 화면 (open-decisions.md 125). 아주 넓은 창에서 본문과 바닥 줄의 단추가 같은 폭(`max-w-7xl`)의 가운데에 모인다 —
+ * 양 끝으로 흩어지면 [이전]과 [다음]이 한 줄로 안 읽힌다. 바닥 줄은 바탕이 온 폭이라 안쪽 줄이 스스로 폭을 맞춘다.
+ */
+@utility wizard-page {
+  & > :not([data-kind='wizard-bar'], .wizard-page, dialog) {
+    width: 100%;
+    max-width: var(--container-7xl);
+    margin-inline: auto;
+  }
+}
+
 @utility fill-shell {
   min-height: calc(100dvh - var(--shell-top) - var(--shell-bottom));
 }

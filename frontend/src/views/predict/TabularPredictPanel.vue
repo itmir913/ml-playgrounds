@@ -29,7 +29,6 @@ import AppButton from '@/components/AppButton.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppPanel from '@/components/AppPanel.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
-import WizardSteps from '@/components/WizardSteps.vue'
 import { useWork } from '@/composables/useWork'
 import { isClientError } from '@/errors'
 import { anyLock, refusalFor } from '@/locks'
@@ -268,18 +267,6 @@ const answerable = computed(() =>
       ?.columns.every((column) => (own(values.value, column.name) ?? '').trim() !== ''),
   ),
 )
-
-/**
- * 첫 답 카드가 이미 다 보이는가. **보이면 굴리지 않는다** — 넓은 화면에서 번호 줄이 붙박이 단추 줄 밑으로
- * 들어간다. 카드의 아래 끝을 덮은 것(엄지 바·하단 줄)이 있으면 안 보이는 것이다. 배치는 사람 확인(브라우저).
- */
-function firstAnswerInView(): boolean {
-  const card = answerListEl.value?.querySelector('[data-kind="answer-card"]')
-  if (!card) return false
-  const { left, bottom } = card.getBoundingClientRect()
-  const top = document.elementFromPoint(left + 16, bottom - 4)
-  return top !== null && card.contains(top)
-}
 
 /** run id -> 답. **비어 있으면 아직 안 눌렀다는 뜻이다.** */
 const answers = shallowRef<Map<string, Answer>>(new Map())
@@ -576,14 +563,9 @@ async function run(): Promise<void> {
       }
 
       // 답이 나올 때마다 바로 보여준다 - 화면이 멎지 않았다는 것을 눈으로 알 수 있다.
-      const first = answers.value.size === 0
       answers.value = new Map(next)
       await yieldToScreen()
       if (!alive) return
-      // 마법사는 첫 답이 선 뒤에 본다 — 답이 서면 카드가 길어지고 위에 묶음 줄이 생긴다.
-      if (first && wizard.step === 1 && !firstAnswerInView()) {
-        answerListEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
     }
   } finally {
     job.done()
@@ -595,7 +577,7 @@ async function run(): Promise<void> {
   <!-- 바깥 여백과 머리는 화면이 준다 (`views/PredictView.vue`). 판은 속만 채운다. -->
   <div
     class="flex min-h-0 flex-1 flex-col gap-5"
-    :class="wizard.step === undefined ? 'xl:grid xl:grid-cols-5 xl:content-start' : ''"
+    :class="wizard.step === undefined ? 'xl:grid xl:grid-cols-5 xl:content-start' : 'wizard-page'"
   >
     <!--
       레일이 이미 잠그지만 빈 상태는 여전히 필요하다 — 모델이 예산에서 밀린 파일이나
@@ -652,7 +634,12 @@ async function run(): Promise<void> {
         계산한다. 그래서 오른쪽 끝에 서는 것은 "예측"이 아니라 **이 모드의 결론**이고,
         여기서는 내려받기다.
       -->
-      <StepActionBar v-else :beside="wizard.step === undefined" :wizard="wizard" quiet>
+      <StepActionBar
+        v-else
+        :beside="wizard.step === undefined"
+        :wizard="wizard"
+        :end-is-next="picking !== null || !hasPredictFile"
+      >
         <!--
           **고르는 중에는 바가 그 파일을 든다.** 이때 [파일 선택]을 그대로 두면 바가
           엉뚱한 버튼을 들고 있게 된다 — 눌러야 하는 것은 [이 데이터 사용]이다.
@@ -705,17 +692,24 @@ async function run(): Promise<void> {
             </AppButton>
           </template>
           <template v-else>
-            <AppButton variant="secondary" :lock="batchLock" @click="pickPredictFile">
+            <AppButton
+              :variant="wizard.step === undefined || hasPredictFile ? 'secondary' : 'primary'"
+              :lock="batchLock"
+              @click="pickPredictFile"
+            >
               {{ hasPredictFile ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}
             </AppButton>
-            <AppButton v-if="hasPredictFile" :lock="batchLock" :action="() => batch?.download()">
+            <AppButton
+              v-if="hasPredictFile"
+              :variant="wizard.step === undefined ? 'primary' : 'secondary'"
+              :lock="batchLock"
+              :action="() => batch?.download()"
+            >
               {{ t('predict.tabular.download') }}
             </AppButton>
           </template>
         </template>
       </StepActionBar>
-
-      <WizardSteps :wizard="wizard" />
 
       <!--
         **입력은 양자택일이다 - 한 줄이거나 파일이거나**
@@ -872,7 +866,9 @@ async function run(): Promise<void> {
               사진 수만큼 찍혔다. 무엇을 모델에 넣는지는 화면마다 다르므로 호출부가 말한다.
             -->
               <div class="mb-5 flex flex-col gap-1.5">
-                <h3 class="text-xl leading-tight font-bold">{{ t('predict.answerTitle') }}</h3>
+                <h3 v-if="wizard.step === undefined" class="text-xl leading-tight font-bold">
+                  {{ t('predict.answerTitle') }}
+                </h3>
                 <p class="text-ink-soft">{{ t('predict.tabular.answerLead') }}</p>
               </div>
 

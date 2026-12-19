@@ -213,7 +213,9 @@ function failureDetailOf(run: Run): string | null {
       v-show="props.part !== 'run'"
       class="flex min-w-0 flex-col gap-1.5"
     >
-      <h3 class="font-bold text-ink-soft">{{ t('results.scoreTitle') }}</h3>
+      <h3 v-if="props.part !== 'scores'" class="font-bold text-ink-soft">
+        {{ t('results.scoreTitle') }}
+      </h3>
       <!--
         **안내는 제목 바로 아래다.** 표를 지나 아래에 두면 눌러도 된다는 것을 표를
         다 읽은 뒤에야 알게 된다.

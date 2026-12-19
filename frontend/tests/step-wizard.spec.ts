@@ -33,14 +33,15 @@ import { hashBytes } from '../src/hash'
 import { i18n, setLocale } from '../src/i18n'
 import { DEFAULT_BACKBONE_ID } from '../src/ml/backbones'
 import { readFlag } from '../src/prefs'
+import { WIZARD_NEXT_SETTLE_MS } from '../src/limits'
 import { IMAGE_DATA_DIR, type ProjectFile } from '../src/project/format'
 import { closeStorage } from '../src/project/storage'
 import { STEP_IDS } from '../src/router/steps'
-import { goToWizardStep, setWizard, wizardStepOf, type WizardScreen } from '../src/step-wizard'
+import { goToWizardStep, setWizard, wizardStepOf } from '../src/step-wizard'
 import { useProjectStore } from '../src/stores/project'
 import TabularPanel from '../src/views/data/TabularPanel.vue'
-import ImagePredictPanel from '../src/views/predict/ImagePredictPanel.vue'
-import TabularPredictPanel from '../src/views/predict/TabularPredictPanel.vue'
+import PortfolioView from '../src/views/PortfolioView.vue'
+import PredictView from '../src/views/PredictView.vue'
 import PreprocessView from '../src/views/PreprocessView.vue'
 import ResultsView from '../src/views/ResultsView.vue'
 import TrainView from '../src/views/TrainView.vue'
@@ -51,7 +52,6 @@ import { surveyProject } from './fixtures/prep-kind'
 import { emptyProjectFile } from './fixtures/project'
 import { trainedIrisProject } from './fixtures/trained'
 
-const SCREENS: readonly WizardScreen[] = ['data', 'preprocess', 'train', 'results', 'predict']
 const PREP_STEPS = dataKindFor('tabular')!.prepSteps
 const PREVIEW = 'preprocess.previewTitle'
 const t = (key: string, params: Record<string, unknown> = {}): string => i18n.global.t(key, params)
@@ -96,7 +96,13 @@ async function open(
   await vi.waitFor(
     () =>
       expect(
-        wrapper.findAll(component === PreprocessView ? '[data-kind="panel"]' : 'h2, h3, p').length,
+        wrapper.findAll(
+          component === PreprocessView
+            ? '[data-kind="panel"]'
+            : component === PredictView
+              ? '[data-kind="wizard-bar"], [data-kind="action-row"]'
+              : 'h2, h3, p',
+        ).length,
       ).toBeGreaterThan(0),
     { timeout: 10_000 },
   )
@@ -119,10 +125,10 @@ function titles(wrapper: VueWrapper): string[] {
 }
 const has = (wrapper: VueWrapper, key: string): boolean => titles(wrapper).includes(t(key))
 
-/** 전처리 카드의 제목. */
+/** 전처리의 제목 — 마법사에서는 화면 머리가 세운 스텝 이름부터다. */
 function cards(wrapper: VueWrapper): string[] {
   return wrapper
-    .findAll('[data-kind="panel"] h2')
+    .findAll('h2')
     .filter((one) => one.element.closest('dialog') === null)
     .map((one) => one.text())
 }
@@ -177,7 +183,7 @@ beforeEach(async () => {
   document.elementFromPoint = () => null
   await setLocale('ko')
   setWizard(false)
-  for (const screen of SCREENS) goToWizardStep(screen, null, 0)
+  for (const screen of STEP_IDS) goToWizardStep(screen, null, 0)
 })
 
 afterEach(async () => {
@@ -372,6 +378,9 @@ describe('학습', () => {
     await next(wrapper)
     await press(wrapper, 'train.start')
     await vi.waitFor(() => expect(currentStep(wrapper)).toBe(t('train.chosenTitle')))
+    // 연달아 누르던 자리(맨 끝)에 [멈추기]나 [다음]이 들어서지 않는다.
+    const last = wrapper.findAll('[data-kind="wizard-bar"] button').at(-1)!
+    expect([t('train.start'), t('train.seeResults')]).toContain(last.text())
   })
 
   it('학습을 마치면 [다음]이 [결과 보기]가 되어 결과의 첫 스텝으로 간다', async () => {
@@ -381,6 +390,10 @@ describe('학습', () => {
     goToWizardStep('results', projectId, 2)
     const wrapper = await open(TrainView, file)
     await next(wrapper)
+    // 맨 오른쪽이 앞으로 가는 단추다. 다시 하는 [학습하기]는 그 왼쪽의 보조다.
+    expect(wrapper.findAll('[data-kind="wizard-bar"] button').map((one) => one.text())).toEqual(
+      ['common.prevPage', 'train.start', 'train.seeResults'].map((key) => t(key)),
+    )
     await press(wrapper, 'train.seeResults')
     await settle()
     expect(stage()).toBe('results')
@@ -394,8 +407,7 @@ describe('결과', () => {
     const wrapper = await open(ResultsView, await trainedIrisProject(['knn', 'decision_tree']))
     const at = (): boolean[] =>
       ['results.experimentTitle', 'results.scoreTitle'].map((key) => has(wrapper, key))
-    const detail = (): boolean =>
-      wrapper.find('.scroll-below-shell:not([data-kind="wizard-steps"])').exists()
+    const detail = (): boolean => wrapper.find('.scroll-below-shell').exists()
 
     expect([...at(), detail()]).toEqual([true, false, false])
     const record = wrapper.find<HTMLElement>('details button')
@@ -445,7 +457,7 @@ describe('결과', () => {
 describe('예측', () => {
   it('입력과 답이 하나씩 서고, [예측하기]를 누르면 답으로 간다', async () => {
     setWizard(true)
-    const wrapper = await open(TabularPredictPanel, await trainedIrisProject(['knn']))
+    const wrapper = await open(PredictView, await trainedIrisProject(['knn']))
     const both = (): boolean[] => [
       has(wrapper, 'predict.tabular.inputTitle'),
       has(wrapper, 'predict.answerTitle'),
@@ -461,20 +473,28 @@ describe('예측', () => {
     await press(wrapper, 'predict.run')
     await settle()
     expect(both()).toEqual([false, true])
+    // 두 번 누른 것의 둘째가 같은 자리에 선 [다음]에 떨어진다. 답을 못 본 채 넘어가지 않는다.
+    await next(wrapper)
+    await settle()
+    expect(stage()).toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, WIZARD_NEXT_SETTLE_MS))
+    await next(wrapper)
+    await settle()
+    expect(stage()).toBe('portfolio')
     // 입력 칸이 안 보이면 그 칸을 채우고 비우는 단추도 없다.
     expect(wrapper.text()).not.toContain(t('predict.tabular.clear'))
   })
 
-  it('파일로 예측하면 나누지 않고 이전·다음만 선다', async () => {
+  it('파일로 예측하면 나누지 않고, 파일을 고를 때까지 [다음]이 없다', async () => {
     setWizard(true)
-    const wrapper = await open(TabularPredictPanel, await trainedIrisProject(['knn']))
+    const wrapper = await open(PredictView, await trainedIrisProject(['knn']))
     await wrapper.findAll('input[name="predict-input-mode"]')[1]!.trigger('change')
     await settle()
     expect(wrapper.find('[data-kind="wizard-steps"]').exists()).toBe(false)
     expect(wrapper.findAll('input[name="predict-input-mode"]')).toHaveLength(2)
-    await next(wrapper)
-    await settle()
-    expect(stage()).toBe('portfolio')
+    expect(wrapper.findAll('[data-kind="wizard-bar"] button').map((one) => one.text())).toEqual(
+      ['common.prevPage', 'data.tabular.choose'].map((key) => t(key)),
+    )
   })
 })
 
@@ -502,13 +522,25 @@ describe('스위치', () => {
     expect(readFlag('wizard', true)).toBe(false)
   })
 
-  it('켜면 머리에 모델을 만드는 순서가 서고, 지금 단계가 표시된다', async () => {
+  it('켜면 스텝의 이름이 화면 제목이 되고, 단계의 이름은 작은 줄로 물러난다', async () => {
     const wrapper = await open(PreprocessView, await surveyProject(true))
-    const stages = () => wrapper.find('[data-kind="wizard-stages"]')
-    expect(stages().exists()).toBe(false)
+    const heading = () => wrapper.find('header h2').text()
+    const framed = () => wrapper.find('[data-kind="panel"]').classes().includes('rounded-card')
+    expect([heading(), framed()]).toEqual([t('steps.preprocess.label'), true])
     await switchOf(wrapper).trigger('click')
-    expect(stages().findAll('li:not([aria-hidden])')).toHaveLength(STEP_IDS.length)
-    expect(stages().find('[aria-current="step"]').text()).toBe(t('steps.preprocess.label'))
+    expect([heading(), framed()]).toEqual([t(PREP_STEPS[0]!), false])
+    const header = wrapper.find('header')
+    expect(header.text()).toContain(t('steps.preprocess.label'))
+    expect(header.find('[data-kind="wizard-steps"]').exists()).toBe(true)
+  })
+
+  it('포트폴리오는 순서의 끝이다 — [이전]만 있다', async () => {
+    setWizard(true)
+    const wrapper = await open(PortfolioView, await trainedIrisProject(['knn']))
+    expect(wrapper.findAll('button[data-turn]')).toHaveLength(1)
+    await turnButton(wrapper, 'common.prevPage').trigger('click')
+    await settle()
+    expect(stage()).toBe('predict')
   })
 
   it('사진은 카드를 나누지 않지만 순서는 끊기지 않는다', async () => {
@@ -519,11 +551,11 @@ describe('스위치', () => {
     await turnButton(prep, 'common.prevPage').trigger('click')
     await settle()
     expect(stage()).toBe('data')
-    const predict = await open(ImagePredictPanel, photoProject())
+    const predict = await open(PredictView, photoProject())
     expect(predict.find('[data-kind="wizard-steps"]').exists()).toBe(false)
-    await next(predict)
-    await settle()
-    expect(stage()).toBe('portfolio')
+    // 예측하기 전에는 맨 오른쪽이 [예측하기]다.
+    expect(predict.findAll('[data-kind="wizard-bar"] button').at(-1)!.text()).toBe(t('predict.run'))
+    expect(predict.findAll('button[data-turn]')).toHaveLength(1)
   })
 })
 

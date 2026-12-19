@@ -53,6 +53,7 @@ import {
 } from '@/project/portfolio'
 import type { Portfolio } from '@/project/schema'
 import { growToFit, nearestScrollport, stickyCover } from '@/screen'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import OrphanAnswers from './portfolio/OrphanAnswers.vue'
@@ -427,22 +428,27 @@ function remove(): void {
   const next = withSectionRemoved(portfolio.value, id)
   apply(next, undefined, releasedBytes(next))
 }
+
+/** 마법사 (`open-decisions.md` 125). 글을 쓰는 자리라 나누지 않는다. */
+const wizard = useStepWizard('portfolio', () => ['steps.portfolio.label'])
 </script>
 
 <template>
-  <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
-    <StepHeader
-      :title="t('steps.portfolio.label')"
-      :purpose="t('steps.portfolio.purpose')"
-      stage="portfolio"
-    />
+  <div
+    class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
+  >
+    <StepHeader :title="t('steps.portfolio.label')" :purpose="t('steps.portfolio.purpose')" />
+
+    <!-- 마법사 모드에서는 순서의 끝이다. 시작하기 전에도 되돌아갈 [이전]이 있어야 한다. -->
+    <StepActionBar v-if="!started && wizard.step !== undefined" :wizard="wizard" end-is-next />
 
     <template v-if="started">
       <!--
         **바가 비어 있으면 안 된다** (architecture.md §8.18). 왼쪽은 누를 것(가져오기,
         문항 추가), 오른쪽은 지금 무슨 일이 있는지(담긴 양)와 결론이다.
       -->
-      <StepActionBar>
+      <StepActionBar :wizard="wizard" end-is-next>
         <!--
           **좁은 화면에서는 글자를 접고 그림만 남긴다** (§8.18). 바가 두 줄이 되면 그만큼
           아래 글 칸이 줄어든다 - 읽을 이름은 `label`이 갖는다.

@@ -9,19 +9,12 @@
  * 카드는 전부 서고 바닥 줄의 이전·다음만 선다. 거기서 끊기면 따라가던 순서가 사라진다.
  */
 
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, type ComputedRef } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 
 import { turnPage } from '@/locks'
 import { readFlag, writeFlag } from '@/prefs'
 import { STEP_IDS, stepTasks, type StepId } from '@/router/steps'
 import { useProjectStore } from '@/stores/project'
-
-/** 스텝이 서는 화면. **포트폴리오는 글을 쓰는 자리라 스텝이 없다** — 순서의 끝으로만 선다. */
-export type WizardScreen = Exclude<StepId, 'portfolio'>
-
-export function isWizardScreen(step: StepId): step is WizardScreen {
-  return step !== 'portfolio'
-}
 
 /** **고른 적이 없으면 꺼져 있다** — 폭마다 다르면 같은 교실의 PC와 휴대폰이 다른 화면으로 시작한다. */
 const on = ref(readFlag('wizard', false))
@@ -40,36 +33,27 @@ export function setWizard(next: boolean): void {
  * 프로젝트라 보던 스텝으로 돌아온다.
  */
 const places = ref<
-  Partial<Record<WizardScreen, { readonly projectId: string | null; readonly step: number }>>
+  Partial<Record<StepId, { readonly projectId: string | null; readonly step: number }>>
 >({})
 
-export function wizardStepOf(screen: WizardScreen, projectId: string | null): number {
+export function wizardStepOf(screen: StepId, projectId: string | null): number {
   const place = places.value[screen]
   return place?.projectId === projectId ? place.step : 0
 }
 
-export function goToWizardStep(screen: WizardScreen, projectId: string | null, step: number): void {
+export function goToWizardStep(screen: StepId, projectId: string | null, step: number): void {
   places.value = { ...places.value, [screen]: { projectId, step } }
 }
 
 /** 이웃한 단계에서 들어선다 — 앞으로 가면 첫 스텝, 되돌아가면 마지막 스텝이다. 스텝 수는 그 화면이 떠야 알아 화면이 맞춘다. */
-export function enterWizardStage(screen: WizardScreen, projectId: string | null, by: -1 | 1): void {
+export function enterWizardStage(screen: StepId, projectId: string | null, by: -1 | 1): void {
   const entry = by < 0 ? Infinity : 0
   goToWizardStep(screen, projectId, entry)
 }
 
-/** 지금 떠 있는 화면의 마법사. 화면이 뜰 때 앉고 내려갈 때 비운다. */
-interface Registered {
-  readonly step: ComputedRef<number | undefined>
-}
-const registered = shallowRef<Registered | null>(null)
-
-/** 지금 보이는 스텝. 마법사가 아니면 undefined다. */
-export const shownWizardStep = computed(() => registered.value?.step.value)
-
 /** 화면이 들고 쓰는 것. 부품(`WizardSteps`·`WizardTurn`)이 이것을 그대로 받는다. */
 export interface StepWizard {
-  readonly screen: WizardScreen
+  readonly screen: StepId
   /** 스텝마다의 제목 키. **그 스텝이 보이는 카드의 제목이다.** */
   readonly steps: readonly string[]
   /** 지금 스텝. **없으면 마법사가 아니다** — 화면이 카드를 전부 세운다. */
@@ -80,6 +64,25 @@ export interface StepWizard {
   readonly turn: (by: -1 | 1) => void
 }
 
+/** 지금 떠 있는 화면의 마법사. 화면이 뜰 때 앉고 내려갈 때 비운다. */
+const registered = shallowRef<StepWizard | null>(null)
+
+/** 지금 보이는 마법사. 꺼져 있거나 스텝이 없는 화면이면 undefined다. */
+export const shownWizard = computed(() =>
+  registered.value?.step === undefined ? undefined : registered.value,
+)
+
+/**
+ * 지금 스텝의 제목 키. **있으면 그것이 화면 제목이다** — 머리(`StepHeader`)가 크게 세우고, 판(`AppPanel`)은 테두리와 제
+ * 제목을 내려놓는다. 스텝의 이름이 곧 단계의 이름인 화면(데이터를 올리기 전, 사진)에서는 없다 — 판이 여럿이라 저마다의
+ * 틀과 제목이 있어야 갈린다.
+ */
+export const wizardTitle = computed(() => {
+  const wizard = shownWizard.value
+  const key = wizard?.steps[wizard.step ?? 0]
+  return wizard === undefined || key === `steps.${wizard.screen}.label` ? undefined : key
+})
+
 /** 이 스텝에서 그쪽으로 넘기면 나오는 **단계**. 이 화면 안에서 넘기거나 순서의 끝이면 없다. */
 export function stageBeside(wizard: StepWizard, by: -1 | 1): StepId | undefined {
   const next = (wizard.step ?? 0) + by
@@ -87,7 +90,7 @@ export function stageBeside(wizard: StepWizard, by: -1 | 1): StepId | undefined 
   return STEP_IDS[STEP_IDS.indexOf(wizard.screen) + by]
 }
 
-export function useStepWizard(screen: WizardScreen, titles: () => readonly string[]): StepWizard {
+export function useStepWizard(screen: StepId, titles: () => readonly string[]): StepWizard {
   const project = useProjectStore()
   const steps = computed(titles)
   const step = computed(() =>
@@ -115,12 +118,12 @@ export function useStepWizard(screen: WizardScreen, titles: () => readonly strin
     goToWizardStep(screen, project.projectId, 0)
   }
 
-  const mine: Registered = { step }
+  const mine: StepWizard = reactive({ screen, steps, step, shows, go, turn })
   registered.value = mine
   onBeforeUnmount(() => {
     // 다음 화면이 먼저 앉았을 수 있다. 남의 것을 비우지 않는다.
     if (registered.value === mine) registered.value = null
   })
 
-  return reactive({ screen, steps, step, shows, go, turn })
+  return mine
 }

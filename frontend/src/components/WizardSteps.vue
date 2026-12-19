@@ -4,7 +4,7 @@
  *
  * **이름은 그 스텝이 보이는 카드의 제목 그대로다.** `lg`부터 번호와 이름이 전부 선으로 이어져 서고, 그 아래에서는 나뉜
  * 막대와 지금 스텝의 이름 한 줄이다 — 다섯 이름이 안 들어가는 폭에 번호만 세우면 무엇이 남았는지 안 보인다. 막대는
- * 가늘어도 누르는 높이는 44px다. 단추의 접근 이름은 폭과 무관하게 늘 있다. 스텝이 하나면 안 선다.
+ * 가늘어도 누르는 높이는 44px다. 화면 머리(`StepHeader`)가 세우고, `xl`부터는 제목의 오른쪽이다. 단추의 접근 이름은 폭과 무관하게 늘 있다. 스텝이 하나면 안 선다.
  *
  * **✓를 달지 않는다.** 이 앱에서 그 표시는 끝낸 할 일이고(`StepActionBar`), 본 스텝은 끝낸 스텝이 아니다.
  */
@@ -46,16 +46,16 @@ watch(
     ref="nav"
     data-kind="wizard-steps"
     :aria-label="t(`steps.${wizard.screen}.label`)"
-    class="scroll-below-shell lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-1 lg:shadow-card"
+    class="min-w-0"
   >
-    <!-- 막대 위아래의 누르는 자리는 이웃한 여백과 겹친다 — 안 겹치면 막대가 머리와 이름에서 떨어져 뜬다.
+    <!-- 막대 위아래의 누르는 자리는 이웃한 여백과 겹친다 — 안 겹치면 막대가 제목에서 떨어져 뜬다.
          `relative`라 겹친 자리는 글이 아니라 막대가 받는다. -->
-    <ol class="relative flex gap-1.5 max-lg:-my-3 lg:items-center lg:gap-1">
+    <ol class="relative flex gap-1.5 max-lg:-my-3 lg:items-center lg:gap-2 max-xl:lg:-ml-2">
       <template v-for="(key, index) in wizard.steps" :key="key">
         <li
           v-if="index > 0"
           aria-hidden="true"
-          class="h-0.5 max-w-24 min-w-3 grow rounded-pill max-lg:hidden"
+          class="h-0.5 w-6 min-w-3 rounded-pill max-lg:hidden"
           :class="index <= wizard.step ? 'bg-brand' : 'bg-line-strong'"
         />
         <li class="min-w-0 max-lg:grow max-lg:basis-0">
@@ -63,7 +63,7 @@ watch(
             type="button"
             :aria-current="index === wizard.step ? 'step' : undefined"
             :aria-label="t(key)"
-            class="flex min-h-11 w-full items-center gap-2 rounded-control leading-tight font-bold transition-colors lg:px-3 lg:py-1"
+            class="flex min-h-11 w-full items-center gap-2 rounded-control leading-tight font-bold transition-colors lg:px-2 lg:py-1"
             :class="
               index === wizard.step
                 ? 'text-brand lg:bg-brand-soft'
@@ -95,13 +95,5 @@ watch(
         </li>
       </template>
     </ol>
-    <div class="lg:relative">
-      <p class="flex flex-wrap gap-x-2 leading-tight font-bold lg:sr-only" aria-live="polite">
-        <span class="tabular-nums text-brand">
-          {{ format.count(wizard.step + 1) }} / {{ format.count(wizard.steps.length) }}
-        </span>
-        <span>{{ t(wizard.steps[wizard.step] ?? '') }}</span>
-      </p>
-    </div>
   </nav>
 </template>

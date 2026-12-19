@@ -10,15 +10,16 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import { WIZARD_NEXT_SETTLE_MS } from '@/limits'
 import { lockFor } from '@/locks'
-import { enterWizardStage, isWizardScreen, stageBeside, type StepWizard } from '@/step-wizard'
+import { enterWizardStage, stageBeside, type StepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
   wizard: StepWizard
   by: -1 | 1
-  /** 그 화면의 결론 단추([학습하기]·[예측하기])가 먼저다. 칠한 단추는 한 줄에 하나다. */
-  quiet?: boolean
+  /** 결론([학습하기]·[예측하기])이 끝나 이 단추가 그 자리에 선 때(`performance.now()`). 연달아 누른 것이 여기 떨어진다. */
+  since?: number | undefined
   /** [다음] 대신 쓸 이름. 알림이 그 이름을 부를 때다([결과 보기]). */
   label?: string | undefined
 }>()
@@ -51,25 +52,19 @@ const lock = computed(() => {
 })
 
 function turn(): void {
+  if (props.since !== undefined && performance.now() - props.since < WIZARD_NEXT_SETTLE_MS) return
   const next = stage.value
   if (inside.value || next === undefined) {
     props.wizard.turn(props.by)
     return
   }
-  if (isWizardScreen(next)) {
-    enterWizardStage(next, project.projectId, props.by)
-  }
+  enterWizardStage(next, project.projectId, props.by)
   void router.push({ name: next, params: { projectId: project.projectId } })
 }
 </script>
 
 <template>
-  <AppButton
-    data-turn
-    :variant="by < 0 || quiet ? 'secondary' : 'primary'"
-    :lock="lock"
-    @click="turn"
-  >
+  <AppButton data-turn :variant="by < 0 ? 'secondary' : 'primary'" :lock="lock" @click="turn">
     {{ label ?? (by < 0 ? t('common.prevPage') : t('common.nextPage')) }}
   </AppButton>
 </template>

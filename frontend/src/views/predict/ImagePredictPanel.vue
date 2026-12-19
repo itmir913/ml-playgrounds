@@ -813,6 +813,7 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
   -->
   <div
     class="flex min-h-0 flex-1 flex-col gap-5"
+    :class="wizard.step === undefined ? '' : 'wizard-page'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
@@ -825,7 +826,7 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       **진행 표시가 바 안에 서는 이유**는 짧기 때문이다. 긴 문장은 바를 두 줄로 만든다
       (`StepActionBar` 주석).
     -->
-    <StepActionBar :wizard="wizard" :quiet="answers.size === 0">
+    <StepActionBar :wizard="wizard" :end-is-next="answers.size === 0">
       <!-- 사진 고르기 메뉴와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
       <template #more>
         <!--
@@ -871,7 +872,11 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       </template>
 
       <template #end>
-        <AppButton :lock="busyLock" :action="() => run()">
+        <AppButton
+          :variant="wizard.step !== undefined && answers.size > 0 ? 'secondary' : 'primary'"
+          :lock="busyLock"
+          :action="() => run()"
+        >
           {{ t('predict.run') }}
           <template #pending>{{ t('predict.running') }}</template>
         </AppButton>

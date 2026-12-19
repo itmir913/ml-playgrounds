@@ -22,7 +22,6 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
-import WizardSteps from '@/components/WizardSteps.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
@@ -147,13 +146,11 @@ function reseed(): void {
   <div
     v-if="kind && settings && hasData"
     class="flex flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'wizard-page min-h-full max-md:fill-shell'"
   >
-    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" stage="preprocess" />
+    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
 
     <StepActionBar step="preprocess" :wizard="wizard" />
-
-    <WizardSteps :wizard="wizard" />
 
     <!--
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "열 수"가 박혀

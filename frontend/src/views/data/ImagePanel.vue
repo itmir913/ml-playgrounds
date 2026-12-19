@@ -694,11 +694,12 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
 <template>
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" stage="data" />
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께 쓴다"). 표 경로·학습·예측과
@@ -718,7 +719,7 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
     <StepActionBar
       step="data"
       :wizard="wizard"
-      :quiet="shownBatch !== null"
+      :end-is-next="shownBatch !== null"
       :end-is-tool="!shownBatch"
     >
       <!--

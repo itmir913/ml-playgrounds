@@ -24,7 +24,7 @@ import { SCROLL_TOP_DURATION_MS } from '@/limits'
 import AppStatusBar from '@/components/AppStatusBar.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
 import StepRail from '@/components/StepRail.vue'
-import { shownWizardStep } from '@/step-wizard'
+import { shownWizard } from '@/step-wizard'
 
 /**
  * 레일에서 단계를 옮기면 작업 공간을 맨 위로 되돌린다. 안 그러면 직전 단계에서
@@ -79,23 +79,10 @@ function scrollToTopFast(el: HTMLElement): void {
 
 // 마법사의 스텝도 화면이 통째로 바뀌는 자리라 함께 본다.
 watch(
-  [() => route.name, shownWizardStep],
-  ([name, step], [oldName, oldStep]) => {
+  [() => route.name, () => shownWizard.value?.step],
+  () => {
     const el = scroller()
-    if (!el) return
-    if (name !== oldName || step === undefined || oldStep === undefined) {
-      scrollToTopFast(el)
-      return
-    }
-    /**
-     * **스텝만 바뀌었으면 번호 줄까지만 올린다.** 맨 위로 올리면 작은 휴대폰에서 넘길 때마다 화면 머리와 할 일
-     * 카드를 다시 지나야 카드가 보인다. 번호 줄이 이미 보이면 그대로 둔다. 배치는 사람 확인(브라우저).
-     */
-    const steps = mainEl.value?.querySelector<HTMLElement>('[data-kind="wizard-steps"]')
-    if (!steps) return
-    const top = el === mainEl.value ? el.getBoundingClientRect().top : 0
-    const margin = Number.parseFloat(getComputedStyle(steps).scrollMarginTop) || 0
-    if (steps.getBoundingClientRect().top < top + margin) steps.scrollIntoView({ block: 'start' })
+    if (el) scrollToTopFast(el)
   },
   { flush: 'post' },
 )

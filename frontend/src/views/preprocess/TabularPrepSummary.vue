@@ -25,6 +25,7 @@ import type { RunPlan } from '@/ml/plan'
 import { usesTarget } from '@/ml/selection'
 import { readDataset } from '@/project/dataset'
 import { tabularDataOf } from '@/project/schema'
+import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -110,7 +111,9 @@ const unused = computed(() => {
 
 <template>
   <AppPanel v-if="data" flow>
-    <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.summaryTitle') }}</h2>
+    <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+      {{ t('preprocess.summaryTitle') }}
+    </h2>
 
     <!-- 거부 사유는 두 열 위에 전체 폭으로. 막혀 있으면 아래 숫자는 아직 뜻이 없다. -->
     <p v-if="blocked" class="mt-2 font-bold text-danger">{{ blocked }}</p>

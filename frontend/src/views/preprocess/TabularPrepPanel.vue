@@ -75,6 +75,7 @@ import {
   withSplit,
   withTarget,
 } from '@/project/settings'
+import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ColumnEncodingDialog from './ColumnEncodingDialog.vue'
@@ -755,7 +756,9 @@ const encodingHelp = computed(() =>
   -->
   <div v-if="settings && data && plan" class="flex flex-col gap-5">
     <AppPanel v-if="inStep(0)" flow class="min-w-0">
-      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
+      <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+        {{ t('preprocess.tabular.columnsTitle') }}
+      </h2>
       <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.columnsLead') }}</p>
 
       <div class="mt-3">
@@ -798,7 +801,9 @@ const encodingHelp = computed(() =>
       :class="props.step === undefined ? 'lg:grid-cols-2' : ''"
     >
       <AppPanel v-if="inStep(1)" flow>
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
+        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+          {{ t('preprocess.tabular.sampleTitle') }}
+        </h2>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
@@ -896,7 +901,9 @@ const encodingHelp = computed(() =>
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
       <AppPanel v-if="inStep(2)" flow>
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
+        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+          {{ t('preprocess.testDataTitle') }}
+        </h2>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
           "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다. 이미지 판이 같은 것을
@@ -1083,7 +1090,9 @@ const encodingHelp = computed(() =>
         </div>
       </AppPanel>
       <AppPanel v-if="inStep(3)" flow :class="props.step === undefined ? 'lg:col-span-2' : ''">
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
+        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+          {{ t('preprocess.tabular.cleaningTitle') }}
+        </h2>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
         <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
           {{ t('preprocess.tabular.summaryFitNote') }}

@@ -35,7 +35,8 @@ beforeEach(async () => {
 
 describe('표 예측 xl 배치', () => {
   it('뿌리가 xl에서만 두 칸 두 줄 격자다', () => {
-    const root = /:class="wizard\.step === undefined \? '([^']*)' : ''"/.exec(template)?.[1] ?? ''
+    const root =
+      /:class="wizard\.step === undefined \? '([^']*)' : 'wizard-page'"/.exec(template)?.[1] ?? ''
     const classes = root.split(/\s+/)
     expect(classes).toContain('xl:grid')
     expect(classes).toContain('xl:grid-cols-5')

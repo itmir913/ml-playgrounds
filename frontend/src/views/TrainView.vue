@@ -27,7 +27,6 @@ import AppPopover from '@/components/AppPopover.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
-import WizardSteps from '@/components/WizardSteps.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useTraining } from '@/composables/useTraining'
 import { useWork, type Job } from '@/composables/useWork'
@@ -889,9 +888,9 @@ function leave(): void {
   <div
     v-if="settings"
     class="flex flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'wizard-page min-h-full max-md:fill-shell'"
   >
-    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" stage="train" />
+    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" />
 
     <!--
       **할 일 카드이자 이 단계의 동작 자리다** (§8.13.1). 넓은 폭에서는 카드가 붙고, 좁은 폭에서는 단추가
@@ -901,7 +900,7 @@ function leave(): void {
     <StepActionBar
       step="train"
       :wizard="wizard"
-      :quiet="endShown && !trained"
+      :end-is-next="endShown && !trained"
       :next-label="endShown && trained ? t('train.seeResults') : undefined"
     >
       <!-- [결과 보기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [학습하기]·[취소]·[멈추기]만 선다. -->
@@ -917,14 +916,15 @@ function leave(): void {
           멈출 길이 떠나기뿐이었다. 끊으면 아무것도 안 남으므로 묻지 않는다 — [멈추기]가 묻는 것은
           끝난 모델이 남기 때문이다.
         -->
-        <AppButton v-if="preparingJob" variant="secondary" @click="cancelPreparing">
-          {{ t('common.cancel') }}
-        </AppButton>
         <AppButton v-if="training.running.value" variant="secondary" @click="askStop">
           {{ t('train.stop') }}
         </AppButton>
+        <AppButton v-else-if="preparingJob" variant="secondary" @click="cancelPreparing">
+          {{ t('common.cancel') }}
+        </AppButton>
+        <!-- 마법사에서는 도는 동안에도 제자리에 남는다 — 연달아 누르던 자리에 [멈추기]가 들어서지 않는다. -->
         <AppButton
-          v-else
+          v-if="!training.running.value || wizard.step !== undefined"
           :variant="wizard.step !== undefined && trained ? 'secondary' : 'primary'"
           :lock="trainLock"
           :action="startTraining"
@@ -1019,8 +1019,6 @@ function leave(): void {
       </template>
     </StepActionBar>
 
-    <WizardSteps :wizard="wizard" />
-
     <!--
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
@@ -1061,7 +1059,9 @@ function leave(): void {
     >
       <AppPanel v-show="wizard.shows(0)" class="min-w-0">
         <div>
-          <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
+          <h3 v-if="wizard.step === undefined" class="text-xl leading-tight font-bold">
+            {{ t('train.modelsTitle') }}
+          </h3>
           <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
         </div>
 

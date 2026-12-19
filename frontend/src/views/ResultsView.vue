@@ -20,7 +20,6 @@ import StepActionBar from '@/components/StepActionBar.vue'
 import StepFact from '@/components/StepFact.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
-import WizardSteps from '@/components/WizardSteps.vue'
 import { experimentPreprocessor, type Preprocessor } from '@/ml/preprocess'
 import { doneRuns, experimentOrder } from '@/ml/results'
 import { readFlag, writeFlag } from '@/prefs'
@@ -203,16 +202,11 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
   <!-- `min-h-full`인 이유는 `views/data/TabularPanel.vue`에 적어 두었다. -->
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
   >
-    <StepHeader
-      :title="t('steps.results.label')"
-      :purpose="t('steps.results.purpose')"
-      stage="results"
-    />
+    <StepHeader :title="t('steps.results.label')" :purpose="t('steps.results.purpose')" />
 
     <StepActionBar v-if="wizard.step !== undefined" :wizard="wizard" />
-    <WizardSteps :wizard="wizard" />
 
     <!--
       **숫자 칸은 프로젝트 전체 값 둘이다** (#52, APPROVED.md). 점수 칸은 없다 — 실험마다 지표가 갈린다(분류·군집).
@@ -265,7 +259,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
             class="font-bold text-ink-soft"
             :class="[
               expanded ? '-mt-1' : '-my-1',
-              wizard.step === undefined ? 'cursor-pointer' : 'cursor-default list-none',
+              wizard.step === undefined ? 'cursor-pointer' : 'hidden',
             ]"
             @click="onHistoryHead"
           >
@@ -274,7 +268,11 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
               {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
             </span>
           </summary>
-          <div class="mt-3 max-h-dvh overflow-y-auto lg:stick-fit-list">
+          <div
+            :class="
+              wizard.step === undefined ? 'mt-3 max-h-dvh overflow-y-auto lg:stick-fit-list' : ''
+            "
+          >
             <ExperimentList :experiments="experiments" :selected="selected" @pick="pick" />
           </div>
         </details>

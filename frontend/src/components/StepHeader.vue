@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import WizardStages from '@/components/WizardStages.vue'
-import type { StepId } from '@/router/steps'
-import { wizardOn } from '@/step-wizard'
+import { useI18n } from 'vue-i18n'
+
+import WizardSteps from '@/components/WizardSteps.vue'
+import { useFormat } from '@/composables/useFormat'
+import { STEP_ICONS } from '@/icons'
+import { shownWizard, wizardTitle } from '@/step-wizard'
 
 /**
  * 작업 공간의 머리 (architecture.md §8.9).
@@ -21,34 +24,50 @@ import { wizardOn } from '@/step-wizard'
  *
  * **동작 슬롯을 쓰는 것은 대시보드의 [바로가기] 하나뿐이다** (§8.9). 단계 화면의 머리에는
  * 버튼이 없다 — 동작은 본문에 서고, 자리는 무엇에 걸리는 동작인가가 정한다.
+ *
+ * **마법사 모드의 스텝에서는 스텝의 이름이 화면 제목이다** (`open-decisions.md` 125). 단계의 이름은 그 위 작은 줄로 물러나고
+ * 안내문은 빠진다 — 그 스텝의 설명이 바로 아래에 있다. 오른쪽(좁으면 맨 위)에 번호 줄이 선다.
  */
 defineProps<{
   title: string
   purpose: string
-  /** 이 화면의 단계. 마법사 모드인 동안 오른쪽에 모델을 만드는 순서가 선다 (open-decisions.md 125). */
-  stage?: StepId
   /**
    * 안내 바로 아래의 한 문장. **한 문장은 한 키다**(CLAUDE.md §3) — 안내에 이어 붙이지 않고 따로 받는다. 지금은 점검 화면의
    * CSV 경고 하나다(open-decisions.md 110).
    */
   note?: string
 }>()
+
+const { t } = useI18n()
+const format = useFormat()
 </script>
 
 <template>
-  <!-- 순서가 서면 줄을 나누지 않고 안내문이 접힌다 — 머리가 세 줄이 되면 카드가 그만큼 내려간다. -->
   <header
-    class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2"
-    :class="stage !== undefined && wizardOn() ? 'xl:flex-nowrap' : ''"
+    v-if="shownWizard && wizardTitle"
+    class="flex min-h-14 flex-col gap-2 lg:gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-8"
   >
+    <WizardSteps :wizard="shownWizard" class="xl:order-1" />
+    <div aria-live="polite" class="xl:shrink-0">
+      <p class="flex items-center gap-1.5 leading-tight font-bold text-brand">
+        <component :is="STEP_ICONS[shownWizard.screen]" :size="18" aria-hidden="true" />
+        {{ title }}
+        <span class="ml-auto tabular-nums lg:hidden">
+          {{ format.count((shownWizard.step ?? 0) + 1) }} /
+          {{ format.count(shownWizard.steps.length) }}
+        </span>
+      </p>
+      <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">{{ t(wizardTitle) }}</h2>
+    </div>
+  </header>
+  <header v-else class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
     <div class="min-w-0">
       <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ title }}</h2>
       <p class="mt-0.5 text-base leading-normal text-ink-soft">{{ purpose }}</p>
       <p v-if="note" class="mt-0.5 text-base text-ink-soft">{{ note }}</p>
     </div>
 
-    <div class="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">
-      <WizardStages v-if="stage !== undefined && wizardOn()" :stage="stage" />
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
       <slot name="actions" />
     </div>
   </header>
