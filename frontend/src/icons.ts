@@ -35,6 +35,7 @@ import {
   Info,
   LayoutDashboard,
   Library,
+  ListChecks,
   Lock,
   Moon,
   Pencil,
@@ -146,6 +147,8 @@ export const ACTION_ICONS = {
   limits: Gauge,
   /** 프로젝트 흐름도를 연다 (`architecture.md` §8.22). 가지가 갈라졌다 모이는 그림이다. */
   openFlow: Workflow,
+  /** 화면의 카드를 한 장씩 보인다 (open-decisions.md 125). 좁은 폭에서는 이 그림만 남는다. */
+  wizard: ListChecks,
   /** 흐름도 창의 확대·축소와 전체 보기. 글자 이름은 번역이 갖고 이 그림은 곁들임이다. */
   zoomIn: ZoomIn,
   zoomOut: ZoomOut,

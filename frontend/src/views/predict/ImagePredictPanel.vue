@@ -80,6 +80,7 @@ import {
 } from '@/project/images'
 import { dataSettings } from '@/project/schema'
 import { yieldToScreen } from '@/screen'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import { ACTION_ICONS } from '@/icons'
@@ -800,6 +801,8 @@ const filteredOut = computed(() => models.value.length > 0 && visible.value.leng
 
 /** 아무 사진도 안 그리는 동안에는 쪽 넘기기도 뜻이 없다. */
 const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
+/** 마법사 (`open-decisions.md` 125). 사진과 답을 한 카드에서 함께 본다 — 스텝이 하나다. */
+const wizard = useStepWizard('predict', () => ['steps.predict.label'])
 </script>
 
 <template>
@@ -822,7 +825,7 @@ const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
       **진행 표시가 바 안에 서는 이유**는 짧기 때문이다. 긴 문장은 바를 두 줄로 만든다
       (`StepActionBar` 주석).
     -->
-    <StepActionBar>
+    <StepActionBar :wizard="wizard" :quiet="answers.size === 0">
       <!-- 사진 고르기 메뉴와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
       <template #more>
         <!--

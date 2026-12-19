@@ -29,6 +29,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppPanel from '@/components/AppPanel.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
+import WizardSteps from '@/components/WizardSteps.vue'
 import { useWork } from '@/composables/useWork'
 import { isClientError } from '@/errors'
 import { anyLock, refusalFor } from '@/locks'
@@ -65,6 +66,7 @@ import { yieldToScreen } from '@/screen'
 import type { Experiment } from '@/project/schema'
 import { experimentNames as experimentNamesOf } from '@/ml/results'
 import { own } from '@/records'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import AnswerList from './AnswerList.vue'
@@ -258,6 +260,27 @@ const blank = computed(() =>
   fields.value.filter((field) => (own(values.value, field.name) ?? '').trim() === ''),
 )
 
+/** 보이는 모델 중 자기 칸이 다 찬 것이 있는가. 칸은 모델마다 다르다(`blank`는 그 합집합이다). */
+const answerable = computed(() =>
+  visibleUsable.value.some((entry) =>
+    preprocessors.value
+      .get(entry.experiment.id)
+      ?.columns.every((column) => (own(values.value, column.name) ?? '').trim() !== ''),
+  ),
+)
+
+/**
+ * 첫 답 카드가 이미 다 보이는가. **보이면 굴리지 않는다** — 넓은 화면에서 번호 줄이 붙박이 단추 줄 밑으로
+ * 들어간다. 카드의 아래 끝을 덮은 것(엄지 바·하단 줄)이 있으면 안 보이는 것이다. 배치는 사람 확인(브라우저).
+ */
+function firstAnswerInView(): boolean {
+  const card = answerListEl.value?.querySelector('[data-kind="answer-card"]')
+  if (!card) return false
+  const { left, bottom } = card.getBoundingClientRect()
+  const top = document.elementFromPoint(left + 16, bottom - 4)
+  return top !== null && card.contains(top)
+}
+
 /** run id -> 답. **비어 있으면 아직 안 눌렀다는 뜻이다.** */
 const answers = shallowRef<Map<string, Answer>>(new Map())
 
@@ -394,6 +417,16 @@ const inputStatus = computed<{ text: string; caution: boolean } | null>(() => {
   return null
 })
 
+/**
+ * 마법사 (`open-decisions.md` 125). **값을 직접 넣을 때만 나눈다** — 파일 예측은 표 하나다. [예측하기]를
+ * 누르면 답으로 간다.
+ */
+const wizard = useStepWizard('predict', () =>
+  models.value.length > 0 && inputMode.value === 'value'
+    ? ['predict.tabular.inputTitle', 'predict.answerTitle']
+    : ['steps.predict.label'],
+)
+
 const answerListEl = ref<HTMLElement | null>(null)
 const inputRowEl = ref<HTMLElement | null>(null)
 
@@ -476,8 +509,13 @@ async function run(): Promise<void> {
   }
 
   const job = startPredicting()
+  // 마법사는 답으로 데려가되, 답을 낼 모델이 하나도 없으면 빈 칸이 있는 스텝에 둔다 — 고칠 자리가 거기다.
+  const stay = wizard.step !== undefined && !answerable.value
+  wizard.go(stay ? 0 : 1)
   void nextTick(() => {
-    answerListEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (wizard.step !== undefined && !stay) return
+    const target = stay ? inputRowEl.value : answerListEl.value
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
   try {
     // **첫 모델을 돌리기 전에 한 번 양보한다** (`screen.ts`). 여기서 안 비켜 주면 첫
@@ -538,9 +576,14 @@ async function run(): Promise<void> {
       }
 
       // 답이 나올 때마다 바로 보여준다 - 화면이 멎지 않았다는 것을 눈으로 알 수 있다.
+      const first = answers.value.size === 0
       answers.value = new Map(next)
       await yieldToScreen()
       if (!alive) return
+      // 마법사는 첫 답이 선 뒤에 본다 — 답이 서면 카드가 길어지고 위에 묶음 줄이 생긴다.
+      if (first && wizard.step === 1 && !firstAnswerInView()) {
+        answerListEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
     }
   } finally {
     job.done()
@@ -550,7 +593,10 @@ async function run(): Promise<void> {
 
 <template>
   <!-- 바깥 여백과 머리는 화면이 준다 (`views/PredictView.vue`). 판은 속만 채운다. -->
-  <div class="flex min-h-0 flex-1 flex-col gap-5 xl:grid xl:grid-cols-5 xl:content-start">
+  <div
+    class="flex min-h-0 flex-1 flex-col gap-5"
+    :class="wizard.step === undefined ? 'xl:grid xl:grid-cols-5 xl:content-start' : ''"
+  >
     <!--
       레일이 이미 잠그지만 빈 상태는 여전히 필요하다 — 모델이 예산에서 밀린 파일이나
       남의 파일을 열면 여기 도달할 수 있다.
@@ -564,9 +610,14 @@ async function run(): Promise<void> {
         **누르는 것은 전부 바에 모인다** (architecture.md §8.13.1 "동작 바는 화면들이
         함께 쓴다"). 이미지 경로와 같은 컴포넌트이고 같은 자리다.
       -->
-      <StepActionBar v-if="inputMode === 'value'" beside>
-        <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
-        <template #more>
+      <StepActionBar
+        v-if="inputMode === 'value'"
+        :beside="wizard.step === undefined"
+        :wizard="wizard"
+        :end-is-next="wizard.shows(0)"
+      >
+        <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. 입력 칸이 보일 때만이다. -->
+        <template v-if="wizard.shows(0)" #more>
           <!-- 좁은 폭에서는 짧은 이름표로 — 낭독기는 긴 이름을 읽는다. -->
           <AppButton
             variant="secondary"
@@ -582,7 +633,7 @@ async function run(): Promise<void> {
           </AppButton>
         </template>
 
-        <template #end>
+        <template v-if="wizard.shows(0)" #end>
           <!--
             **빈 칸으로는 잠그지 않는다** (`open-decisions.md` 65 ③). 칸은 모델들이 보는 열의
             합집합이라, 한 모델만 보는 칸이 비어 있어도 나머지 모델은 예측할 수 있다 — 합집합으로
@@ -601,7 +652,7 @@ async function run(): Promise<void> {
         계산한다. 그래서 오른쪽 끝에 서는 것은 "예측"이 아니라 **이 모드의 결론**이고,
         여기서는 내려받기다.
       -->
-      <StepActionBar v-else beside>
+      <StepActionBar v-else :beside="wizard.step === undefined" :wizard="wizard" quiet>
         <!--
           **고르는 중에는 바가 그 파일을 든다.** 이때 [파일 선택]을 그대로 두면 바가
           엉뚱한 버튼을 들고 있게 된다 — 눌러야 하는 것은 [이 데이터 사용]이다.
@@ -664,6 +715,8 @@ async function run(): Promise<void> {
         </template>
       </StepActionBar>
 
+      <WizardSteps :wizard="wizard" />
+
       <!--
         **입력은 양자택일이다 - 한 줄이거나 파일이거나**
         (architecture.md §8.13.1 "입력은 양자택일이다"). `TabularPrepPanel.vue`의 테스트
@@ -675,7 +728,7 @@ async function run(): Promise<void> {
 
         **바 아래, 필터 위다.** 무엇을 넣을지가 먼저이고 어느 모델이 답할지가 그 다음이다.
       -->
-      <AppPanel class="xl:col-span-3 xl:col-start-1 xl:row-start-1">
+      <AppPanel v-if="wizard.shows(0)" class="xl:col-span-3 xl:col-start-1 xl:row-start-1">
         <div class="grid gap-4 md:grid-cols-2">
           <label class="-my-1 flex cursor-pointer items-start gap-2">
             <input
@@ -724,6 +777,7 @@ async function run(): Promise<void> {
         거르개가 화면을 옮겨 다닌다.
       -->
         <PredictFilters
+          v-if="wizard.shows(1)"
           :axes="axes"
           :filter="filter"
           :count="filterCount"
@@ -741,7 +795,10 @@ async function run(): Promise<void> {
         때문이다.** 군집 모델을 걸러 낸 학생에게는 할 말이 없다.
       -->
         <!-- 값 입력 줄은 언제나 있다. 이 화면에는 "답이 설 자리가 없는" 상태가 없다. -->
-        <p v-if="showsClusterNames(visible, true)" class="font-bold text-caution">
+        <p
+          v-if="wizard.shows(1) && showsClusterNames(visible, true)"
+          class="font-bold text-caution"
+        >
           {{ t('predict.clusterAnswerNote') }}
         </p>
 
@@ -749,12 +806,20 @@ async function run(): Promise<void> {
         **필터가 전부 걸러 냈을 때다** (architecture.md §8.13.1). 모델이 없는 것과는
         다른 사유다 - 이유 없이 꺼진 것처럼 보이면 안 되므로 따로 문구를 준다.
       -->
-        <div v-if="visible.length === 0" class="grid min-h-0 flex-1 place-items-center">
+        <div
+          v-if="visible.length === 0 && wizard.shows(1)"
+          class="grid min-h-0 flex-1 place-items-center"
+        >
           <AppEmpty :reason="t('predict.filterEmptyReason')" :next="t('predict.filterEmptyNext')" />
         </div>
 
         <template v-else>
-          <div v-if="inputMode === 'value'" class="flex min-h-96 flex-1 flex-col gap-5 md:flex-row">
+          <!-- 한 칸만 서는 마법사에는 두 칸을 맞추는 최소 높이가 필요 없다 — 내용보다 긴 스크롤이 생긴다. -->
+          <div
+            v-if="inputMode === 'value'"
+            class="flex flex-col gap-5 md:flex-row"
+            :class="wizard.step === undefined ? 'min-h-96 flex-1' : ''"
+          >
             <!--
             **붙박이다** (architecture.md §8.13.1 "왼쪽은 붙박이다"). 오른쪽 답 목록은
             실험이 쌓일수록 길어지는데 왼쪽 입력은 짧다 — 붙박이가 아니면 답을 보려고
@@ -769,8 +834,14 @@ async function run(): Promise<void> {
             되는 순간 그만큼 어긋나 바가 이 칸의 머리를 덮는다.
           -->
             <div
+              v-if="wizard.shows(0)"
               ref="inputRowEl"
-              class="min-w-0 flex-1 self-start under-step-bar md:sticky md:max-w-lg md:stick-under-step-bar xl:stick-task-card"
+              class="min-w-0 flex-1 under-step-bar"
+              :class="
+                wizard.step === undefined
+                  ? 'self-start md:sticky md:max-w-lg md:stick-under-step-bar xl:stick-task-card'
+                  : ''
+              "
             >
               <InputRow
                 :fields="fields"
@@ -790,7 +861,11 @@ async function run(): Promise<void> {
             **붙박이 열과 같은 이름을 쓴다** — 둘 다 "바 아래 첫 자리"를 가리키므로
             같은 값에서 나온다(§8.13.1 "왼쪽은 붙박이다").
           -->
-            <div ref="answerListEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto under-step-bar">
+            <div
+              v-if="wizard.shows(1)"
+              ref="answerListEl"
+              class="min-h-0 min-w-0 flex-1 overflow-y-auto under-step-bar"
+            >
               <!--
               **머리글은 목록 밖이다** (open-decisions.md "머리글은 목록 밖에 선다").
               여기서는 목록이 정확히 하나라 한 번씩만 뜨지만, 사진 예측에서는 같은 셋이

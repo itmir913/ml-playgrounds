@@ -431,7 +431,11 @@ function remove(): void {
 
 <template>
   <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.portfolio.label')" :purpose="t('steps.portfolio.purpose')" />
+    <StepHeader
+      :title="t('steps.portfolio.label')"
+      :purpose="t('steps.portfolio.purpose')"
+      stage="portfolio"
+    />
 
     <template v-if="started">
       <!--

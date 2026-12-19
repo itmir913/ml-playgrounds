@@ -98,6 +98,6 @@ describe('대시보드의 겉', () => {
   it('동작 바는 카드 없는 값을 못 준다 — current가 있으면 모두 마침이 아니고 ☑ 줄은 안 선다', () => {
     const bar = source('components/StepActionBar.vue')
     expect(bar).toContain('props.current === undefined &&')
-    expect(bar).toMatch(/<ul\s+v-if="tasks.length > 0"/)
+    expect(bar).toMatch(/<ul\s+v-if="tasks.length > 0 && !guided"/)
   })
 })

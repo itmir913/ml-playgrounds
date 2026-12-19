@@ -28,7 +28,7 @@ describe('학습 화면의 겉', () => {
   it('머리에 맥락 슬롯을 채우지 않고, 숫자 칸은 동작 바 뒤에 선다', () => {
     expect(train).not.toContain('#context')
     const bar = train.indexOf('</StepActionBar>')
-    const facts = train.indexOf('<StepFacts>')
+    const facts = train.indexOf('<StepFacts ')
     expect(bar).toBeGreaterThan(-1)
     expect(facts, 'StepFacts after the action bar').toBeGreaterThan(bar)
     expect(train.slice(facts, train.indexOf('</StepFacts>'))).toContain('kind.trainContext')
@@ -57,7 +57,7 @@ describe('학습 화면의 겉', () => {
     const more = /<template[^>]*#more[^>]*>([\s\S]*?)<\/template>/.exec(train)?.[1] ?? ''
     expect(more).toContain('train.seeResults')
     const end =
-      /<template #end>([\s\S]*?)(?:<template\s+v-if="[^"]*"\s*#below|<template #below>)/.exec(
+      /<template[^>]*#end>([\s\S]*?)(?:<template\s+v-if="[^"]*"\s*#below|<template #below>)/.exec(
         train,
       )?.[1] ?? ''
     expect(end).not.toContain('train.seeResults')

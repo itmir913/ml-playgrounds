@@ -49,8 +49,14 @@ interface Instance {
   readonly parent: Instance | null
 }
 
+interface DrawnNode {
+  readonly type?: unknown
+  readonly ctx?: { readonly type?: Named } | null
+  readonly component?: { readonly subTree?: DrawnNode } | null
+}
+
 interface VueElement extends Element {
-  readonly __vnode?: { readonly type?: unknown; readonly ctx?: { readonly type?: Named } | null }
+  readonly __vnode?: DrawnNode
   readonly __vueParentComponent?: Instance | null
 }
 
@@ -95,8 +101,15 @@ function ownerOf(element: Element): { readonly type: Named | undefined } | undef
     if (vnode === undefined) continue
     // **요소가 부품의 뿌리면 Vue가 그 부품의 가상 노드를 달기도 한다**(고정 자식을 되짚을 때) — 그때
     // 요소를 그린 것은 그 부품 자신이다. 잰 것: 사진 판의 `AppButton` 뿌리가 `<AppButton>` 노드를 달았다.
-    if (typeof vnode.type === 'object' && vnode.type !== null) return { type: vnode.type as Named }
-    return { type: vnode.ctx?.type ?? undefined }
+    // 뿌리가 다시 부품이면 **끝까지 내려간다** — 요소를 그린 것은 맨 안쪽이다(`WizardTurn`의 뿌리가 `AppButton`이다).
+    let drawn = vnode
+    while (typeof drawn.type === 'object' && drawn.component?.subTree !== undefined) {
+      const inner = drawn.component.subTree
+      if (typeof inner.type !== 'object' || inner.type === null) break
+      drawn = inner
+    }
+    if (typeof drawn.type === 'object' && drawn.type !== null) return { type: drawn.type as Named }
+    return { type: drawn.ctx?.type ?? undefined }
   }
   return undefined
 }

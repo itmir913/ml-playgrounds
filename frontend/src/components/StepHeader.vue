@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import WizardStages from '@/components/WizardStages.vue'
+import type { StepId } from '@/router/steps'
+import { wizardOn } from '@/step-wizard'
+
 /**
  * 작업 공간의 머리 (architecture.md §8.9).
  *
@@ -21,6 +25,8 @@
 defineProps<{
   title: string
   purpose: string
+  /** 이 화면의 단계. 마법사 모드인 동안 오른쪽에 모델을 만드는 순서가 선다 (open-decisions.md 125). */
+  stage?: StepId
   /**
    * 안내 바로 아래의 한 문장. **한 문장은 한 키다**(CLAUDE.md §3) — 안내에 이어 붙이지 않고 따로 받는다. 지금은 점검 화면의
    * CSV 경고 하나다(open-decisions.md 110).
@@ -30,14 +36,19 @@ defineProps<{
 </script>
 
 <template>
-  <header class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+  <!-- 순서가 서면 줄을 나누지 않고 안내문이 접힌다 — 머리가 세 줄이 되면 카드가 그만큼 내려간다. -->
+  <header
+    class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2"
+    :class="stage !== undefined && wizardOn() ? 'xl:flex-nowrap' : ''"
+  >
     <div class="min-w-0">
       <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ title }}</h2>
       <p class="mt-0.5 text-base leading-normal text-ink-soft">{{ purpose }}</p>
       <p v-if="note" class="mt-0.5 text-base text-ink-soft">{{ note }}</p>
     </div>
 
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+    <div class="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">
+      <WizardStages v-if="stage !== undefined && wizardOn()" :stage="stage" />
       <slot name="actions" />
     </div>
   </header>

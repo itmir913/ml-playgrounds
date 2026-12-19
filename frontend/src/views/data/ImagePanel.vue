@@ -67,6 +67,7 @@ import {
   testCountByCategory,
 } from '@/project/images'
 import { dataSettings } from '@/project/schema'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore, type ProjectRevision } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ImageGrid from './ImageGrid.vue'
@@ -686,6 +687,8 @@ async function commitRemoveCategory(): Promise<void> {
   retagPending(name, IMAGE_UNLABELED)
   removingCategory.value = null
 }
+/** 마법사 (`open-decisions.md` 125). 범주 칸은 함께 보며 사진을 옮기는 자리라 나누지 않는다 — 스텝이 하나다. */
+const wizard = useStepWizard('data', () => ['steps.data.label'])
 </script>
 
 <template>
@@ -695,7 +698,7 @@ async function commitRemoveCategory(): Promise<void> {
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" stage="data" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께 쓴다"). 표 경로·학습·예측과
@@ -712,7 +715,12 @@ async function commitRemoveCategory(): Promise<void> {
 
       **아무것도 없을 때는 단추가 안 선다** (카드만 선다). 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
     -->
-    <StepActionBar step="data">
+    <StepActionBar
+      step="data"
+      :wizard="wizard"
+      :quiet="shownBatch !== null"
+      :end-is-tool="!shownBatch"
+    >
       <!--
         **단추는 한 사슬이다.** 읽은 묶음이 서 있으면 [취소]·[이 사진 사용]이고, 아니면 [범주 만들기]·[사진 추가]다
         — 둘이 한꺼번에 서지 않는다. main의 바깥 조건(`pending || entries || categories`)과 `shownBatch`를 한 사슬로 합쳤다.
@@ -731,7 +739,10 @@ async function commitRemoveCategory(): Promise<void> {
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
         </template>
         <template v-else-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
-          <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
+          <AppButton
+            :variant="wizard.step === undefined ? 'primary' : 'secondary'"
+            @click="naming = { mode: 'create', from: '', value: '' }"
+          >
             {{ t('data.image.newCategory') }}
           </AppButton>
           <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->

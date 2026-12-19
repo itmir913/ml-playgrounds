@@ -1,0 +1,75 @@
+<script setup lang="ts">
+/**
+ * 마법사의 이전·다음 (`open-decisions.md` 125). `StepActionBar`가 바닥 줄의 양쪽에 세운다.
+ *
+ * **화면의 끝에서 멈추지 않고 다음 단계의 첫 스텝으로 이어진다** — 학생은 [다음]만 따라가면 데이터에서 예측까지 간다.
+ * 이전은 앞 단계의 마지막 스텝이다. 넘을 단계가 잠겼으면 레일과 같은 판정으로 잠긴다(`@/locks`의 `step`).
+ */
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+
+import AppButton from '@/components/AppButton.vue'
+import { lockFor } from '@/locks'
+import { enterWizardStage, isWizardScreen, stageBeside, type StepWizard } from '@/step-wizard'
+import { useProjectStore } from '@/stores/project'
+
+const props = defineProps<{
+  wizard: StepWizard
+  by: -1 | 1
+  /** 그 화면의 결론 단추([학습하기]·[예측하기])가 먼저다. 칠한 단추는 한 줄에 하나다. */
+  quiet?: boolean
+  /** [다음] 대신 쓸 이름. 알림이 그 이름을 부를 때다([결과 보기]). */
+  label?: string | undefined
+}>()
+
+const { t } = useI18n()
+const router = useRouter()
+const project = useProjectStore()
+
+/** 넘어갈 단계. 이 화면 안에서 넘기면 없다. */
+const stage = computed(() => stageBeside(props.wizard, props.by))
+const inside = computed(() => {
+  const next = (props.wizard.step ?? 0) + props.by
+  return next >= 0 && next < props.wizard.steps.length
+})
+
+const lock = computed(() => {
+  if (stage.value !== undefined) {
+    return lockFor('step', {
+      step: stage.value,
+      projectOpen: project.projectId !== null,
+      facts: project.facts,
+      taskType: project.taskType,
+      dataType: project.dataType,
+    })
+  }
+  const page = props.wizard.step ?? 0
+  return props.by < 0
+    ? lockFor('pageFirst', { page })
+    : lockFor('pageLast', { page, pages: props.wizard.steps.length })
+})
+
+function turn(): void {
+  const next = stage.value
+  if (inside.value || next === undefined) {
+    props.wizard.turn(props.by)
+    return
+  }
+  if (isWizardScreen(next)) {
+    enterWizardStage(next, project.projectId, props.by)
+  }
+  void router.push({ name: next, params: { projectId: project.projectId } })
+}
+</script>
+
+<template>
+  <AppButton
+    data-turn
+    :variant="by < 0 || quiet ? 'secondary' : 'primary'"
+    :lock="lock"
+    @click="turn"
+  >
+    {{ label ?? (by < 0 ? t('common.prevPage') : t('common.nextPage')) }}
+  </AppButton>
+</template>

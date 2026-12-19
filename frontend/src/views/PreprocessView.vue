@@ -22,11 +22,13 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
+import WizardSteps from '@/components/WizardSteps.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useFormat } from '@/composables/useFormat'
 import { dataKindFor, stepTextKey } from '@/data/kinds'
+import { useStepWizard } from '@/step-wizard'
 import { newRandomState } from '@/project/create'
 import { dataSettings, type ProjectDocument } from '@/project/schema'
 import { withRandomState, withSplit } from '@/project/settings'
@@ -73,6 +75,11 @@ const hasData = computed(() => {
   if (!file) return false
   return dataSettings(file.document.manifest.dataType, file.document.settings).dataset !== undefined
 })
+
+/** 마법사 (`open-decisions.md` 125). 스텝은 등록부가 주고, 하나뿐인 종류(사진)는 나누지 않는다. */
+const wizard = useStepWizard('preprocess', () =>
+  hasData.value ? (kind.value?.prepSteps ?? []) : [],
+)
 
 function apply(next: ProjectDocument): void {
   const file = project.file
@@ -137,16 +144,22 @@ function reseed(): void {
 </script>
 
 <template>
-  <div v-if="kind && settings && hasData" class="flex flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
+  <div
+    v-if="kind && settings && hasData"
+    class="flex flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
+  >
+    <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" stage="preprocess" />
 
-    <StepActionBar step="preprocess" />
+    <StepActionBar step="preprocess" :wizard="wizard" />
+
+    <WizardSteps :wizard="wizard" />
 
     <!--
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "열 수"가 박혀
       있었는데 이미지에는 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
-    <StepFacts>
+    <StepFacts v-if="wizard.step === undefined || wizard.steps.length === 1">
       <component :is="kind.prepContext" v-if="kind" />
     </StepFacts>
 
@@ -158,7 +171,11 @@ function reseed(): void {
       **슬롯으로 내려가는 것은 "얼마나 나눌 것인가"뿐이다** (§9.1.1) — 비율·층화·씨앗은
       `settings.split`이라 모든 종류에 공통이고, "무엇을 어디서 받나"는 종류마다 다르다.
     -->
-    <component :is="kind.prepPanel" v-if="kind">
+    <component
+      :is="kind.prepPanel"
+      v-if="kind"
+      v-bind="wizard.step === undefined || wizard.steps.length === 1 ? {} : { step: wizard.step }"
+    >
       <!-- 나눌 비율. 판이 층화 위에 놓는다 (architecture.md 9.1.2). -->
       <template #split-ratio>
         <div>

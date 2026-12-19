@@ -33,7 +33,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch }
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '@/composables/useFormat'
+import WizardTask from '@/components/WizardTask.vue'
+import WizardTurn from '@/components/WizardTurn.vue'
 import { stepTasks, type StepId } from '@/router/steps'
+import type { StepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -50,6 +53,19 @@ const props = defineProps<{
    * 굴러도 붙는다(헤드리스 Chrome으로 잰 동작). 부모가 그 격자를 깔아 줄 때만 준다. `xl` 미만은 그대로다.
    */
   beside?: boolean
+  /**
+   * 이 화면의 마법사 (open-decisions.md 125). 켜져 있으면 카드도 ☑/☐ 줄도 없이 **바닥 줄 하나**다 — 왼쪽 [이전], 가운데
+   * 남은 할 일이나 상태, 오른쪽에 거드는 단추·[다음]·결론의 차례다. 폭마다 자리만 다르고 차례는 같다.
+   */
+  wizard?: StepWizard
+  /** [다음]을 칠하지 않는다 — 이 스텝에서 먼저 누를 것이 결론 단추다. */
+  quiet?: boolean
+  /** [다음] 대신 쓸 이름. */
+  nextLabel?: string | undefined
+  /** [다음]이 없다 — 결론 단추가 다음 스텝으로 데려간다(예측의 [예측하기]). */
+  endIsNext?: boolean
+  /** `end`가 결론이 아니라 거드는 단추다([데이터 교체]). 마법사에서는 `more`와 같은 자리에 선다. */
+  endIsTool?: boolean
 }>()
 
 const { t } = useI18n()
@@ -79,6 +95,9 @@ const sentenceKey = computed(
   () => props.current?.labelKey ?? tasks.value[firstOpen.value]?.labelKey ?? '',
 )
 
+/** 마법사 모드의 바닥 줄이 서는가. */
+const guided = computed(() => props.wizard?.step !== undefined)
+
 /**
  * **폭에 따라 그리는 곳이 갈린다** — 넓으면 카드·줄 안, 좁으면 엄지 바·본문. 경계는 Tailwind의 `lg`다.
  * `matchMedia`가 없는 환경(jsdom)은 넓은 쪽으로 본다.
@@ -96,9 +115,13 @@ const wide = ref(query?.matches ?? true)
  * 서고 나면 `place()`가 그 상자를 지금 폭의 자리로 옮긴다. 옮기는 것은 상자째라 안의 컴포넌트는
  * 그대로다. `Teleport`의 선택자 대상은 문서에 붙어 있어야 해서 쓰지 않는다(떼어 낸 채 띄우는 화면 검사가 많다).
  */
-const spots: Record<'wBelow' | 'wActions' | 'nMore' | 'nActions' | 'nBelow', HTMLElement | null> = {
+const spots: Record<
+  'wBelow' | 'wActions' | 'wTools' | 'nMore' | 'nActions' | 'nBelow',
+  HTMLElement | null
+> = {
   wBelow: null,
   wActions: null,
+  wTools: null,
   nMore: null,
   nActions: null,
   nBelow: null,
@@ -164,13 +187,18 @@ function isOpen(el: HTMLElement): boolean {
   }
 }
 function placeBoxes(): void {
+  // 마법사에서 거드는 `end`는 `more`와 함께 [다음] 앞(좁으면 본문)에 선다.
+  const tool = guided.value && props.endIsTool
+  const tools = tool ? [holders.more, holders.end] : [holders.more]
+  const last = tool ? [holders.main] : [holders.main, holders.end]
   if (wide.value) {
     fill(spots.wBelow, [holders.below])
-    fill(spots.wActions, [holders.more, holders.main, holders.end])
+    fill(spots.wTools, tools)
+    fill(spots.wActions, guided.value ? last : [...tools, ...last])
   } else {
     fill(spots.nBelow, [holders.below])
-    fill(spots.nMore, [holders.more])
-    fill(spots.nActions, [holders.main, holders.end])
+    fill(spots.nMore, tools)
+    fill(spots.nActions, last)
   }
 }
 function syncWide(): void {
@@ -195,7 +223,7 @@ let observer: ResizeObserver | null = null
 
 /** 위에서 덮는 높이 — 붙는 자리의 위 간격까지다. 좁은 폭의 카드는 안 붙으므로 0이다. */
 function coveredAbove(): number {
-  const el = wide.value ? topEl.value : null
+  const el = wide.value && !guided.value ? topEl.value : null
   if (!el || el.offsetHeight === 0) return 0
   const offset = Number.parseFloat(getComputedStyle(el).top)
   return el.offsetHeight + (Number.isFinite(offset) ? offset : 0)
@@ -231,9 +259,9 @@ onMounted(() => {
 // 갈래가 바뀌거나 슬롯이 생기고 사라진 뒤에 상자를 제자리로 보낸다.
 onUpdated(place)
 // 폭이 바뀌거나 카드가 생기고 사라지면 붙는 상자가 다른 요소가 된다.
-watch([wide, hasCard], () => void nextTick(observe))
+watch([wide, hasCard, guided], () => void nextTick(observe))
 // 자리 갈래가 바뀌기 전에 포커스·열린 팝오버를 적는다.
-watch([wide, hasCard], () => (carried = remember()), { flush: 'pre' })
+watch([wide, hasCard, guided], () => (carried = remember()), { flush: 'pre' })
 onBeforeUnmount(() => {
   query?.removeEventListener('change', syncWide)
   observer?.disconnect()
@@ -244,9 +272,56 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- ⓪ 마법사 모드의 바닥 줄 — 본문 폭을 다 쓰고 비치지 않아, 굴려도 내용을 반쯤 가리지 않는다. -->
+  <div
+    v-if="wizard && guided"
+    ref="bottomEl"
+    data-kind="wizard-bar"
+    data-solid
+    class="sticky z-20 order-last -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-line bg-surface p-3 shadow-card stick-thumb max-lg:rounded-t-panel sm:-mx-5 sm:-mb-5 lg:px-5"
+  >
+    <div class="flex items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions">
+      <WizardTurn :wizard="wizard" :by="-1" />
+      <template v-if="wide">
+        <div class="min-w-0 grow">
+          <div
+            v-if="$slots.below"
+            :ref="spotRef('wBelow')"
+            data-bar-below
+            class="below-trim slot-spot"
+          />
+          <WizardTask v-else :wizard="wizard" />
+        </div>
+        <div :ref="spotRef('wTools')" class="flex shrink-0 items-center gap-3 slot-spot" />
+      </template>
+      <WizardTurn
+        v-if="!endIsNext"
+        :wizard="wizard"
+        :by="1"
+        :quiet="quiet ?? false"
+        :label="nextLabel"
+      />
+      <div
+        v-if="wide"
+        :ref="spotRef('wActions')"
+        class="flex shrink-0 items-center gap-3 slot-spot"
+      />
+      <div v-else :ref="spotRef('nActions')" class="contents" />
+    </div>
+    <template v-if="!wide">
+      <div
+        v-if="$slots.below"
+        :ref="spotRef('nBelow')"
+        data-bar-below
+        class="below-trim min-w-0 slot-spot"
+      />
+      <WizardTask v-else :wizard="wizard" />
+    </template>
+  </div>
+
   <!-- ① 할 일 카드 — 넓은 폭에서는 붙는다. 잠김 이유·진행은 단추 왼쪽 같은 줄이다. -->
   <section
-    v-if="hasCard"
+    v-else-if="hasCard"
     ref="topEl"
     data-kind="task-card"
     data-solid
@@ -285,7 +360,9 @@ onBeforeUnmount(() => {
     </template>
   </section>
 
-  <!-- 카드가 없는 화면의 넓은 폭: 단추 줄이 셸 아래에 붙는다. -->
+  <!--
+    카드가 없는 화면의 넓은 폭: 단추 줄이 셸 아래에 붙는다.
+  -->
   <div
     v-else-if="wide"
     :ref="actionRowRef"
@@ -306,7 +383,7 @@ onBeforeUnmount(() => {
 
   <!-- 할 일 전부: ☑/☐로 끝낸 일과 남은 일을 가른다. -->
   <ul
-    v-if="tasks.length > 0"
+    v-if="tasks.length > 0 && !guided"
     :aria-label="t('tasks.title')"
     class="flex flex-wrap gap-x-5 gap-y-1.5 px-1"
   >
@@ -321,17 +398,18 @@ onBeforeUnmount(() => {
     </li>
   </ul>
 
-  <!-- 좁은 폭: `more`는 본문에 선다. -->
+  <!-- 좁은 폭: `more`는 본문에 선다. 마법사에서는 그 스텝의 카드 아래다 — 번호 줄과 카드를 갈라놓지 않는다. -->
   <div
-    v-if="!wide && $slots.more"
+    v-if="!wide && ($slots.more || (guided && endIsTool))"
     :ref="spotRef('nMore')"
     data-kind="more-row"
     class="flex flex-wrap items-center gap-3 slot-spot"
+    :class="guided && wizard && wizard.steps.length > 1 ? 'order-1' : ''"
   />
 
   <!-- ② 좁은 폭의 엄지 바: 단추 한 줄 + 상태·진행 한 줄. 단추가 없으면 서지 않는다. -->
   <div
-    v-if="!wide"
+    v-if="!wide && !guided"
     ref="bottomEl"
     data-kind="thumb-bar"
     data-solid

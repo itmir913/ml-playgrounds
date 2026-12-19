@@ -134,17 +134,23 @@ const unused = computed(() => {
           군집화에서는 아무 일도 안 하므로, 적으면 안 쓰는 값을 설정으로 읽게 된다.
         -->
         <div v-if="showsTarget" class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.roleTarget') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.roleTarget') }}
+          </dt>
           <dd class="truncate">{{ data.target ?? t('meta.none') }}</dd>
         </div>
 
         <div v-if="facts" class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryFeatures') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryFeatures') }}
+          </dt>
           <dd class="tabular-nums">{{ features(facts.preprocessor.columns.length) }}</dd>
         </div>
 
         <div v-if="expanded !== null" class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryEncoded') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryEncoded') }}
+          </dt>
           <dd class="tabular-nums">{{ features(expanded) }}</dd>
         </div>
 
@@ -165,20 +171,28 @@ const unused = computed(() => {
           무엇이 켜져 있는지 모르는 채로 사유만 보는 것이 더 나쁘다.
         -->
         <div class="mt-2 flex justify-between gap-4 border-t border-line pt-2">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryMissing') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryMissing') }}
+          </dt>
           <dd>{{ t(`missingStrategy.${data.preprocessing.missing}`) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryScaling') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryScaling') }}
+          </dt>
           <dd>{{ t(`scalingMethod.${data.preprocessing.scaling}`) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryEncoding') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryEncoding') }}
+          </dt>
           <dd>{{ t(`categoricalEncoding.${data.preprocessing.categoricalEncoding}`) }}</dd>
         </div>
         <!-- 열마다 덮어쓴 것이 있으면 공통값만 말해서는 안 된다 (open-decisions.md 116). 몇 열인지만 말한다. -->
         <div v-if="overrideCount > 0" class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.columnOverrides') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.columnOverrides') }}
+          </dt>
           <dd>{{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}</dd>
         </div>
 
@@ -194,19 +208,25 @@ const unused = computed(() => {
         class="flex flex-col gap-1.5 border-t border-dashed border-line-strong pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-4"
       >
         <div class="flex justify-between gap-4">
-          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryTotal') }}</dt>
+          <dt class="font-bold wrap-anywhere text-ink-soft">
+            {{ t('preprocess.tabular.summaryTotal') }}
+          </dt>
           <!-- **계획이 못 서도 전체 행 수는 안다.** 정본을 읽은 것이 곧 그 숫자다. -->
           <dd class="tabular-nums">{{ rows(dataset?.rows.length ?? 0) }}</dd>
         </div>
 
         <template v-if="facts">
           <div class="flex justify-between gap-4">
-            <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryUsable') }}</dt>
+            <dt class="font-bold wrap-anywhere text-ink-soft">
+              {{ t('preprocess.tabular.summaryUsable') }}
+            </dt>
             <dd class="tabular-nums">{{ rows(facts.usable.length) }}</dd>
           </div>
 
           <div v-if="unused !== null" class="flex justify-between gap-4">
-            <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summarySampled') }}</dt>
+            <dt class="font-bold wrap-anywhere text-ink-soft">
+              {{ t('preprocess.tabular.summarySampled') }}
+            </dt>
             <dd class="tabular-nums">{{ rows(facts.sampled.length) }}</dd>
           </div>
 
@@ -220,11 +240,13 @@ const unused = computed(() => {
 
           <template v-else>
             <div class="mt-2 flex justify-between gap-4 border-t border-line pt-2">
-              <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt>
+              <dt class="font-bold wrap-anywhere text-ink-soft">
+                {{ t('preprocess.tabular.summaryTrain') }}
+              </dt>
               <dd class="tabular-nums">{{ rows(facts.split.trainIndices.length) }}</dd>
             </div>
             <div class="flex justify-between gap-4">
-              <dt class="font-bold text-ink-soft">
+              <dt class="font-bold wrap-anywhere text-ink-soft">
                 {{
                   facts.testFromProvided
                     ? t('preprocess.tabular.summaryTestFile')

@@ -680,7 +680,8 @@
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "prevPage": "Previous",
-    "nextPage": "Next"
+    "nextPage": "Next",
+    "wizard": "Wizard mode"
   },
   "language": {
     "en": "English",

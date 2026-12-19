@@ -680,7 +680,8 @@
     "selectAll": "すべて選択",
     "clearAll": "すべて解除",
     "prevPage": "前へ",
-    "nextPage": "次へ"
+    "nextPage": "次へ",
+    "wizard": "ウィザードモード"
   },
   "language": {
     "en": "English",

@@ -27,6 +27,7 @@ import AppPopover from '@/components/AppPopover.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
+import WizardSteps from '@/components/WizardSteps.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useTraining } from '@/composables/useTraining'
 import { useWork, type Job } from '@/composables/useWork'
@@ -79,6 +80,7 @@ import {
   withSelectedAlgorithms,
   withTaskType,
 } from '@/project/settings'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ChosenModels from './train/ChosenModels.vue'
@@ -540,6 +542,21 @@ onBeforeUnmount(() => {
 const working = computed(() => training.running.value || preparing.value !== null || starting.value)
 
 /**
+ * 마법사 (`open-decisions.md` 125). **학습이 시작되면 추가한 모델로 간다** — 도는 동안 그 목록이 상태판이다(§8.17).
+ * 카드는 감추기만 한다(`v-show`): 내리면 고르던 모델과 펼쳐 둔 하이퍼파라미터가 처음으로 돌아간다.
+ */
+const wizard = useStepWizard('train', () => ['train.modelsTitle', 'train.chosenTitle'])
+watch(working, (now) => {
+  if (now) wizard.go(1)
+})
+/** [학습하기]·[멈추기]가 서는가. 도는 동안에는 어느 스텝에서든 멈출 수 있어야 한다. */
+const endShown = computed(() => wizard.shows(1) || working.value)
+/** 못 누르는 이유. [학습하기]가 없는 스텝에서는 이유가 아니라 남은 할 일이 선다(`WizardTask`). */
+const blockLine = computed(() => (endShown.value ? trainBlockKey.value : null))
+/** 학습을 마쳤는가. 마친 뒤에 칠하는 것은 [학습하기]가 아니라 결과로 가는 [다음]이다. */
+const trained = computed(() => project.facts.trainingDone && !working.value)
+
+/**
  * 모델 축을 멈추는 잠금. **`working`과 같은 창이다** — 학습과 준비는 둘 다 [학습하기]의 작업
  * (`startingLock`) 안에서만 돈다(`startTraining`이 잡고 `finally`가 놓는다). 축이 받는 값은 작업
  * 상태에서 온 잠금뿐이다(결정문 65 ③).
@@ -869,21 +886,32 @@ function leave(): void {
 </script>
 
 <template>
-  <div v-if="settings" class="flex flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" />
+  <div
+    v-if="settings"
+    class="flex flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
+  >
+    <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" stage="train" />
 
     <!--
       **할 일 카드이자 이 단계의 동작 자리다** (§8.13.1). 넓은 폭에서는 카드가 붙고, 좁은 폭에서는 단추가
       엄지 바에 선다(`open-decisions.md` 59). 상태와 진행은 `below` 한 자리다 — 잠김 이유, 진행 문장, 게이지.
     -->
-    <StepActionBar step="train">
+    <!-- 마치면 [다음]의 이름이 [결과 보기]다 — 완료 알림이 부르는 이름이다. -->
+    <StepActionBar
+      step="train"
+      :wizard="wizard"
+      :quiet="endShown && !trained"
+      :next-label="endShown && trained ? t('train.seeResults') : undefined"
+    >
       <!-- [결과 보기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [학습하기]·[취소]·[멈추기]만 선다. -->
-      <template v-if="hasResults && !training.running.value" #more>
+      <template v-if="hasResults && !training.running.value && wizard.step === undefined" #more>
         <AppButton variant="secondary" @click="goResults">
           {{ t('train.seeResults') }}
         </AppButton>
       </template>
-      <template #end>
+      <!-- 마법사에서는 추가한 모델 스텝의 결론이다. 고르는 스텝에서 할 일은 [다음]이다. -->
+      <template v-if="endShown" #end>
         <!--
           **준비 중에는 [취소]다** (architecture.md §8.10.4, 코드 소유자 결정 11). 백본을 받는 동안
           멈출 길이 떠나기뿐이었다. 끊으면 아무것도 안 남으므로 묻지 않는다 — [멈추기]가 묻는 것은
@@ -895,14 +923,19 @@ function leave(): void {
         <AppButton v-if="training.running.value" variant="secondary" @click="askStop">
           {{ t('train.stop') }}
         </AppButton>
-        <AppButton v-else :lock="trainLock" :action="startTraining">
+        <AppButton
+          v-else
+          :variant="wizard.step !== undefined && trained ? 'secondary' : 'primary'"
+          :lock="trainLock"
+          :action="startTraining"
+        >
           {{ t('train.start') }}
         </AppButton>
       </template>
 
       <!-- 말할 것이 있을 때만 선다 — 늘 서면 빈 칸이 자리를 잡는다(`empty:hidden`이 안 먹는다). -->
       <template
-        v-if="preparing || training.running.value || trainBlockKey || failure || lastRun"
+        v-if="preparing || training.running.value || blockLine || failure || lastRun"
         #below
       >
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -916,8 +949,8 @@ function leave(): void {
             {{ progressText }}
           </p>
           <!-- 이유 없이 꺼진 버튼은 학생에게 고장으로 보인다. -->
-          <p v-else-if="trainBlockKey" class="min-w-0 text-ink-soft">
-            {{ t(trainBlockKey) }}
+          <p v-else-if="blockLine" class="min-w-0 text-ink-soft">
+            {{ t(blockLine) }}
           </p>
 
           <!--
@@ -986,11 +1019,14 @@ function leave(): void {
       </template>
     </StepActionBar>
 
+    <WizardSteps :wizard="wizard" />
+
     <!--
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
-    <StepFacts>
+    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
+    <StepFacts v-if="wizard.shows(0)" :class="wizard.step === undefined ? '' : 'order-1'">
       <component :is="kind.trainContext" v-if="kind" />
     </StepFacts>
 
@@ -1019,8 +1055,11 @@ function leave(): void {
       **넓으면 고르는 카드와 담은 카드가 나란히 선다** (코드 소유자 결정, redesign-candidates/APPROVED.md
       2026-12-17). 위아래로만 쌓으면 넓은 화면의 옆자리가 빈다. 담은 카드 안의 두 열은 그대로다.
     -->
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-      <AppPanel class="min-w-0">
+    <div
+      class="grid grid-cols-1 items-start gap-5"
+      :class="wizard.step === undefined ? 'xl:grid-cols-2' : ''"
+    >
+      <AppPanel v-show="wizard.shows(0)" class="min-w-0">
         <div>
           <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
           <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
@@ -1040,9 +1079,19 @@ function leave(): void {
             @add="addModel"
           />
         </AppLockZone>
+
+        <!-- 추가한 모델이 다른 스텝에 있다. [추가]를 누른 자리 바로 아래에서 담긴 것이 보여야 한다. -->
+        <p
+          v-if="wizard.step !== undefined && chosen.length > 0"
+          role="status"
+          class="text-right font-bold text-positive"
+        >
+          {{ t('train.modelSummary', chosen.length) }}
+        </p>
       </AppPanel>
 
       <ChosenModels
+        v-show="wizard.shows(1)"
         :chosen="chosen"
         :values="settings.hyperparameters"
         :locks="chosenLocks"

@@ -35,6 +35,7 @@ import StepActionBar from '@/components/StepActionBar.vue'
 import StepFact from '@/components/StepFact.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
+import WizardSteps from '@/components/WizardSteps.vue'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns, toDataset, type ColumnSummary } from '@/data/columns'
 import {
@@ -54,6 +55,7 @@ import { TABLE_PREVIEW_ROW_COUNT } from '@/limits'
 import { lockFor, turnPage } from '@/locks'
 import { applyDataset, needsReplaceConfirm, readDataset, replaceLosses } from '@/project/dataset'
 import { readFileBytes } from '@/project/download'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 
@@ -346,6 +348,13 @@ const charting = ref<string | null>(null)
  * 씨앗이 둘이면 같은 프로젝트가 화면마다 다른 표본을 그린다 (`ml/sample.ts`와 같은 규칙).
  */
 const chartSeed = computed(() => project.file?.document.settings.split.randomState ?? 0)
+
+/** 마법사 (`open-decisions.md` 125). **확정한 데이터만 나눈다** — 고르는 중에는 파일 확인 판과 표를 함께 본다. */
+const wizard = useStepWizard('data', () =>
+  shown.value && !shown.value.draft
+    ? ['data.tabular.inspector', 'data.tabular.previewTitle']
+    : ['steps.data.label'],
+)
 </script>
 
 <template>
@@ -357,11 +366,12 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
   -->
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
   >
-    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" />
+    <StepHeader :title="t('steps.data.label')" :purpose="t(dataPurpose)" stage="data" />
 
     <!--
       **할 일 카드이자 동작 자리다** (§8.13.1 "동작 바는 화면들이 함께
@@ -374,7 +384,12 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
       **고르는 중에는 바가 그 파일을 든다** (예측 화면의 파일 모드와 같다). 확정 전의
       조작 줄을 따로 두면 눌러야 할 [이 데이터 사용]이 바 밖에 있게 된다.
     -->
-    <StepActionBar step="data">
+    <StepActionBar
+      step="data"
+      :wizard="wizard"
+      :quiet="opened !== null"
+      :end-is-tool="opened === null"
+    >
       <!-- 단추는 한 사슬이다 — 고르는 중이면 [취소]·[이 데이터 사용], 아니면 [데이터 교체]. 한꺼번에 서지 않는다. -->
       <template #end>
         <template v-if="opened">
@@ -394,8 +409,11 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
       </template>
     </StepActionBar>
 
+    <WizardSteps :wizard="wizard" />
+
     <!-- 한눈 요약 — 파일 이름, 행·열 개수, 문자 인코딩(이전의 머리 맥락). -->
-    <StepFacts v-if="saved">
+    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
+    <StepFacts v-if="saved && wizard.shows(0)" :class="wizard.step === undefined ? '' : 'order-1'">
       <StepFact
         :label="t('data.tabular.fileName')"
         :title="
@@ -479,9 +497,10 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         쟀다(`docs/rule-coverage.md`).
       -->
       <AppPanel
-        v-if="shown"
+        v-if="shown && wizard.shows(0)"
         :title="t('data.tabular.inspector')"
-        class="min-w-0 3xl:order-last 3xl:min-h-0 3xl:w-160 3xl:shrink-0"
+        class="min-w-0 3xl:min-h-0"
+        :class="wizard.step === undefined ? '3xl:order-last 3xl:w-160 3xl:shrink-0' : '3xl:flex-1'"
       >
         <div class="flex flex-col 3xl:min-h-0 3xl:flex-1">
           <ColumnInspector
@@ -501,7 +520,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
         과녁을 카드 안에 넣으면 떨어뜨릴 자리가 그만큼 줄어든다.
       -->
       <AppPanel
-        v-if="shown"
+        v-if="shown && wizard.shows(1)"
         :title="t('data.tabular.previewTitle')"
         class="min-w-0 3xl:min-h-0 3xl:flex-1"
       >
@@ -559,7 +578,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
 
       <!-- **과녁은 스스로 높이를 갖는다.** `3xl` 미만에서는 늘려 줄 부모가 없다. -->
       <div
-        v-else
+        v-if="!shown"
         class="grid min-h-64 place-items-center rounded-card border-2 border-dashed transition-colors 3xl:min-h-0 3xl:flex-1"
         :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
       >
@@ -575,7 +594,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
       **자른 경우에만 말한다.** 한 번에 다 보이는 표에 범위를 적으면 할 말이 없는 문장이다.
       어느 문장인지는 `previewCaption`이 고른다 — 확정 전과 뒤가 다른 말이다.
     -->
-    <p v-if="previewCaption" class="shrink-0 text-base text-ink-faint">
+    <p v-if="previewCaption && wizard.shows(1)" class="shrink-0 text-base text-ink-faint">
       {{ t(previewCaption.key, previewCaption.params, previewCaption.plural) }}
     </p>
 

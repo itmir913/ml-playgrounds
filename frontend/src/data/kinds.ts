@@ -67,6 +67,11 @@ export interface DataKind {
    */
   readonly prepContext: Component
   /**
+   * 전처리 마법사의 스텝마다의 제목 키 (`open-decisions.md` 125). **스텝 하나가 `prepPanel`의 카드 하나이고, 제목도
+   * 그 카드의 것이다.** 하나뿐이면 번호 줄 없이 이전·다음만 선다.
+   */
+  readonly prepSteps: readonly string[]
+  /**
    * 학습 화면 **머리**의 문맥. `prepContext`와 같은 사정이다 — 거기 있던 "타깃"과
    * "특성 n개"는 표에만 있는 말이고, 이미지에는 타깃 열이 없다.
    */
@@ -271,6 +276,13 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/TabularPanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepContext.vue')),
+    prepSteps: [
+      'preprocess.tabular.columnsTitle',
+      'preprocess.tabular.sampleTitle',
+      'preprocess.testDataTitle',
+      'preprocess.tabular.cleaningTitle',
+      'preprocess.summaryTitle',
+    ],
     trainContext: defineAsyncComponent(() => import('@/views/train/TabularTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/TabularPredictPanel.vue')),
     // **표도 자기 문장을 선언한다.** 이걸 비워 두고 `steps.*`에 표의 문장을 두었더니
@@ -295,6 +307,7 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/ImagePanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepContext.vue')),
+    prepSteps: ['preprocess.testDataTitle'],
     trainContext: defineAsyncComponent(() => import('@/views/train/ImageTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/ImagePredictPanel.vue')),
     stepText: {

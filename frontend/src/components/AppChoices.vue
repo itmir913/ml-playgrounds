@@ -188,7 +188,7 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
         v-for="cell in cells"
         :key="cell.item.id"
         type="button"
-        class="min-w-0 rounded-control border px-3 py-2 text-center font-bold break-keep transition-colors"
+        class="min-w-0 rounded-control border px-3 py-2 text-center font-bold wrap-anywhere break-keep transition-colors"
         :class="[stateOf(cell.item), props.row ? 'whitespace-nowrap' : '']"
         :aria-pressed="props.selected === cell.item.id"
         :aria-disabled="isLocked(cell.item.lock)"

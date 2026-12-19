@@ -16,15 +16,18 @@ import AppButton from '@/components/AppButton.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppEmpty from '@/components/AppEmpty.vue'
 import AppPanel from '@/components/AppPanel.vue'
+import StepActionBar from '@/components/StepActionBar.vue'
 import StepFact from '@/components/StepFact.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
+import WizardSteps from '@/components/WizardSteps.vue'
 import { experimentPreprocessor, type Preprocessor } from '@/ml/preprocess'
-import { experimentOrder } from '@/ml/results'
+import { doneRuns, experimentOrder } from '@/ml/results'
 import { readFlag, writeFlag } from '@/prefs'
 import { removeExperiment } from '@/project/attach'
 import { readDataset } from '@/project/dataset'
 import { runCountOf } from '@/project/facts'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ExperimentDetail from './results/ExperimentDetail.vue'
@@ -68,6 +71,10 @@ const detailEl = ref<HTMLElement | null>(null)
 
 function pick(id: string): void {
   selected.value = id
+  if (wizard.step !== undefined) {
+    wizard.go(1)
+    return
+  }
   // 고른 실험이 그려진 뒤라야 그 높이로 스크롤한다.
   void nextTick(() => {
     detailEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -78,6 +85,29 @@ const index = computed(() =>
   experiments.value.findIndex((experiment) => experiment.id === selected.value),
 )
 const current = computed(() => experiments.value[index.value])
+
+/**
+ * 마법사 (`open-decisions.md` 125). 실험을 누르면 점수로, 점수 표의 모델을 누르면 그 모델로 간다. 점수가 나온 모델이
+ * 없는 실험에는 마지막 스텝이 없다. 상세는 감추기만 한다(`v-show`) — 내리면 고른 모델이 첫 줄로 돌아간다.
+ */
+const wizard = useStepWizard('results', () => {
+  if (!current.value) return []
+  const first = ['results.experimentTitle', 'results.scoreTitle']
+  return doneRuns(current.value).length > 0 ? [...first, 'results.model'] : first
+})
+/** 상세에 무엇을 세울까. 마법사가 아니면 전부다. */
+const detailPart = computed(() =>
+  wizard.step === undefined ? undefined : wizard.step === 2 ? 'run' : 'scores',
+)
+/** 실험 기록이 펼쳐져 있는가. **마법사에서는 늘 펼쳐져 있다** — 그 스텝의 카드가 이것 하나라 접으면 빈 화면이다. */
+const expanded = computed(() => historyOpen.value || wizard.step !== undefined)
+
+/** 마법사에서는 머리글을 눌러도 안 접힌다. 접히면 끈 뒤의 원래 화면이 접힌 채 두 칸으로 선다. */
+function onHistoryHead(event: Event): void {
+  if (wizard.step !== undefined) event.preventDefault()
+}
+/** 기록이 왼쪽 칸에 펼쳐져 있는가. 마법사에서는 한 장씩이라 칸을 나누지 않는다. */
+const beside = computed(() => historyOpen.value && wizard.step === undefined)
 /** 번호는 목록·상세·예측 판이 같아야 한다 (ml/results.ts의 experimentOrder). */
 const order = computed(() => experimentOrder(experiments.value))
 const previous = computed(() => (index.value > 0 ? experiments.value[index.value - 1] : undefined))
@@ -116,6 +146,8 @@ const historyOpen = ref(readFlag('resultsHistoryOpen', true))
  * 것만 남기면 되고, `:open`을 되돌릴 일은 없다.
  */
 function onHistoryToggle(event: Event): void {
+  // 마법사에서는 늘 펴고 시작한다. 그 펼침이 원래 화면의 설정을 덮지 않게 한다.
+  if (wizard.step !== undefined) return
   const next = (event.target as HTMLDetailsElement).open
   if (next === historyOpen.value) return
   historyOpen.value = next
@@ -169,14 +201,28 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
 
 <template>
   <!-- `min-h-full`인 이유는 `views/data/TabularPanel.vue`에 적어 두었다. -->
-  <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
-    <StepHeader :title="t('steps.results.label')" :purpose="t('steps.results.purpose')" />
+  <div
+    class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
+  >
+    <StepHeader
+      :title="t('steps.results.label')"
+      :purpose="t('steps.results.purpose')"
+      stage="results"
+    />
+
+    <StepActionBar v-if="wizard.step !== undefined" :wizard="wizard" />
+    <WizardSteps :wizard="wizard" />
 
     <!--
       **숫자 칸은 프로젝트 전체 값 둘이다** (#52, APPROVED.md). 점수 칸은 없다 — 실험마다 지표가 갈린다(분류·군집).
-      이 단계에는 할 일 카드도 동작 바도 없다(main처럼 누를 단추가 없다).
+      이 단계에는 할 일 카드도 동작 바도 없다(main처럼 누를 단추가 없다) — 마법사의 이전·다음만 예외다.
     -->
-    <StepFacts v-if="experiments.length > 0">
+    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
+    <StepFacts
+      v-if="experiments.length > 0 && wizard.shows(0)"
+      :class="wizard.step === undefined ? '' : 'order-1'"
+    >
       <StepFact :label="t('results.experiment')">
         {{ t('results.experimentCount', experiments.length) }}
       </StepFact>
@@ -202,22 +248,29 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
     <div
       v-else
       class="flex flex-col gap-5"
-      :class="historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''"
+      :class="beside ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''"
     >
       <!-- 펼친 실험 기록은 넓은 폭에서 붙는다(위 간격은 할 일 카드와 같다). 접으면 붙지 않는다(소유자 실측 결정). -->
-      <AppPanel :class="historyOpen ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''">
-        <details :open="historyOpen" @toggle="onHistoryToggle">
+      <AppPanel
+        v-show="wizard.shows(0)"
+        :class="beside ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''"
+      >
+        <details :open="expanded" @toggle="onHistoryToggle">
           <!--
             **접혔을 때 무엇을 보고 있는지를 이 줄이 말한다** (8.13.3). 접었다는 표시만 남기면 좁은 화면에서 상세만
             남고, 그것이 몇 번째 실험의 것인지 확인할 길이 화면에서 사라진다. 펼쳐져 있으면 아래 목록이 이미
             말하므로 붙이지 않는다.
           -->
           <summary
-            class="cursor-pointer font-bold text-ink-soft"
-            :class="historyOpen ? '-mt-1' : '-my-1'"
+            class="font-bold text-ink-soft"
+            :class="[
+              expanded ? '-mt-1' : '-my-1',
+              wizard.step === undefined ? 'cursor-pointer' : 'cursor-default list-none',
+            ]"
+            @click="onHistoryHead"
           >
             {{ t('results.experimentTitle') }}
-            <span v-if="!historyOpen && current" class="ml-1 text-ink">
+            <span v-if="!expanded && current" class="ml-1 text-ink">
               {{ t('results.experimentName', { index: order.get(current.id) ?? 0 }) }}
             </span>
           </summary>
@@ -227,7 +280,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
         </details>
       </AppPanel>
 
-      <AppPanel class="min-w-0" :class="historyOpen ? 'lg:col-span-2' : ''">
+      <AppPanel v-show="wizard.shows(1, 2)" class="min-w-0" :class="beside ? 'lg:col-span-2' : ''">
         <!-- 스크롤 도착 지점에 여백을 남긴다 (ExperimentDetail.vue 주석). -->
         <div ref="detailEl" class="scroll-below-shell-in-panel">
           <ExperimentDetail
@@ -240,6 +293,8 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
             :preprocessor="preprocessor"
             :models="models"
             :file="project.file"
+            :part="detailPart"
+            @open-run="wizard.go(2)"
           >
             <!-- 지우기는 이 화면만 채운다 — 점검 화면도 `ExperimentDetail`을 쓰지만 읽기 전용이다. -->
             <template #actions>

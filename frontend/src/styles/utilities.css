@@ -260,6 +260,14 @@
 }
 
 /**
+ * 셸이 가리지 않는 높이를 화면이 다 채운다 — 내용이 짧아도 엄지 바가 맨 아래에 선다. **`md` 미만에서만 쓴다**:
+ * 거기서는 문서가 스크롤해 작업 공간의 높이가 정해지지 않으므로 `min-h-full`이 듣지 않는다.
+ */
+@utility fill-shell {
+  min-height: calc(100dvh - var(--shell-top) - var(--shell-bottom));
+}
+
+/**
  * 화면 맨 아래에 붙는 것의 아래 여백. 아이폰의 홈 인디케이터 자리를 비켜선다.
  * **`env()`는 Tailwind 눈금으로 쓸 수 없어서** 여기 한 번만 둔다 (CLAUDE.md §4).
  */
@@ -989,6 +997,16 @@
     flex-basis: calc(var(--spacing) * 36);
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  /*
+   * 마법사의 이전·다음이 서면 셋이 한 줄에 같은 폭으로 선다 — 두 줄이면 작은 휴대폰에서 바가 카드를 덮는다.
+   * 이름은 안 접힌다: 긴 이름은 제 폭을 갖고 나머지가 남는 폭을 나누며, 그래도 안 들어가면 다음 줄로 간다.
+   */
+  &:has([data-turn]) > [data-turn],
+  &:has([data-turn]) [data-slot-holder] > * {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: max-content;
   }
 }
 

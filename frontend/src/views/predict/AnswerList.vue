@@ -266,6 +266,7 @@ function bars(model: PredictableModel): ProbabilityBar[] {
       <li
         v-for="{ model, evidence } in cards"
         :key="model.run.id"
+        data-kind="answer-card"
         class="rounded-panel border p-4"
         :class="[cardClass(model), model.reason ? 'opacity-60' : '']"
       >

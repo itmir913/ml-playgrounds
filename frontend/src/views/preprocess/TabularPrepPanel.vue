@@ -82,6 +82,19 @@ import ColumnPicker from './ColumnPicker.vue'
 import TabularPrepSummary from './TabularPrepSummary.vue'
 import TabularPrepPreview from './TabularPrepPreview.vue'
 
+const props = defineProps<{
+  /**
+   * 마법사의 지금 스텝 (`open-decisions.md` 125). 없으면 카드를 전부 세운다. 차례는 `data/kinds.ts`의
+   * `prepSteps`와 같다 — `step-wizard.spec.ts`의 *"스텝마다 그 제목의 카드가 선다"*가 문다.
+   */
+  step?: number | undefined
+}>()
+
+/** 이 스텝에 서는 카드인가. 미리보기는 설정을 바꾸는 스텝과 요약, 두 곳에 선다. */
+function inStep(...steps: readonly number[]): boolean {
+  return props.step === undefined || steps.includes(props.step)
+}
+
 const { t } = useI18n()
 const format = useFormat()
 
@@ -741,7 +754,7 @@ const encodingHelp = computed(() =>
     라디오의 설명 줄이 글자마다 접힌다. 한 열로 쌓여도 위에서 아래가 곧 실행 순서다.
   -->
   <div v-if="settings && data && plan" class="flex flex-col gap-5">
-    <AppPanel flow class="min-w-0">
+    <AppPanel v-if="inStep(0)" flow class="min-w-0">
       <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
       <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.columnsLead') }}</p>
 
@@ -779,8 +792,12 @@ const encodingHelp = computed(() =>
       </p>
     </AppPanel>
 
-    <div class="grid gap-5 lg:grid-cols-2">
-      <AppPanel flow>
+    <div
+      v-if="inStep(1, 2, 3)"
+      class="grid gap-5"
+      :class="props.step === undefined ? 'lg:grid-cols-2' : ''"
+    >
+      <AppPanel v-if="inStep(1)" flow>
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
@@ -878,7 +895,7 @@ const encodingHelp = computed(() =>
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
-      <AppPanel flow>
+      <AppPanel v-if="inStep(2)" flow>
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
@@ -1065,7 +1082,7 @@ const encodingHelp = computed(() =>
           />
         </div>
       </AppPanel>
-      <AppPanel flow class="lg:col-span-2">
+      <AppPanel v-if="inStep(3)" flow :class="props.step === undefined ? 'lg:col-span-2' : ''">
         <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
         <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
@@ -1172,14 +1189,14 @@ const encodingHelp = computed(() =>
       어느 한쪽에 붙이면 카드의 자리가 데이터에 따라 움직인다 — 열이 40개면 왼쪽이 길고
       8개면 오른쪽이 길다. 카드 안에서 다시 두 열로 갈라 넓은 화면을 쓴다.
     -->
-    <TabularPrepSummary :plan="runPlan" />
+    <TabularPrepSummary v-if="inStep(4)" :plan="runPlan" />
 
     <!--
       **미리보기는 요약 아래에 온다** (open-decisions.md "전처리 미리보기"). 요약이
       숫자로 말한 것을 표로 확인하는 순서다 — 반대로 두면 학생이 표를 먼저 읽고 나서
       "그래서 몇 행이 남았지"를 다시 찾는다.
     -->
-    <TabularPrepPreview :preview="preview" :empty-key="previewEmptyKey" />
+    <TabularPrepPreview v-if="inStep(3, 4)" :preview="preview" :empty-key="previewEmptyKey" />
   </div>
 
   <!--

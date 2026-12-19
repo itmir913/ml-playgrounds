@@ -680,7 +680,8 @@
     "selectAll": "전체 선택",
     "clearAll": "전체 해제",
     "prevPage": "이전",
-    "nextPage": "다음"
+    "nextPage": "다음",
+    "wizard": "마법사 모드"
   },
   "language": {
     "en": "English",

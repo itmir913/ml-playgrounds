@@ -158,6 +158,20 @@ describe('실행 중 그물이 잡는다 (구조 뒤 감사 B-1·C-4)', () => {
     wrapper.unmount()
   })
 
+  it('뿌리가 다시 부품이어도 맨 안쪽의 이름으로 잡는다 — 겹이 잠금을 숨기지 않는다', async () => {
+    const Inner = probe({
+      name: 'LockInner',
+      render: () => h('button', { type: 'button', ['dis' + 'abled']: true }, 'x'),
+    })
+    const Outer = probe({ name: 'LockOuter', render: () => h(Inner) })
+    const wrapper = mount(Outer)
+    await nextTick()
+    const caught = net()
+    expect(caught.join('\n')).toContain('LockInner')
+    expect(caught.join('\n')).not.toContain('LockOuter')
+    wrapper.unmount()
+  })
+
   it('잠금이 아닌 쓰기는 안 잡는다 — 위가 무엇이든 잡아서 초록인 것이 아니다', async () => {
     writer((element) => {
       element.classList.add('pointer-events-auto', 'w-full')
