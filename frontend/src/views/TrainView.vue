@@ -888,7 +888,7 @@ function leave(): void {
   <div
     v-if="settings"
     class="flex flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page min-h-full max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
   >
     <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" />
 

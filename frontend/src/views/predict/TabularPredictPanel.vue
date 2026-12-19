@@ -577,7 +577,7 @@ async function run(): Promise<void> {
   <!-- 바깥 여백과 머리는 화면이 준다 (`views/PredictView.vue`). 판은 속만 채운다. -->
   <div
     class="flex min-h-0 flex-1 flex-col gap-5"
-    :class="wizard.step === undefined ? 'xl:grid xl:grid-cols-5 xl:content-start' : 'wizard-page'"
+    :class="wizard.step === undefined ? 'xl:grid xl:grid-cols-5 xl:content-start' : ''"
   >
     <!--
       레일이 이미 잠그지만 빈 상태는 여전히 필요하다 — 모델이 예산에서 밀린 파일이나

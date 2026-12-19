@@ -202,7 +202,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
   <!-- `min-h-full`인 이유는 `views/data/TabularPanel.vue`에 적어 두었다. -->
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
   >
     <StepHeader :title="t('steps.results.label')" :purpose="t('steps.results.purpose')" />
 

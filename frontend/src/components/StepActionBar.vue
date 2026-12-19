@@ -287,9 +287,7 @@ onBeforeUnmount(() => {
     data-solid
     class="sticky z-20 order-last -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-line bg-surface p-3 shadow-card stick-thumb max-lg:rounded-t-panel sm:-mx-5 sm:-mb-5 lg:px-5"
   >
-    <div
-      class="mx-auto flex w-full max-w-7xl items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions"
-    >
+    <div class="flex items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions">
       <WizardTurn :wizard="wizard" :by="-1" />
       <template v-if="wide">
         <div :ref="spotRef('wTools')" class="flex shrink-0 items-center gap-3 slot-spot" />

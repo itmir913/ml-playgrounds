@@ -694,7 +694,7 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
 <template>
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"

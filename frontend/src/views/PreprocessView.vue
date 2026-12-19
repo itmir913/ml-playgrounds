@@ -146,7 +146,7 @@ function reseed(): void {
   <div
     v-if="kind && settings && hasData"
     class="flex flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page min-h-full max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
   >
     <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
 

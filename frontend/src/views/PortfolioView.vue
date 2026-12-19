@@ -436,7 +436,7 @@ const wizard = useStepWizard('portfolio', () => ['steps.portfolio.label'])
 <template>
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page max-md:fill-shell'"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
   >
     <StepHeader :title="t('steps.portfolio.label')" :purpose="t('steps.portfolio.purpose')" />
 

@@ -601,7 +601,11 @@ function onStratify(event: Event): void {
         **군집화면 이 갈래 자체가 없다** — 나누지 않으므로 어느 쪽도 뜻이 없고, 그
         사실은 위 머리말이 말한다.
       -->
-      <div v-if="scored" class="mt-3 flex flex-col gap-4">
+      <div
+        v-if="scored"
+        class="mt-3 flex flex-col gap-4"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+      >
         <div>
           <label class="flex cursor-pointer items-start gap-2">
             <input
@@ -743,7 +747,10 @@ function onStratify(event: Event): void {
         </AppButton>
       </div>
 
-      <div class="mt-4">
+      <div
+        class="mt-4"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+      >
         <slot />
       </div>
     </AppPanel>

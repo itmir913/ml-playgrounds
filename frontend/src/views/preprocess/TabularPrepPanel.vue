@@ -807,81 +807,87 @@ const encodingHelp = computed(() =>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
-             생기지 않는다 (아래 나누기 카드와 같은 규칙). -->
-        <div class="mt-3 flex flex-col gap-4">
-          <label class="flex cursor-pointer items-start gap-2">
-            <input
-              type="radio"
-              name="sampling"
-              class="mt-1 size-4 shrink-0 accent-brand"
-              :checked="nSamples === undefined"
-              @change="setSampling(undefined)"
-            />
-            <span class="flex flex-col">
-              <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
-              <span class="text-ink-faint">{{ t('preprocess.tabular.sampleAllNote') }}</span>
-            </span>
-          </label>
-
-          <div>
+             생기지 않는다 (아래 나누기 카드와 같은 규칙).
+             마법사에서는 카드 하나가 온 폭이라 씨앗이 오른쪽 칸에 선다. -->
+        <div
+          class="mt-3 flex flex-col gap-4"
+          :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+        >
+          <div class="flex flex-col gap-4">
             <label class="flex cursor-pointer items-start gap-2">
-              <AppInput
+              <input
                 type="radio"
                 name="sampling"
                 class="mt-1 size-4 shrink-0 accent-brand"
-                :checked="nSamples !== undefined"
-                :lock="samplingLock"
-                @change="startSampling($event.target as HTMLInputElement)"
+                :checked="nSamples === undefined"
+                @change="setSampling(undefined)"
               />
               <span class="flex flex-col">
-                <span class="font-bold">{{ t('preprocess.tabular.samplePart') }}</span>
-                <span class="text-ink-faint">{{ t('preprocess.tabular.samplePartNote') }}</span>
+                <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
+                <span class="text-ink-faint">{{ t('preprocess.tabular.sampleAllNote') }}</span>
               </span>
             </label>
 
-            <!-- **이유 없이 회색이면 고장으로 본다** (architecture.md §8.2). -->
-            <p v-if="isLocked(samplingLock)" class="mt-1 ml-6 text-caution">
-              {{ t('preprocess.tabular.sampleNeedsTarget') }}
-            </p>
-
-            <div v-if="sampleSummary" class="mt-3 ml-6">
-              <label class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span class="font-bold text-ink-soft">{{
-                  t('preprocess.tabular.sampleRows')
-                }}</span>
-                <input
-                  type="number"
-                  class="w-28 rounded border border-line bg-surface px-2 py-1 text-right tabular-nums"
-                  :min="MIN_SPLIT_ROWS"
-                  :max="usableRowCount"
-                  :value="sampleSummary.used"
-                  @change="setSampleRows($event.target as HTMLInputElement)"
+            <div>
+              <label class="flex cursor-pointer items-start gap-2">
+                <AppInput
+                  type="radio"
+                  name="sampling"
+                  class="mt-1 size-4 shrink-0 accent-brand"
+                  :checked="nSamples !== undefined"
+                  :lock="samplingLock"
+                  @change="startSampling($event.target as HTMLInputElement)"
                 />
+                <span class="flex flex-col">
+                  <span class="font-bold">{{ t('preprocess.tabular.samplePart') }}</span>
+                  <span class="text-ink-faint">{{ t('preprocess.tabular.samplePartNote') }}</span>
+                </span>
               </label>
-              <!-- **조용히 일부만 쓰지 않는다** - 안 쓰는 행이 몇 행인지 말한다
-                   (architecture.md §8.9, §8.13.2의 산점도 상한과 같은 규칙). -->
-              <p class="mt-1.5 text-caution">
-                {{ t('preprocess.tabular.sampleSummary', sampleSummary) }}
+
+              <!-- **이유 없이 회색이면 고장으로 본다** (architecture.md §8.2). -->
+              <p v-if="isLocked(samplingLock)" class="mt-1 ml-6 text-caution">
+                {{ t('preprocess.tabular.sampleNeedsTarget') }}
               </p>
 
-              <!--
+              <div v-if="sampleSummary" class="mt-3 ml-6">
+                <label class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span class="font-bold text-ink-soft">{{
+                    t('preprocess.tabular.sampleRows')
+                  }}</span>
+                  <input
+                    type="number"
+                    class="w-28 rounded border border-line bg-surface px-2 py-1 text-right tabular-nums"
+                    :min="MIN_SPLIT_ROWS"
+                    :max="usableRowCount"
+                    :value="sampleSummary.used"
+                    @change="setSampleRows($event.target as HTMLInputElement)"
+                  />
+                </label>
+                <!-- **조용히 일부만 쓰지 않는다** - 안 쓰는 행이 몇 행인지 말한다
+                   (architecture.md §8.9, §8.13.2의 산점도 상한과 같은 규칙). -->
+                <p class="mt-1.5 text-caution">
+                  {{ t('preprocess.tabular.sampleSummary', sampleSummary) }}
+                </p>
+
+                <!--
                 **따로 받은 테스트 데이터면 층화는 뽑기의 손잡이다** (`open-decisions.md` 55,
                 R38-D55 B-6). 나누지 않으므로 옆 카드의 ①이 접혀 그 체크박스가 안 보이는데,
                 뽑기에는 여전히 걸린다 — 안 그리면 켜져 있는지도 왜 잠겼는지도 학생이 모른다.
                 ①이면 옆 카드에 서므로 여기서는 안 그린다(한 값에 칸이 둘이면 안 된다).
               -->
-              <div v-if="stratifyOnSampleCard" class="mt-3">
-                <label class="flex cursor-pointer items-center gap-2">
-                  <AppInput
-                    type="checkbox"
-                    class="size-4 shrink-0 accent-brand"
-                    :checked="settings.split.stratify"
-                    :lock="stratifyLock"
-                    @change="onStratify"
-                  />
-                  <span class="font-bold">{{ t('preprocess.stratify') }}</span>
-                </label>
-                <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
+                <div v-if="stratifyOnSampleCard" class="mt-3">
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <AppInput
+                      type="checkbox"
+                      class="size-4 shrink-0 accent-brand"
+                      :checked="settings.split.stratify"
+                      :lock="stratifyLock"
+                      @change="onStratify"
+                    />
+                    <span class="font-bold">{{ t('preprocess.stratify') }}</span>
+                  </label>
+                  <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -919,7 +925,11 @@ const encodingHelp = computed(() =>
              **군집화면 갈래 자체가 없다** — 나누지 않으므로 비율도 층화도 별도 파일도
              아무 일을 안 한다. 요약 카드가 같은 사실을 한 번 더 말하지만, 그건 두 칸
              아래라 여기서 켜진 손잡이가 먼저 거짓말을 하고 있었다. -->
-        <div v-if="splitsHere" class="mt-3 flex flex-col gap-4">
+        <div
+          v-if="splitsHere"
+          class="mt-3 flex flex-col gap-4"
+          :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+        >
           <div>
             <label class="flex cursor-pointer items-start gap-2">
               <input

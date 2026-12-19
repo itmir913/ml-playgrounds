@@ -813,7 +813,6 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
   -->
   <div
     class="flex min-h-0 flex-1 flex-col gap-5"
-    :class="wizard.step === undefined ? '' : 'wizard-page'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
