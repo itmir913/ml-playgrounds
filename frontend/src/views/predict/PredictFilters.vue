@@ -52,6 +52,8 @@ const props = defineProps<{
    * 그 축이 빠지는 프로젝트에서 셈이 통째로 사라진다.
    */
   count: string
+  /** 마법사에서는 한 줄로 접는다 — 펴 두면 휴대폰에서 답이 화면 밖으로 밀린다. */
+  folded?: boolean
   /**
    * 계산이 도는 동안의 잠금. 도중에 대상이 바뀌면 어느 집합에 대한 답인지 흐려진다.
    * **진행 중의 잠금만 온다**(판의 `useWork`, 결정문 65 ③) — 받은 값을 그대로 칩에 건넨다.
@@ -100,45 +102,53 @@ function chipClass(state: boolean): string {
 
 <template>
   <AppPanel v-if="shown.length > 0">
-    <div class="flex flex-col gap-3">
-      <!--
+    <component :is="props.folded ? 'details' : 'div'">
+      <summary v-if="props.folded" class="cursor-pointer font-bold">
+        {{ t('wizard.filter') }}
+        <span class="ml-2 font-normal text-ink-soft">{{ props.count }}</span>
+      </summary>
+      <div class="flex flex-col gap-3" :class="props.folded ? 'mt-3' : ''">
+        <!--
         **축마다 한 줄이다.** 이름·전체 버튼·칩이 한 줄에 서면 축 둘이 넉 줄에서 두 줄로
         준다. 줄 사이는 **점선**이다 — 두 열을 가르던 것과 같은 문법이고, 여기서도 가르는
         것은 서로 다른 이야기다(§8.12).
       -->
-      <div
-        v-for="(axis, index) in shown"
-        :key="axis.id"
-        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-        :class="index > 0 ? 'border-t border-dashed border-line-strong pt-3' : ''"
-      >
-        <h3 class="font-bold text-ink-soft">{{ axis.label }}</h3>
-        <p v-if="index === 0" class="tabular-nums text-ink-soft">{{ props.count }}</p>
-
-        <!-- 글자 버튼이라 `ghost`다. 상하 여백을 도로 빼서 줄 높이를 안 키운다. -->
-        <AppButton
-          variant="ghost"
-          class="-mx-2 -my-2.5"
-          :lock="props.lock"
-          @click="emit('toggleAll', axis.id)"
+        <div
+          v-for="(axis, index) in shown"
+          :key="axis.id"
+          class="flex flex-wrap items-center gap-x-3 gap-y-2"
+          :class="index > 0 ? 'border-t border-dashed border-line-strong pt-3' : ''"
         >
-          {{ allOn(axis) ? t('common.clearAll') : t('common.selectAll') }}
-        </AppButton>
+          <h3 class="font-bold text-ink-soft">{{ axis.label }}</h3>
+          <p v-if="index === 0 && !props.folded" class="tabular-nums text-ink-soft">
+            {{ props.count }}
+          </p>
 
-        <div class="flex flex-wrap gap-1.5">
-          <AppPlainButton
-            v-for="option in axis.options"
-            :key="option.id"
+          <!-- 글자 버튼이라 `ghost`다. 상하 여백을 도로 빼서 줄 높이를 안 키운다. -->
+          <AppButton
+            variant="ghost"
+            class="-mx-2 -my-2.5"
             :lock="props.lock"
-            :aria-pressed="on(axis, option.id)"
-            class="rounded-field border px-3 py-1.5 font-medium transition-colors"
-            :class="chipClass(on(axis, option.id))"
-            @click="emit('toggle', axis.id, option.id)"
+            @click="emit('toggleAll', axis.id)"
           >
-            {{ option.label }}
-          </AppPlainButton>
+            {{ allOn(axis) ? t('common.clearAll') : t('common.selectAll') }}
+          </AppButton>
+
+          <div class="flex flex-wrap gap-1.5">
+            <AppPlainButton
+              v-for="option in axis.options"
+              :key="option.id"
+              :lock="props.lock"
+              :aria-pressed="on(axis, option.id)"
+              class="rounded-field border px-3 py-1.5 font-medium transition-colors"
+              :class="chipClass(on(axis, option.id))"
+              @click="emit('toggle', axis.id, option.id)"
+            >
+              {{ option.label }}
+            </AppPlainButton>
+          </div>
         </div>
       </div>
-    </div>
+    </component>
   </AppPanel>
 </template>

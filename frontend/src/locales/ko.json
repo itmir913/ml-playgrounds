@@ -121,10 +121,28 @@
     "regression": "회귀(Regression)",
     "clustering": "군집화(Clustering)"
   },
-  "taskTypeHelp": {
-    "classification": "데이터가 정해진 범주 중 어느 범주에 속하는지 예측합니다.",
-    "regression": "범주가 아니라 수치를 예측합니다.",
-    "clustering": "정답 없이 비슷한 데이터를 여러 군집으로 구분합니다."
+  "wizard": {
+    "addPhotosFirst": "[이전]을 눌러 사진을 먼저 추가하세요.",
+    "columnSearch": "열 이름 검색",
+    "columnSearchEmpty": "검색한 이름의 열이 없습니다.",
+    "filter": "표시할 결과 선택",
+    "elsewhere": "다른 학습 환경에서 추가한 모델이 있습니다. ({models})",
+    "name": "마법사 모드",
+    "taskType": {
+      "classification": "데이터가 정해진 범주 중 어느 범주에 속하는지 예측합니다.",
+      "regression": "범주가 아니라 수치를 예측합니다.",
+      "clustering": "정답 없이 비슷한 데이터를 여러 군집으로 구분합니다."
+    },
+    "hint": {
+      "categories": "구분하고 싶은 것마다 범주를 만드세요. 군집화만 할 때는 만들지 않아도 됩니다.",
+      "photos": "사진을 추가하세요. 사진을 눌러 선택하면 다른 범주로 이동할 수 있습니다.",
+      "predictPhotos": "예측할 사진을 추가하고 [예측하기]를 누르세요.",
+      "dataPreview": "데이터를 바르게 불러왔는지 확인하고 [다음]을 누르세요.",
+      "dataSummary": "열마다 자료형과 결측치 개수를 확인하세요. 열 이름을 누르면 그래프가 열립니다.",
+      "sample": "데이터를 모두 사용할지 일부만 사용할지 선택하세요.",
+      "cleaning": "결측치 처리, 스케일링, 범주형 인코딩 방법을 선택하세요.",
+      "models": "모델을 누르면 추가되고, 한 번 더 누르면 제거됩니다."
+    }
   },
   "tasks": {
     "datasetReady": "데이터 불러오기",
@@ -685,8 +703,7 @@
     "selectAll": "전체 선택",
     "clearAll": "전체 해제",
     "prevPage": "이전",
-    "nextPage": "다음",
-    "wizard": "마법사 모드"
+    "nextPage": "다음"
   },
   "language": {
     "en": "English",

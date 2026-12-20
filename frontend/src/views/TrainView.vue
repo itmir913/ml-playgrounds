@@ -56,7 +56,7 @@ import {
   type EngineState,
   type RuntimeContext,
 } from '@/ml/backend'
-import { lockFor, lockReasons, refusalFor, useGate } from '@/locks'
+import { anyLock, lockFor, lockReasons, refusalFor, useGate } from '@/locks'
 import {
   byChosenRow,
   modelAxes,
@@ -548,26 +548,27 @@ const working = computed(() => training.running.value || preparing.value !== nul
 const TYPE_STEP = factLabelKey('taskTypeChosen')
 const MODEL_STEP = factLabelKey('algorithmsChosen')
 const RUN_STEP = factLabelKey('trainingDone')
-const wizard = useStepWizard('train', () => [TYPE_STEP, MODEL_STEP, RUN_STEP])
+const wizard = useStepWizard('train')
 /** 고르는 카드에서 보일 축. 마법사가 아니면 전부다. */
 const axesPart = computed(() =>
   wizard.at === undefined ? undefined : wizard.at === TYPE_STEP ? 'taskType' : 'models',
 )
-watch(working, (now) => {
-  if (now) wizard.go(RUN_STEP)
-})
+// 끝날 때도 간다 — 완료 알림이 부르는 [결과 보기]가 거기 있다.
+watch(working, () => wizard.go(RUN_STEP))
 /** [학습하기]·[멈추기]가 서는가. 도는 동안에는 어느 스텝에서든 멈출 수 있어야 한다. */
 const endShown = computed(() => wizard.shows(RUN_STEP) || working.value)
 /** 지금 유형으로 학습할 수 있는 줄의 수. 유형을 바꾸면 추가해 둔 모델이 남은 채로 뜻을 잃는다. */
 const trainable = computed(() =>
   project.taskType === undefined ? 0 : trainableSelections(chosen.value, project.taskType).length,
 )
-/** 추가한 모델이 전부 지금 유형과 안 맞는가. 모델을 고르는 스텝에서 바로 말한다. */
-const allLost = computed(
-  () => wizard.at === MODEL_STEP && chosen.value.length > 0 && trainable.value === 0,
+/** 학습할 모델이 없는가. 모델을 고르는 스텝에서 바로 말한다 — 추가하면 같은 줄이 수로 바뀌어 바닥 줄의 높이가 그대로다. */
+const noneTrainable = computed(
+  () => wizard.at === MODEL_STEP && project.taskType !== undefined && trainable.value === 0,
 )
 /** 못 누르는 이유. [학습하기]가 없는 스텝에서는 이유가 아니라 남은 할 일이 선다(`WizardTask`). */
-const blockLine = computed(() => (endShown.value || allLost.value ? trainBlockKey.value : null))
+const blockLine = computed(() =>
+  endShown.value || noneTrainable.value ? trainBlockKey.value : null,
+)
 /** 마지막 학습의 요약이 서는가. 마법사에서는 [학습하기]가 선 스텝의 말이다 — 고르는 스텝에서는 남은 할 일을 가린다. */
 const lastLine = computed(() => lastRun.value !== null && endShown.value)
 /** 모델을 고르는 스텝에서 담긴 수를 말하는가. */
@@ -593,6 +594,9 @@ const {
   reasons: trainBlocks,
   refuse: refuseTraining,
 } = useGate('train', () => ({ taskType: project.taskType, chosen: chosen.value }))
+
+/** [학습하기]의 잠금. **도는 중도 넣는다** — 단추가 다시 마운트되면(학습 도중 마법사를 켬) 제 진행 중 상태를 잃고 열린다. */
+const startLock = computed(() => anyLock<string>(trainLock.value, workingLock.value))
 
 /** 이유 코드 → 문구 키. **키를 조립하지 않는다** — 정적 키라야 로케일 검사가 짝을 센다. */
 const TRAIN_BLOCK_KEYS = {
@@ -919,6 +923,7 @@ function leave(): void {
     <!-- 마치면 [다음]의 이름이 [결과 보기]다 — 완료 알림이 부르는 이름이다. -->
     <StepActionBar
       step="train"
+      :keeps-note="wizard.at === TYPE_STEP"
       :wizard="wizard"
       :end-is-next="endShown && !trained"
       :next-label="endShown && trained ? t('train.seeResults') : undefined"
@@ -946,7 +951,8 @@ function leave(): void {
         <AppButton
           v-if="!training.running.value || wizard.step !== undefined"
           :variant="wizard.step !== undefined && trained ? 'secondary' : 'primary'"
-          :lock="trainLock"
+          :lock="startLock"
+          :busy="working"
           :action="startTraining"
         >
           {{ t('train.start') }}
@@ -1047,8 +1053,8 @@ function leave(): void {
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
-    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
-    <StepFacts v-if="wizard.shows(TYPE_STEP)" :class="wizard.step === undefined ? '' : 'order-1'">
+    <!-- 마법사에서는 학습 직전에 선다 — 유형 스텝에 두면 유형마다 칸의 수가 달라 누르던 카드가 밀린다. -->
+    <StepFacts v-if="wizard.shows(RUN_STEP)">
       <component :is="kind.trainContext" v-if="kind" />
     </StepFacts>
 
@@ -1090,7 +1096,14 @@ function leave(): void {
         </div>
 
         <!-- 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 되돌리지 않는다. -->
-        <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
+        <!-- 마법사에서는 카드 아래다 — 위에서 펴지면 누르던 카드가 밀려난다. -->
+        <p
+          v-if="targetIssue"
+          class="font-bold text-danger"
+          :class="wizard.step === undefined ? '' : 'order-1'"
+        >
+          {{ targetIssue }}
+        </p>
 
         <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
           <ModelAxes
@@ -1163,5 +1176,8 @@ function leave(): void {
     </AppDialog>
   </div>
 
-  <AppEmpty v-else :reason="t('train.emptyReason')" :next="t('train.emptyNext')" />
+  <div v-else class="flex min-h-full flex-col gap-5">
+    <AppEmpty :reason="t('train.emptyReason')" :next="t('train.emptyNext')" />
+    <StepActionBar v-if="wizard.step !== undefined" :wizard="wizard" end-is-next />
+  </div>
 </template>

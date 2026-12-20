@@ -44,6 +44,8 @@ const locked = computed(() => {
   <p v-if="task?.earlier" class="font-bold text-caution">
     {{ t('tasks.lockedBy', { task: t(task.labelKey) }) }}
   </p>
+  <!-- 지금 스텝의 할 일은 화면 제목이 이미 말한다. -->
+  <template v-else-if="task?.labelKey === wizard.at && task" />
   <p v-else-if="task" class="flex flex-wrap gap-x-3 font-bold">
     <span class="text-brand">{{ t('tasks.title') }}</span>
     <span>{{ t(task.labelKey) }}</span>

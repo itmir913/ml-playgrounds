@@ -89,14 +89,11 @@ const current = computed(() => experiments.value[index.value])
  * 마법사 (`open-decisions.md` 125). **고를 실험이 하나뿐이면 실험 기록 스텝이 없다** — 바로 점수다. 실험을 누르면 점수로, 점수 표의 모델을 누르면 그 모델로 간다. 점수가 나온 모델이
  * 없는 실험에는 마지막 스텝이 없다. 상세는 감추기만 한다(`v-show`) — 내리면 고른 모델이 첫 줄로 돌아간다.
  */
-const wizard = useStepWizard('results', () => {
-  // 하나뿐인 실험을 지운 자리에서도 [이전]으로 돌아갈 수 있어야 한다.
-  if (!current.value) return ['steps.results.label']
-  const first = [
-    ...(experiments.value.length > 1 ? ['results.experimentTitle'] : []),
-    'results.scoreTitle',
-  ]
-  return doneRuns(current.value).length > 0 ? [...first, 'results.model'] : first
+const wizard = useStepWizard('results', (key) => {
+  // 하나뿐인 실험을 지운 자리에서도 [이전]으로 돌아갈 수 있어야 한다 — 다 빠지면 스텝 하나가 남는다.
+  if (!current.value) return false
+  if (key === 'results.experimentTitle') return experiments.value.length > 1
+  return key !== 'results.model' || doneRuns(current.value).length > 0
 })
 /** 상세에 무엇을 세울까. 마법사가 아니면 전부다. */
 const detailPart = computed(() =>
@@ -216,11 +213,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
       **숫자 칸은 프로젝트 전체 값 둘이다** (#52, APPROVED.md). 점수 칸은 없다 — 실험마다 지표가 갈린다(분류·군집).
       이 단계에는 할 일 카드도 동작 바도 없다(main처럼 누를 단추가 없다) — 마법사의 이전·다음만 예외다.
     -->
-    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
-    <StepFacts
-      v-if="experiments.length > 0 && !wizard.step"
-      :class="wizard.step === undefined ? '' : 'order-1'"
-    >
+    <StepFacts v-if="experiments.length > 0 && (wizard.step ?? 0) === 0">
       <StepFact :label="t('results.experiment')">
         {{ t('results.experimentCount', experiments.length) }}
       </StepFact>

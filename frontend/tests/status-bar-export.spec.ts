@@ -16,6 +16,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import AppStatusBar from '../src/components/AppStatusBar.vue'
 import ExportButton from '../src/components/ExportButton.vue'
@@ -57,6 +58,7 @@ vi.mock('../src/project/download', () => ({
 
 /** 마운트한 것들. 끝나면 걷어낸다 — 팝오버의 `document` 리스너가 쌓이지 않게. */
 const mounted: { unmount: () => void }[] = []
+const router = createRouter({ history: createMemoryHistory(), routes: [] })
 
 beforeEach(async () => {
   downloads.length = 0
@@ -79,7 +81,7 @@ afterEach(async () => {
 
 /** 상태 표시줄을 띄우고, 줄 맨 앞의 내보내기 상태 글자를 읽는 손잡이를 돌려준다. */
 function statusBar(): () => string {
-  const bar = mount(AppStatusBar, { global: { plugins: [i18n] }, attachTo: document.body })
+  const bar = mount(AppStatusBar, { global: { plugins: [i18n, router] }, attachTo: document.body })
   mounted.push(bar)
   // 줄 맨 앞의 트리거 단추, 그 첫 칸이 내보내기 상태다(`AppStatusBar.vue`의 `exportTone` 칸).
   return () => bar.find('footer button span').text()

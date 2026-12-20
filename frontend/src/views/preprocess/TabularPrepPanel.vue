@@ -25,6 +25,7 @@ import { useFormat } from '@/composables/useFormat'
 
 import TermPopover from '@/components/TermPopover.vue'
 import AppButton from '@/components/AppButton.vue'
+import SteadyText from '@/components/SteadyText.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppPanel from '@/components/AppPanel.vue'
@@ -86,11 +87,12 @@ import ColumnCards from './ColumnCards.vue'
 import ColumnEncodingDialog from './ColumnEncodingDialog.vue'
 import ColumnPicker from './ColumnPicker.vue'
 import TabularPrepSummary from './TabularPrepSummary.vue'
+import { own } from '@/records'
 import TabularPrepPreview from './TabularPrepPreview.vue'
 
 const props = defineProps<{
   /**
-   * 마법사의 지금 스텝의 키 (`open-decisions.md` 125). 없으면 카드를 전부 세운다. 키는 `data/kinds.ts`의 `prepSteps`다 —
+   * 마법사의 지금 스텝의 키 (`open-decisions.md` 125). 없으면 카드를 전부 세운다. 키는 `data/kinds.ts`의 `wizardSteps`다 —
    * `step-wizard.spec.ts`의 *"스텝마다 그 제목의 카드가 선다"*가 문다.
    */
   step?: string | undefined
@@ -254,17 +256,29 @@ const featureSummary = computed(() => {
 })
 
 /** 마법사의 바닥 줄에 설 말 — 고른 타깃의 이름이나 특성의 수다. 열이 많으면 고른 카드가 화면 밖에 있다. */
-const wizardNotes = computed<{ text: string; tone: string; value?: string }[]>(() => {
-  const target = data.value?.target
-  if (asking.value === 'target' && target !== undefined)
-    return [{ text: t('preprocess.tabular.roleTarget'), tone: 'text-ink-soft', value: target }]
-  if (asking.value !== 'feature' || (data.value?.features.length ?? 0) === 0) return []
-  const usage = trainRowUsage.value
-  return [
-    featureSummary.value,
-    ...(usage ? [{ text: t('preprocess.tabular.rowsUsable', usage), tone: 'text-caution' }] : []),
-  ]
-})
+const wizardNotes = computed<{ text: string; tone: string; value?: string; ghost?: boolean }[]>(
+  () => {
+    const target = data.value?.target
+    if (asking.value === 'target' && target !== undefined)
+      return [{ text: t('preprocess.tabular.roleTarget'), tone: 'text-ink-soft', value: target }]
+    if (asking.value !== 'feature') return []
+    const usage = trainRowUsage.value
+    const rows = dataset.value?.rows.length ?? 0
+    const none = (data.value?.features.length ?? 0) === 0
+    return [
+      { ...featureSummary.value, ghost: none },
+      // 빠지는 행이 없으면 자리만 지킨다 — 특성을 누를 때마다 바닥 줄의 높이가 달라지지 않게.
+      {
+        text: t(
+          'preprocess.tabular.rowsUsable',
+          usage ?? { total: rows, dropped: rows, usable: rows },
+        ),
+        tone: 'text-caution',
+        ghost: none || usage === null,
+      },
+    ]
+  },
+)
 defineExpose({ wizardNotes })
 
 /** 나눈 행 수 — 테스트 데이터 스텝이 비율의 결과로 말한다. 계획이 서야 있다. */
@@ -341,6 +355,18 @@ const overrideCount = computed(() =>
 /** 덮어쓴 열. 표가 그 열의 [변경]을 굵게 한다. */
 const overriddenColumns = computed(
   () => new Set(Object.keys(data.value?.preprocessing.columns ?? {})),
+)
+
+/** 열마다 인코딩을 바꿀 수 있는 열 — 열 표의 [변경]이 서는 열과 같다(범주형 특성). */
+const encodable = computed(() =>
+  (plan.value?.columns ?? [])
+    .filter((column) => column.role === 'feature' && column.summary.kind === 'categorical')
+    .map(({ summary: { name } }) => ({
+      name,
+      encoding:
+        own(data.value?.preprocessing.columns ?? {}, name)?.categoricalEncoding ??
+        data.value?.preprocessing.categoricalEncoding,
+    })),
 )
 
 function applyEncoding(next: Preprocessing): void {
@@ -822,14 +848,6 @@ const encodingHelp = computed(() =>
           @set-all-features="setAllFeatures"
           @edit-encoding="encodingColumn = $event"
         />
-        <ColumnEncodingDialog
-          :open="encodingColumn !== null"
-          :column="encodingColumn ?? ''"
-          :values="encodingValues"
-          :preprocessing="data.preprocessing"
-          @close="encodingColumn = null"
-          @apply="applyEncoding"
-        />
       </div>
 
       <!--
@@ -843,6 +861,15 @@ const encodingHelp = computed(() =>
         {{ t('preprocess.tabular.rowsUsable', trainRowUsage) }}
       </p>
     </AppPanel>
+    <!-- 원래 화면의 열 표와 마법사의 데이터 전처리 스텝이 같은 창을 연다. -->
+    <ColumnEncodingDialog
+      :open="encodingColumn !== null"
+      :column="encodingColumn ?? ''"
+      :values="encodingValues"
+      :preprocessing="data.preprocessing"
+      @close="encodingColumn = null"
+      @apply="applyEncoding"
+    />
 
     <div
       v-if="asking === undefined"
@@ -857,12 +884,13 @@ const encodingHelp = computed(() =>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
              생기지 않는다 (아래 나누기 카드와 같은 규칙).
-             마법사에서는 카드 하나가 온 폭이라 씨앗이 오른쪽 칸에 선다. -->
+             마법사에서는 둘이 나란히 서고 고른 것의 설정이 그 아래 온 폭을 쓴다 — 좁아도 선택지 사이에 끼지
+             않아 다른 것을 눌러도 누른 칸이 안 움직인다. -->
         <div
           class="mt-3 flex flex-col gap-4"
           :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
         >
-          <div class="flex flex-col gap-4">
+          <div :class="wizardTitle === undefined ? 'flex flex-col gap-4' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
               <input
                 type="radio"
@@ -877,7 +905,7 @@ const encodingHelp = computed(() =>
               </span>
             </label>
 
-            <div>
+            <div :class="wizardTitle === undefined ? '' : 'contents'">
               <label class="flex cursor-pointer items-start gap-2">
                 <AppInput
                   type="radio"
@@ -894,11 +922,19 @@ const encodingHelp = computed(() =>
               </label>
 
               <!-- **이유 없이 회색이면 고장으로 본다** (architecture.md §8.2). -->
-              <p v-if="isLocked(samplingLock)" class="mt-1 ml-6 text-caution">
+              <p
+                v-if="isLocked(samplingLock)"
+                class="mt-1 text-caution"
+                :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+              >
                 {{ t('preprocess.tabular.sampleNeedsTarget') }}
               </p>
 
-              <div v-if="sampleSummary" class="mt-3 ml-6">
+              <div
+                v-if="sampleSummary"
+                class="mt-3"
+                :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+              >
                 <label class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span class="font-bold text-ink-soft">{{
                     t('preprocess.tabular.sampleRows')
@@ -955,6 +991,29 @@ const encodingHelp = computed(() =>
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
+      <!-- 나눈 결과다. 다른 스텝의 숫자 칸처럼 위에 서고, 못 나눈 동안에도 자리를 지킨다. -->
+      <StepFacts v-if="props.step === 'preprocess.testDataTitle' && splitsHere">
+        <StepFact :label="t('preprocess.tabular.summaryTrain')">
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.trainIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+        <StepFact
+          :label="
+            splitRows?.testFromProvided
+              ? t('preprocess.tabular.summaryTestFile')
+              : t('preprocess.tabular.summaryTest')
+          "
+        >
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.testIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+      </StepFacts>
       <AppPanel v-if="inStep('preprocess.testDataTitle')" flow>
         <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
           {{ t('preprocess.testDataTitle') }}
@@ -979,7 +1038,7 @@ const encodingHelp = computed(() =>
           class="mt-3 flex flex-col gap-4"
           :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
         >
-          <div>
+          <div :class="wizardTitle === undefined ? '' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
               <input
                 :ref="testChoiceRadios.register('holdout')"
@@ -997,7 +1056,11 @@ const encodingHelp = computed(() =>
               </span>
             </label>
 
-            <div v-if="testChoice === 'holdout'" class="mt-3 ml-6 flex flex-col gap-4">
+            <div
+              v-if="testChoice === 'holdout'"
+              class="mt-3 flex flex-col gap-4"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+            >
               <!--
               **비율은 공통이라 슬롯으로 온다** (architecture.md 9.1.2). 층화만 여기 있는
               이유는 잠기는지와 왜 잠기는지가 이 종류의 라벨 분포에 달려 있어서다 -
@@ -1022,7 +1085,7 @@ const encodingHelp = computed(() =>
             </div>
           </div>
 
-          <div>
+          <div :class="wizardTitle === undefined ? '' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
               <input
                 :ref="testChoiceRadios.register('provided')"
@@ -1039,13 +1102,18 @@ const encodingHelp = computed(() =>
                 }}</span>
               </span>
             </label>
-            <p v-if="!targetChosen" class="mt-1 ml-6 text-caution">
+            <p
+              v-if="!targetChosen"
+              class="mt-1 text-caution"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+            >
               {{ t('preprocess.tabular.testDataNeedsTarget') }}
             </p>
 
             <div
               v-if="testChoice === 'provided'"
-              class="mt-3 ml-6 flex flex-col gap-3"
+              class="mt-3 flex flex-col gap-3"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
               @dragover.prevent="testDragging = true"
               @dragleave="testDragging = false"
               @drop.prevent="onTestDrop"
@@ -1147,31 +1215,19 @@ const encodingHelp = computed(() =>
             @change="onTestPick"
           />
         </div>
-
-        <!-- 비율의 결과다. 원래 화면에서는 요약 카드가 같은 수를 말한다. -->
-        <StepFacts v-if="props.step !== undefined && splitRows" class="mt-5">
-          <StepFact :label="t('preprocess.tabular.summaryTrain')">
-            {{ t('preprocess.tabular.summaryRowUnit', splitRows.split.trainIndices.length) }}
-          </StepFact>
-          <StepFact
-            :label="
-              splitRows.testFromProvided
-                ? t('preprocess.tabular.summaryTestFile')
-                : t('preprocess.tabular.summaryTest')
-            "
-          >
-            {{ t('preprocess.tabular.summaryRowUnit', splitRows.split.testIndices.length) }}
-          </StepFact>
-        </StepFacts>
       </AppPanel>
       <AppPanel
         v-if="inStep('preprocess.tabular.cleaningTitle')"
         flow
         :class="props.step === undefined ? 'lg:col-span-2' : ''"
       >
-        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+        <!-- 마법사에서도 선다 — 아래 미리보기에 제목이 있어, 없으면 이 묶음만 이름이 없다. -->
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
+        >
           {{ t('preprocess.tabular.cleaningTitle') }}
-        </h2>
+        </component>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
         <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
           {{ t('preprocess.tabular.summaryFitNote') }}
@@ -1210,9 +1266,14 @@ const encodingHelp = computed(() =>
               </label>
             </div>
             <!-- 마법사에서는 고른 방법이 무엇을 하는지 바로 아래에 편다. 원래 화면은 물음표가 연다. -->
-            <p v-if="props.step !== undefined" class="mt-3 text-ink-soft">
-              {{ t(`missingHelp.${data.preprocessing.missing}`) }}
-            </p>
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(MISSING_STRATEGIES.map((one) => [one, t(`missingHelp.${one}`)]))
+              "
+              :selected="data.preprocessing.missing"
+            />
           </div>
 
           <div>
@@ -1243,9 +1304,14 @@ const encodingHelp = computed(() =>
                 {{ t(`scalingMethod.${method}`) }}
               </label>
             </div>
-            <p v-if="props.step !== undefined" class="mt-3 text-ink-soft">
-              {{ t(`scalingHelp.${data.preprocessing.scaling}`) }}
-            </p>
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(SCALING_METHODS.map((one) => [one, t(`scalingHelp.${one}`)]))
+              "
+              :selected="data.preprocessing.scaling"
+            />
           </div>
 
           <div>
@@ -1276,17 +1342,44 @@ const encodingHelp = computed(() =>
                 {{ t(`categoricalEncoding.${encoding}`) }}
               </label>
             </div>
-            <p v-if="props.step !== undefined" class="mt-3 text-ink-soft">
-              {{ t(`encodingHelp.${data.preprocessing.categoricalEncoding}`) }}
-            </p>
-            <!-- 열마다 바꾼 것은 원래 화면의 일이지만, 있으면 공통값만 말해서는 안 된다. -->
-            <p
-              v-if="props.step !== undefined && overrideCount > 0"
-              class="mt-3 flex gap-3 text-caution"
-            >
-              <span class="font-bold">{{ t('preprocess.tabular.columnOverrides') }}</span>
-              <span>{{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}</span>
-            </p>
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(
+                  CATEGORICAL_ENCODINGS.map((one) => [one, t(`encodingHelp.${one}`)]),
+                )
+              "
+              :selected="data.preprocessing.categoricalEncoding"
+            />
+            <!-- 열마다 바꾸는 것은 접어 둔다 — 모두가 할 일은 아니지만, 켜고 끄는 것으로 할 수 있는 설정이 갈리면 안 된다. -->
+            <details v-if="props.step !== undefined && encodable.length > 0" class="mt-3">
+              <summary class="cursor-pointer font-bold">
+                {{ t('preprocess.tabular.columnOverrides') }}
+                <span v-if="overrideCount > 0" class="ml-2 font-normal text-caution">
+                  {{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}
+                </span>
+              </summary>
+              <ul class="mt-2 flex flex-col gap-2">
+                <li v-for="one in encodable" :key="one.name" class="flex items-center gap-3">
+                  <span class="flex min-w-0 grow flex-col">
+                    <span class="font-bold wrap-anywhere">{{ one.name }}</span>
+                    <span class="text-ink-soft">{{
+                      one.encoding === 'none'
+                        ? t('encodingBasis.none')
+                        : t(`categoricalEncoding.${one.encoding}`)
+                    }}</span>
+                  </span>
+                  <AppButton
+                    class="shrink-0"
+                    variant="secondary"
+                    @click="encodingColumn = one.name"
+                  >
+                    {{ t('preprocess.tabular.changeEncoding') }}
+                  </AppButton>
+                </li>
+              </ul>
+            </details>
           </div>
         </div>
       </AppPanel>

@@ -6,7 +6,7 @@ import WizardSteps from '@/components/WizardSteps.vue'
 import { useFormat } from '@/composables/useFormat'
 import { STEP_ICONS } from '@/icons'
 import { WIZARD_BESIDE_MAX_STEPS } from '@/limits'
-import { shownWizard, wizardTitle } from '@/step-wizard'
+import { shownWizard, wizardHint, wizardTitle } from '@/step-wizard'
 
 /**
  * 작업 공간의 머리 (architecture.md §8.9).
@@ -28,7 +28,7 @@ import { shownWizard, wizardTitle } from '@/step-wizard'
  * 버튼이 없다 — 동작은 본문에 서고, 자리는 무엇에 걸리는 동작인가가 정한다.
  *
  * **마법사 모드의 스텝에서는 스텝의 이름이 화면 제목이다** (`open-decisions.md` 125). 단계의 이름은 그 위 작은 줄로 물러나고
- * 안내문은 빠진다 — 그 스텝의 설명이 바로 아래에 있다. 오른쪽(좁으면 맨 위)에 번호 줄이 선다.
+ * 안내문은 빠진다. 무엇을 하면 되는지 본문이 말하지 않는 스텝에는 제목 아래에 한 문장이 선다(`wizardHint`). 오른쪽(좁으면 맨 위)에 번호 줄이 선다.
  */
 defineProps<{
   title: string
@@ -47,30 +47,34 @@ const crowded = computed(() => (shownWizard.value?.steps.length ?? 0) > WIZARD_B
 </script>
 
 <template>
-  <header
-    v-if="shownWizard && wizardTitle"
-    class="flex min-h-14 flex-col gap-2 lg:gap-3"
-    :class="
-      crowded
-        ? '2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-8'
-        : 'lg:flex-row lg:items-center lg:justify-between lg:gap-4 xl:gap-8'
-    "
-  >
-    <WizardSteps
-      :wizard="shownWizard"
-      :class="crowded ? 'max-2xl:lg:-ml-2 2xl:order-1 2xl:-mr-2' : 'lg:order-1 lg:-mr-2'"
-    />
-    <div aria-live="polite" :class="crowded ? '2xl:shrink-0' : 'lg:shrink-0'">
-      <p class="flex items-center gap-1.5 leading-tight font-bold text-brand">
-        <component :is="STEP_ICONS[shownWizard.screen]" :size="18" aria-hidden="true" />
-        {{ title }}
-        <span class="ml-auto tabular-nums lg:hidden">
-          {{ format.count((shownWizard.step ?? 0) + 1) }} /
-          {{ format.count(shownWizard.steps.length) }}
-        </span>
-      </p>
-      <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">{{ t(wizardTitle) }}</h2>
+  <header v-if="shownWizard && wizardTitle" class="flex flex-col gap-2">
+    <div
+      class="flex min-h-14 flex-col gap-2 lg:gap-3"
+      :class="
+        crowded
+          ? '2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-8'
+          : 'lg:flex-row lg:items-center lg:justify-between lg:gap-4 xl:gap-8'
+      "
+    >
+      <WizardSteps
+        :wizard="shownWizard"
+        :class="crowded ? 'max-2xl:lg:-ml-2 2xl:order-1 2xl:-mr-2' : 'lg:order-1 lg:-mr-2'"
+      />
+      <div aria-live="polite" :class="crowded ? '2xl:shrink-0' : 'lg:shrink-0'">
+        <p class="flex items-center gap-1.5 leading-tight font-bold text-brand">
+          <component :is="STEP_ICONS[shownWizard.screen]" :size="18" aria-hidden="true" />
+          {{ title }}
+          <span class="ml-auto tabular-nums lg:hidden">
+            {{ format.count((shownWizard.step ?? 0) + 1) }} /
+            {{ format.count(shownWizard.steps.length) }}
+          </span>
+        </p>
+        <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">{{ t(wizardTitle) }}</h2>
+      </div>
     </div>
+    <p v-if="wizardHint" data-kind="wizard-hint" class="text-lg leading-snug">
+      {{ t(wizardHint) }}
+    </p>
   </header>
   <header v-else class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
     <div class="min-w-0">

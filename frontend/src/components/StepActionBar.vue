@@ -74,9 +74,11 @@ const props = defineProps<{
   endIsNext?: boolean
   /** `end`가 결론이 아니라 거드는 단추다([데이터 교체]). 마법사에서는 `more`와 같은 자리에 선다. */
   endIsTool?: boolean
+  /** 이 스텝에서 고르면 바닥 줄에 말이 선다. 좁은 폭에서 그 한 줄의 자리를 처음부터 비워 둔다. */
+  keepsNote?: boolean
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const project = useProjectStore()
 const format = useFormat()
 
@@ -109,7 +111,16 @@ const guided = computed(() => props.wizard?.step !== undefined)
 const ranAt = ref<number>()
 watch([() => props.endIsNext, () => props.wizard?.step], ([now, step], [was, before]) => {
   // 앞 스텝으로 되돌아간 것은 끝난 것이 아니다 — 멈추면 [다음]이 까닭 없이 안 눌린다.
-  if (was && !now && (step ?? 0) >= (before ?? 0)) ranAt.value = performance.now()
+  if (!was || now || (step ?? 0) < (before ?? 0)) return
+  ranAt.value = performance.now()
+  // 누른 결론이 [다음]으로 바뀌며 사라지면 초점도 문서로 떨어진다. 그 자리에 선 [다음]이 이어받는다.
+  const held = document.activeElement
+  if (!(held instanceof HTMLElement) || !guideEl.value?.contains(held)) return
+  void nextTick(() => {
+    if (held.isConnected && document.activeElement !== document.body) return
+    const turns = guideEl.value?.querySelectorAll<HTMLElement>('button[data-turn]')
+    turns?.[turns.length - 1]?.focus({ preventScroll: true })
+  })
 })
 
 /**
@@ -258,6 +269,27 @@ const topEl = ref<HTMLElement | null>(null)
 const bottomEl = ref<HTMLElement | null>(null)
 /** 마법사의 바닥 줄. 엄지 바와 같은 자리라 높이도 같은 값으로 나간다. */
 const guideEl = ref<HTMLElement | null>(null)
+/**
+ * 좁은 폭에서 바닥 줄의 말이 앉는 칸. **한 스텝 안에서는 줄어들지 않는다** — 말이 짧아질 때마다 줄의 윗선이 오르내리면 누르던
+ * 화면이 들썩인다. 스텝·폭·언어가 바뀌면 다시 잰다.
+ */
+const noteEl = ref<HTMLElement | null>(null)
+const noteFloor = ref(0)
+let noteWidth = 0
+function holdNote(): void {
+  const el = noteEl.value
+  if (!el) return
+  if (el.offsetWidth !== noteWidth) {
+    noteWidth = el.offsetWidth
+    noteFloor.value = 0
+    void nextTick(() => (noteFloor.value = el.offsetHeight))
+    return
+  }
+  noteFloor.value = Math.max(noteFloor.value, el.offsetHeight)
+}
+watch([() => props.wizard?.at, locale], () => {
+  noteFloor.value = 0
+})
 const lowEl = computed(() => (guided.value ? guideEl.value : bottomEl.value))
 let observer: ResizeObserver | null = null
 
@@ -270,6 +302,7 @@ function coveredAbove(): number {
 }
 
 function publish(): void {
+  holdNote()
   const style = document.documentElement.style
   style.setProperty(TOP_VAR, `${coveredAbove()}px`)
   style.setProperty(BOTTOM_VAR, `${lowEl.value?.offsetHeight ?? 0}px`)
@@ -329,6 +362,21 @@ onBeforeUnmount(() => {
       data-solid
       class="sticky z-20 order-last -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-line bg-surface p-3 shadow-card stick-thumb max-lg:rounded-t-panel sm:-mx-5 sm:-mb-5 lg:px-5"
     >
+      <!-- 좁은 폭의 말은 단추 위다 — 아래에 두면 말이 길어지고 짧아질 때마다 누르던 단추가 움직인다. -->
+      <div
+        v-if="!wide"
+        ref="noteEl"
+        :class="keepsNote ? 'min-h-6' : 'empty:hidden'"
+        :style="noteFloor > 0 ? { minHeight: `${noteFloor}px` } : {}"
+      >
+        <div
+          v-if="$slots.below"
+          :ref="spotRef('gBelow')"
+          data-bar-below
+          class="below-trim min-w-0 slot-spot"
+        />
+        <WizardTask v-else :wizard="wizard" />
+      </div>
       <div class="flex items-center gap-3 max-lg:flex-wrap max-lg:thumb-actions">
         <WizardTurn :wizard="wizard" :by="-1" />
         <template v-if="wide">
@@ -347,15 +395,6 @@ onBeforeUnmount(() => {
         <div v-else :ref="spotRef('gActions')" class="contents" />
         <WizardTurn v-if="!endIsNext" :wizard="wizard" :by="1" :since="ranAt" :label="nextLabel" />
       </div>
-      <template v-if="!wide">
-        <div
-          v-if="$slots.below"
-          :ref="spotRef('gBelow')"
-          data-bar-below
-          class="below-trim min-w-0 slot-spot"
-        />
-        <WizardTask v-else :wizard="wizard" />
-      </template>
     </div>
   </Teleport>
 

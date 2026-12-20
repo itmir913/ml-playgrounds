@@ -349,11 +349,7 @@ const charting = ref<string | null>(null)
 const chartSeed = computed(() => project.file?.document.settings.split.randomState ?? 0)
 
 /** 마법사 (`open-decisions.md` 125). **확정한 데이터만 나눈다** — 고르는 중에는 파일 확인 판과 표를 함께 본다. */
-const wizard = useStepWizard('data', () =>
-  shown.value && !shown.value.draft
-    ? ['data.tabular.previewTitle', 'data.tabular.inspector']
-    : ['steps.data.label'],
-)
+const wizard = useStepWizard('data', () => shown.value !== null && !shown.value.draft)
 </script>
 
 <template>
@@ -409,8 +405,7 @@ const wizard = useStepWizard('data', () =>
     </StepActionBar>
 
     <!-- 한눈 요약 — 파일 이름, 행·열 개수, 문자 인코딩(이전의 머리 맥락). -->
-    <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
-    <StepFacts v-if="saved && !wizard.step" :class="wizard.step === undefined ? '' : 'order-1'">
+    <StepFacts v-if="saved && (wizard.step ?? 0) === 0">
       <StepFact
         :label="t('data.tabular.fileName')"
         :title="

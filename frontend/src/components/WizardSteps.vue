@@ -49,9 +49,9 @@ watch(
     :aria-label="t(`steps.${wizard.screen}.label`)"
     class="min-w-0"
   >
-    <!-- 막대 위아래의 누르는 자리는 이웃한 여백과 겹친다 — 안 겹치면 막대가 제목에서 떨어져 뜬다.
+    <!-- 막대 위아래의 누르는 자리는 이웃한 여백과 겹친다 — 안 겹치면 막대가 제목에서 떨어져 뜬다. 아래는 덜 겹친다 — 포커스 링이 "2 / 5"를 덮는다.
          `relative`라 겹친 자리는 글이 아니라 막대가 받는다. -->
-    <ol class="relative flex gap-1.5 max-lg:-my-3 lg:items-center lg:gap-2">
+    <ol class="relative flex gap-1.5 max-lg:-mt-3 max-lg:-mb-1 lg:items-center lg:gap-2">
       <template v-for="(key, index) in wizard.steps" :key="key">
         <li
           v-if="index > 0"

@@ -6,9 +6,11 @@
  * 알림 때문에 읽던 문장이 잘리면 안 된다.
  */
 
+import { onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ACTION_ICONS } from '@/icons'
+import { shownWizard } from '@/step-wizard'
 import { type Toast, type ToastTone, useToastStore } from '@/stores/toasts'
 
 /** **받는 속성이 없다** — 앱 껍데기에 한 번 놓는 층이다. 넘어오면 실행 중 그물이 운다. */
@@ -27,6 +29,28 @@ const TONES: Readonly<Record<ToastTone, string>> = {
   caution: 'border-caution/30 bg-caution-soft text-ink',
   danger: 'border-danger/30 bg-danger-soft text-ink',
 }
+
+/** 아래에 글이 더 있는가. 있으면 아래를 흐려 구를 수 있다고 말한다 — 좁은 폭의 마법사에서만 넘친다. */
+function markMore(el: unknown): void {
+  if (el instanceof HTMLElement)
+    el.toggleAttribute('data-more', el.scrollHeight - el.scrollTop - el.clientHeight > 2)
+}
+/** 화면에 붙은 뒤에 잰다 — 그 전에는 높이가 0이다. 폭이 바뀌면 글 칸의 크기가 달라져 다시 잰다. */
+const stack = ref<HTMLElement | null>(null)
+const sizes =
+  typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver((entries) => entries.forEach((entry) => markMore(entry.target)))
+function markAll(): void {
+  sizes?.disconnect()
+  stack.value?.querySelectorAll('[data-kind="toast-text"]').forEach((el) => {
+    markMore(el)
+    sizes?.observe(el)
+  })
+}
+onMounted(markAll)
+onBeforeUnmount(() => sizes?.disconnect())
+onUpdated(markAll)
 
 /**
  * 왼쪽 막대. **면이라 글자와 다른 값을 쓴다** — 주황이 그렇다(`styles/theme.css`의
@@ -47,21 +71,41 @@ const BARS: Readonly<Record<ToastTone, string>> = {
     표시줄이 `fixed`로 화면 아래에 붙어 있어서, `bottom-0`이면 알림이 그 둘을 통째로
     가린다 — 단계를 옮길 수도, 저장 상태를 볼 수도 없게 된다(2026-08-14 실기기).
     `md` 이상에서는 `--shell-bottom`이 0이라 예전과 같은 자리다.
+
+    **마법사의 좁은 폭에서는 툴바 위에 겹친다** — 화면이 짧아 구르지 않으면 아래의 알림이 고르는 자리를 덮고 비켜 주지 않는다.
+    **툴바의 높이를 넘지 않는다** — 넘으면 스텝의 번호와 제목을 덮는다. 그래서 가장 새것 하나만 서고(닫으면 앞의 것이 선다),
+    긴 글은 그 안에서 구르며 아래가 흐려진다.
   -->
   <div
+    ref="stack"
     class="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-3 p-4 toast-stack sm:items-end sm:p-6"
+    :class="shownWizard ? 'max-lg:toast-stack-top' : ''"
     aria-live="polite"
   >
     <div
       v-for="toast in toasts.items"
       :key="toast.id"
       class="pointer-events-auto flex w-full max-w-md items-start gap-3 overflow-hidden rounded-panel border bg-surface pr-3 shadow-pop"
-      :class="TONES[toast.tone]"
+      :class="[TONES[toast.tone], shownWizard ? 'max-lg:max-h-18 max-lg:not-last:hidden' : '']"
     >
       <span class="w-1.5 self-stretch" :class="BARS[toast.tone]" aria-hidden="true" />
 
-      <div class="flex-1 py-4">
-        <p class="text-base leading-relaxed font-medium">{{ t(toast.key, toast.params) }}</p>
+      <div
+        data-kind="toast-text"
+        class="flex-1 py-4"
+        :class="
+          shownWizard
+            ? 'max-lg:max-h-18 max-lg:overflow-y-auto max-lg:py-1.5 data-more:mask-b-from-50%'
+            : ''
+        "
+        @scroll.passive="markMore($event.target)"
+      >
+        <p
+          class="text-base font-medium"
+          :class="shownWizard ? 'leading-relaxed max-lg:leading-tight' : 'leading-relaxed'"
+        >
+          {{ t(toast.key, toast.params) }}
+        </p>
         <!--
           남의 라이브러리가 던진 원문. 번역되지 않으므로 우리 문장과 섞지 않고
           아래에 기술 정보로 붙인다 (errors.ts의 failureDetail).
@@ -73,6 +117,7 @@ const BARS: Readonly<Record<ToastTone, string>> = {
 
       <button
         type="button"
+        :class="shownWizard ? 'max-lg:mt-1.5' : ''"
         class="mt-3 rounded-field px-2 py-1 text-base font-bold text-ink-soft transition-colors hover:bg-surface-sunken hover:text-ink"
         :aria-label="t('common.dismiss')"
         @click="toasts.dismiss(toast.id)"

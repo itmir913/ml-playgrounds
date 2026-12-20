@@ -121,10 +121,28 @@
     "regression": "Regression",
     "clustering": "Clustering"
   },
-  "taskTypeHelp": {
-    "classification": "Predicts which class the data belongs to.",
-    "regression": "Predicts a number instead of a class.",
-    "clustering": "Sorts similar data into clusters, with no answers to learn from."
+  "wizard": {
+    "addPhotosFirst": "Press [Previous] and add photos first.",
+    "columnSearch": "Search column names",
+    "columnSearchEmpty": "No column has that name.",
+    "filter": "Choose which results to show",
+    "elsewhere": "Some models were added with another training environment. ({models})",
+    "name": "Wizard mode",
+    "taskType": {
+      "classification": "Predicts which class the data belongs to.",
+      "regression": "Predicts a number instead of a class.",
+      "clustering": "Sorts similar data into clusters, with no answers to learn from."
+    },
+    "hint": {
+      "categories": "Create a category for each thing you want to tell apart. You can skip this if you only want clustering.",
+      "photos": "Add your photos. Press a photo to select it and move it to another category.",
+      "predictPhotos": "Add the photos you want predictions for, then press [Predict].",
+      "dataPreview": "Check that your data loaded correctly, then press [Next].",
+      "dataSummary": "Check the types and missing values. Press a column name for its chart.",
+      "sample": "Choose whether to use all of your data or only part of it.",
+      "cleaning": "Choose how to handle missing values, scaling, and categorical encoding.",
+      "models": "Press a model to add it. Press it again to remove it."
+    }
   },
   "tasks": {
     "datasetReady": "Load your data",
@@ -685,8 +703,7 @@
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "prevPage": "Previous",
-    "nextPage": "Next",
-    "wizard": "Wizard mode"
+    "nextPage": "Next"
   },
   "language": {
     "en": "English",

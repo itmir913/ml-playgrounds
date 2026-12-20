@@ -59,7 +59,7 @@ describe('표 예측 xl 배치', () => {
 
   it('나머지 본문은 한 상자로 둘째 줄 전체 폭이다', () => {
     const lower =
-      /<div\s+class="(flex min-h-0 flex-1 flex-col gap-5 xl:[^"]*)"\s+data-kind="predict-body"\s*>/.exec(
+      /<div\s+class="(flex min-h-0 flex-col gap-5 xl:[^"]*)"\s+:class="wizard\.step === undefined \? 'flex-1' : ''"\s+data-kind="predict-body"\s*>/.exec(
         template,
       )
     expect(lower, 'lower body wrapper not found').not.toBeNull()
@@ -106,7 +106,10 @@ describe('표 예측 xl 배치', () => {
   })
 
   it('표 예측의 두 바가 모두 beside를 준다', () => {
-    const tags = [...template.matchAll(/<StepActionBar\b[^>]*>/g)].map((one) => one[0])
+    const tags = [...template.matchAll(/<StepActionBar\b[^>]*>/g)]
+      .map((one) => one[0])
+      // 모델이 없을 때의 줄은 마법사의 것이라 바닥에 선다.
+      .filter((one) => !one.includes('models.length === 0'))
     expect(tags).toHaveLength(2)
     for (const tag of tags) expect(tag).toMatch(/\s(?:beside|:beside="wizard\.step === undefined")/)
     expect(classesOf(tags[0]!)).toEqual([])

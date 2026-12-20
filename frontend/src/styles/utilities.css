@@ -220,6 +220,13 @@
  * `--shell-bottom`은 0인데, 그건 작업 공간이 안 가려진다는 뜻이지 화면이 안 가려진다는
  * 뜻이 아니다 — 상태 표시줄은 그 폭에서도 화면 맨 아래에 있다.
  */
+/** 알림을 툴바 자리로 옮긴다 — 그 아래에 두면 스텝의 번호와 제목을 덮는다. `toast-stack`에 폭을 붙여 얹는다. */
+@utility toast-stack-top {
+  top: 0;
+  bottom: auto;
+  padding-top: --spacing(2);
+}
+
 @utility toast-stack {
   bottom: calc(var(--overlay-bottom) + var(--thumb-bar-h, 0px));
   max-height: calc(100dvh - var(--overlay-bottom) - var(--thumb-bar-h, 0px));

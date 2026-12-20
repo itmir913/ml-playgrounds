@@ -430,7 +430,7 @@ function remove(): void {
 }
 
 /** 마법사 (`open-decisions.md` 125). 글을 쓰는 자리라 나누지 않는다. */
-const wizard = useStepWizard('portfolio', () => ['steps.portfolio.label'])
+const wizard = useStepWizard('portfolio')
 </script>
 
 <template>

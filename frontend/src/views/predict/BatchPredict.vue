@@ -61,6 +61,8 @@ import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 
 const props = defineProps<{
+  /** 마법사의 스텝(`open-decisions.md` 125). 파일을 정하는 쪽과 답을 읽는 쪽이다. 없으면 둘 다 선다. */
+  part?: 'file' | 'answers' | undefined
   /** 지금 보이는(필터를 지난) 쓸 수 있는 모델들. */
   models: readonly PredictableModel[]
   preprocessors: ReadonlyMap<string, Preprocessor>
@@ -709,7 +711,9 @@ defineExpose({
       아직 파일이 없을 때의 빈 상태. 남은 둘은 각자 다른 상태에서만 뜨는데 이 줄은 파일이
       붙은 뒤에도 "불러오세요"라고 말하고 있었다.
     -->
-    <h3 class="text-lg font-bold">{{ t('predict.tabular.tableTitle') }}</h3>
+    <h3 v-if="props.part === undefined" class="text-lg font-bold">
+      {{ t('predict.tabular.tableTitle') }}
+    </h3>
 
     <!-- 이미 붙어 있고, 새로 고르는 중이 아니다. -->
     <div
@@ -736,7 +740,11 @@ defineExpose({
     </div>
 
     <!-- 아직 안 붙었거나, 다른 파일로 바꾸는 중이다. -->
-    <template v-if="!project.file?.document.settings.data.predictDataset || opened">
+    <template
+      v-if="
+        props.part !== 'answers' && (!project.file?.document.settings.data.predictDataset || opened)
+      "
+    >
       <!-- 고르는 중일 때는 안 그린다. 그때 눌러야 하는 것은 바의 [이 데이터 사용]이다. -->
       <div
         v-if="!opened"
@@ -756,12 +764,15 @@ defineExpose({
     <input ref="fileInput" type="file" :accept="TABULAR_ACCEPT" class="hidden" @change="onPick" />
 
     <!-- 아직 파일이 없다. -->
-    <div v-if="!predictDataset" class="rounded-panel border border-line bg-surface-sunken p-4">
+    <div
+      v-if="!predictDataset && !(props.part && opened)"
+      class="rounded-panel border border-line bg-surface-sunken p-4"
+    >
       <p class="font-bold text-ink-soft">{{ t('predict.tabular.fileEmptyReason') }}</p>
       <p class="mt-1 text-ink-faint">{{ t('predict.tabular.fileEmptyNext') }}</p>
     </div>
 
-    <template v-else>
+    <template v-else-if="predictDataset && props.part !== 'file'">
       <label class="flex cursor-pointer items-center gap-2">
         <input v-model="showFeatures" type="checkbox" class="size-4 shrink-0 accent-brand" />
         <span class="font-bold">{{ t('predict.tabular.showFeatures') }}</span>
@@ -859,7 +870,11 @@ defineExpose({
         {{ t('predict.tabular.unseenNote', { columns: nameList(unseenColumns) }) }}
       </p>
 
-      <div class="flex items-center justify-between gap-4">
+      <!-- 마법사에서는 한 쪽뿐이면 안 선다 — 바닥 줄의 이전·다음과 이름이 같다. -->
+      <div
+        v-if="props.part === undefined || totalPages > 1"
+        class="flex items-center justify-between gap-4"
+      >
         <AppButton variant="secondary" :lock="atFirstPage" :action="() => turn(-1)">
           {{ t('common.prevPage') }}
         </AppButton>

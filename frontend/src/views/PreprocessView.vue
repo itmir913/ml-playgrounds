@@ -27,6 +27,7 @@ import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { useFormat } from '@/composables/useFormat'
 import { dataKindFor, stepTextKey } from '@/data/kinds'
+import { factLabelKey } from '@/router/steps'
 import { useStepWizard } from '@/step-wizard'
 import { newRandomState } from '@/project/create'
 import { dataSettings, type ProjectDocument } from '@/project/schema'
@@ -76,9 +77,7 @@ const hasData = computed(() => {
 })
 
 /** 마법사 (`open-decisions.md` 125). 스텝은 등록부가 주고, 하나뿐인 종류(사진)는 나누지 않는다. */
-const wizard = useStepWizard('preprocess', () =>
-  hasData.value ? (kind.value?.prepSteps(project.taskType) ?? []) : [],
-)
+const wizard = useStepWizard('preprocess', () => hasData.value)
 
 /** 판이 바닥 줄에 세우는 말. 종류마다 있을 수도 없을 수도 있다. */
 const panel = ref<{
@@ -87,6 +86,8 @@ const panel = ref<{
     readonly tone: string
     /** 이름표 옆의 값(고른 열의 이름). */
     readonly value?: string
+    /** 안 보이고 자리만 지킨다. */
+    readonly ghost?: boolean
   }[]
 } | null>(null)
 const notes = computed(() => panel.value?.wizardNotes ?? [])
@@ -161,10 +162,19 @@ function reseed(): void {
   >
     <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
 
-    <StepActionBar step="preprocess" :wizard="wizard">
+    <StepActionBar
+      step="preprocess"
+      :wizard="wizard"
+      :keeps-note="wizard.at === factLabelKey('targetChosen')"
+    >
       <template v-if="notes.length > 0" #below>
-        <div role="status">
-          <p v-for="note in notes" :key="note.text" class="flex gap-x-3" :class="note.tone">
+        <div :role="notes.some((note) => !note.ghost) ? 'status' : undefined">
+          <p
+            v-for="note in notes"
+            :key="note.text"
+            class="flex gap-x-3"
+            :class="[note.tone, note.ghost ? 'invisible' : '']"
+          >
             <span :class="note.value === undefined ? '' : 'shrink-0'">{{ note.text }}</span>
             <span v-if="note.value !== undefined" class="min-w-0 truncate font-bold text-ink">
               {{ note.value }}
@@ -213,7 +223,8 @@ function reseed(): void {
           </div>
           <input
             type="range"
-            class="mt-1.5 w-full max-w-lg accent-brand"
+            class="mt-1.5 w-full accent-brand"
+            :class="wizard.step === undefined ? 'max-w-lg' : ''"
             :min="TEST_SIZE_RANGE.min"
             :max="TEST_SIZE_RANGE.max"
             :step="TEST_SIZE_RANGE.step"
@@ -231,7 +242,8 @@ function reseed(): void {
         뽑기 카드 아래에, 이미지 판은 층화 아래에 놓는다. 그래서 이 설명 문구는 **어느
         판에서 읽어도 맞아야 한다** - 뽑기가 없는 종류가 있다.
       -->
-      <div>
+      <!-- 마법사에는 없다 — 고급 설정이고, 값은 프로젝트에 이미 있다. -->
+      <div v-if="wizard.step === undefined">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 class="font-bold text-ink-soft">{{ t('preprocess.randomState') }}</h3>
           <span class="tabular-nums">{{ settings.split.randomState }}</span>
@@ -262,7 +274,10 @@ function reseed(): void {
     </AppDialog>
   </div>
 
-  <AppEmpty v-else-if="kind" :reason="t(emptyReason)" :next="t(emptyNext)" />
+  <div v-else-if="kind" class="flex min-h-full flex-col gap-5">
+    <AppEmpty :reason="t(emptyReason)" :next="t(emptyNext)" />
+    <StepActionBar v-if="wizard.step !== undefined" :wizard="wizard" end-is-next />
+  </div>
 
   <!--
     **종류를 모르면 종류별 문구를 안 부른다.** `stepTextKey`는 등록부에 줄이 없을 때

@@ -606,7 +606,7 @@ function onStratify(event: Event): void {
         class="mt-3 flex flex-col gap-4"
         :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
       >
-        <div>
+        <div :class="wizardTitle === undefined ? '' : 'contents'">
           <label class="flex cursor-pointer items-start gap-2">
             <input
               :ref="testChoiceRadios.register('holdout')"
@@ -622,7 +622,11 @@ function onStratify(event: Event): void {
             </span>
           </label>
 
-          <div v-if="splitsByRatio" class="mt-3 ml-6 flex flex-col gap-4">
+          <div
+            v-if="splitsByRatio"
+            class="mt-3 flex flex-col gap-4"
+            :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+          >
             <slot name="split-ratio" />
 
             <div>
@@ -642,7 +646,7 @@ function onStratify(event: Event): void {
           </div>
         </div>
 
-        <div>
+        <div :class="wizardTitle === undefined ? '' : 'contents'">
           <label class="flex cursor-pointer items-start gap-2">
             <input
               :ref="testChoiceRadios.register('provided')"
@@ -658,7 +662,11 @@ function onStratify(event: Event): void {
             </span>
           </label>
 
-          <div v-if="testChoice === 'provided'" class="mt-3 ml-6">
+          <div
+            v-if="testChoice === 'provided'"
+            class="mt-3"
+            :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+          >
             <template v-if="testPhotos > 0">
               <p class="text-ink-soft">
                 {{ t('preprocess.testImagesUsing', { count: testPhotos }) }}

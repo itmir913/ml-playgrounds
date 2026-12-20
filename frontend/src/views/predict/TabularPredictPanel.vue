@@ -405,14 +405,19 @@ const inputStatus = computed<{ text: string; caution: boolean } | null>(() => {
 })
 
 /**
- * 마법사 (`open-decisions.md` 125). **값을 직접 넣을 때만 나눈다** — 파일 예측은 표 하나다. [예측하기]를
+ * 마법사 (`open-decisions.md` 125). 값을 직접 넣든 파일로 하든 입력과 답이다. [예측하기]를
  * 누르면 답으로 간다.
  */
-const wizard = useStepWizard('predict', () =>
-  models.value.length > 0 && inputMode.value === 'value'
-    ? ['predict.tabular.inputTitle', 'predict.answerTitle']
-    : ['steps.predict.label'],
-)
+const wizard = useStepWizard('predict', () => models.value.length > 0)
+
+/** 파일 쪽의 [이 데이터 사용]. 앉으면 마법사는 결과로 데려간다. */
+async function applyFile(): Promise<void> {
+  await batch.value?.apply()
+  if (batch.value?.opened === null && hasPredictFile.value) wizard.go('predict.answerTitle')
+}
+
+/** [예측하기]가 서는가. **답이 없으면 답 스텝에도 선다** — 거르개를 누르면 답이 지워지는데 다시 누를 단추가 앞 스텝에만 있었다. */
+const asks = computed(() => wizard.shows('predict.tabular.inputTitle') || answers.value.size === 0)
 
 const answerListEl = ref<HTMLElement | null>(null)
 const inputRowEl = ref<HTMLElement | null>(null)
@@ -444,6 +449,10 @@ const hasPredictFile = computed(() => batch.value?.hasFile === true)
 
 /** 고르는 중인 파일. **그동안 바가 드는 것은 [파일 선택]이 아니라 [이 데이터 사용]이다.** */
 const picking = computed(() => batch.value?.opened ?? null)
+// 시트와 머리글을 정하는 자리는 입력 스텝이다.
+watch(picking, (now) => {
+  if (now !== null) wizard.go('predict.tabular.inputTitle')
+})
 
 /**
  * 계산이 도는 중인가. **두 모드를 다 본다** — 값 모드는 `predicting`, 파일 모드는
@@ -586,8 +595,13 @@ async function run(): Promise<void> {
     <div v-if="models.length === 0" class="grid min-h-0 flex-1 place-items-center xl:col-span-5">
       <AppEmpty :reason="t('predict.tabular.emptyReason')" :next="t('predict.tabular.emptyNext')" />
     </div>
+    <StepActionBar
+      v-if="models.length === 0 && wizard.step !== undefined"
+      :wizard="wizard"
+      end-is-next
+    />
 
-    <template v-else>
+    <template v-if="models.length > 0">
       <!--
         **누르는 것은 전부 바에 모인다** (architecture.md §8.13.1 "동작 바는 화면들이
         함께 쓴다"). 이미지 경로와 같은 컴포넌트이고 같은 자리다.
@@ -596,7 +610,7 @@ async function run(): Promise<void> {
         v-if="inputMode === 'value'"
         :beside="wizard.step === undefined"
         :wizard="wizard"
-        :end-is-next="wizard.shows('predict.tabular.inputTitle')"
+        :end-is-next="asks"
       >
         <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. 입력 칸이 보일 때만이다. -->
         <template v-if="wizard.shows('predict.tabular.inputTitle')" #more>
@@ -615,7 +629,7 @@ async function run(): Promise<void> {
           </AppButton>
         </template>
 
-        <template v-if="wizard.shows('predict.tabular.inputTitle')" #end>
+        <template v-if="asks" #end>
           <!--
             **빈 칸으로는 잠그지 않는다** (`open-decisions.md` 65 ③). 칸은 모델들이 보는 열의
             합집합이라, 한 모델만 보는 칸이 비어 있어도 나머지 모델은 예측할 수 있다 — 합집합으로
@@ -676,7 +690,7 @@ async function run(): Promise<void> {
         </template>
 
         <!-- [제거]는 본문의 몫이다 — 엄지 바에는 파일을 고르고 내려받는 것만 선다. -->
-        <template v-else-if="hasPredictFile" #more>
+        <template v-else-if="hasPredictFile && wizard.shows('predict.tabular.inputTitle')" #more>
           <AppButton variant="secondary" :lock="batchLock" :action="() => batch?.remove()">
             {{ t('predict.tabular.fileRemove') }}
           </AppButton>
@@ -687,12 +701,13 @@ async function run(): Promise<void> {
             <AppButton variant="secondary" @click="batch?.cancelPick()">
               {{ t('common.cancel') }}
             </AppButton>
-            <AppButton :lock="batchLock" :action="() => batch?.apply()">
+            <AppButton :lock="batchLock" :action="applyFile">
               {{ t('data.tabular.use') }}
             </AppButton>
           </template>
           <template v-else>
             <AppButton
+              v-if="!hasPredictFile || wizard.shows('predict.tabular.inputTitle')"
               :variant="wizard.step === undefined || hasPredictFile ? 'secondary' : 'primary'"
               :lock="batchLock"
               @click="pickPredictFile"
@@ -700,7 +715,7 @@ async function run(): Promise<void> {
               {{ hasPredictFile ? t('predict.tabular.fileChange') : t('data.tabular.choose') }}
             </AppButton>
             <AppButton
-              v-if="hasPredictFile"
+              v-if="hasPredictFile && wizard.shows('predict.answerTitle')"
               :variant="wizard.step === undefined ? 'primary' : 'secondary'"
               :lock="batchLock"
               :action="() => batch?.download()"
@@ -762,7 +777,8 @@ async function run(): Promise<void> {
         세로 쌓기다.
       -->
       <div
-        class="flex min-h-0 flex-1 flex-col gap-5 xl:col-span-5 xl:col-start-1 xl:row-start-2"
+        class="flex min-h-0 flex-col gap-5 xl:col-span-5 xl:col-start-1 xl:row-start-2"
+        :class="wizard.step === undefined ? 'flex-1' : ''"
         data-kind="predict-body"
       >
         <!--
@@ -775,7 +791,7 @@ async function run(): Promise<void> {
       -->
         <PredictFilters
           v-if="wizard.shows('predict.answerTitle')"
-          :class="wizard.step === undefined ? '' : 'max-lg:order-1'"
+          :folded="wizard.step !== undefined"
           :axes="axes"
           :filter="filter"
           :count="filterCount"
@@ -912,6 +928,13 @@ async function run(): Promise<void> {
           <AppPanel v-else class="min-h-0 flex-1">
             <BatchPredict
               ref="batch"
+              :part="
+                wizard.step === undefined
+                  ? undefined
+                  : wizard.at === 'predict.answerTitle'
+                    ? 'answers'
+                    : 'file'
+              "
               :models="visibleUsable"
               :preprocessors="preprocessors"
               :dataset="dataset"

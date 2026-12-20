@@ -121,10 +121,28 @@
     "regression": "回帰(Regression)",
     "clustering": "クラスタリング(Clustering)"
   },
-  "taskTypeHelp": {
-    "classification": "データが決められたクラスのどれに属するかを予測します。",
-    "regression": "クラスではなく数値を予測します。",
-    "clustering": "正解なしで、似たデータをいくつかのクラスタに分けます。"
+  "wizard": {
+    "addPhotosFirst": "[前へ]を押して、先に写真を追加してください。",
+    "columnSearch": "列名を検索",
+    "columnSearchEmpty": "検索した名前の列はありません。",
+    "filter": "表示する結果を選択",
+    "elsewhere": "別の学習環境で追加したモデルがあります。({models})",
+    "name": "ウィザードモード",
+    "taskType": {
+      "classification": "データが決められたクラスのどれに属するかを予測します。",
+      "regression": "クラスではなく数値を予測します。",
+      "clustering": "正解なしで、似たデータをいくつかのクラスタに分けます。"
+    },
+    "hint": {
+      "categories": "区別したいものごとにクラスを作成してください。クラスタリングだけの場合は作成しなくてもかまいません。",
+      "photos": "写真を追加してください。写真を押して選択すると、別のクラスに移動できます。",
+      "predictPhotos": "予測する写真を追加して、[予測を実行]を押してください。",
+      "dataPreview": "データが正しく読み込まれたか確認して、[次へ]を押してください。",
+      "dataSummary": "データ型と欠損値の数を確認してください。列名を押すとグラフが開きます。",
+      "sample": "データをすべて使用するか、一部だけ使用するかを選択してください。",
+      "cleaning": "欠損値の処理、スケーリング、カテゴリエンコーディングの方法を選択してください。",
+      "models": "モデルを押すと追加され、もう一度押すと除外されます。"
+    }
   },
   "tasks": {
     "datasetReady": "データの\u200b読み込み",
@@ -685,8 +703,7 @@
     "selectAll": "すべて選択",
     "clearAll": "すべて解除",
     "prevPage": "前へ",
-    "nextPage": "次へ",
-    "wizard": "ウィザードモード"
+    "nextPage": "次へ"
   },
   "language": {
     "en": "English",

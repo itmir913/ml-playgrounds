@@ -606,8 +606,8 @@ describe('프런트엔드 전용 코드', () => {
     expect(used.filter((key) => !declared.has(key))).toEqual([])
     for (const strings of [english, korean]) {
       expect(['target', 'feature'].filter((one) => !strings.has(`columnHelp.${one}`))).toEqual([])
-      const help = [...strings.keys()].filter((key) => key.startsWith('taskTypeHelp.')).sort()
-      expect(help).toEqual(TASK_TYPES.map((one) => `taskTypeHelp.${one}`).sort())
+      const help = [...strings.keys()].filter((key) => key.startsWith('wizard.taskType.')).sort()
+      expect(help).toEqual(TASK_TYPES.map((one) => `wizard.taskType.${one}`).sort())
     }
   })
 
@@ -904,7 +904,7 @@ describe('화면이 부르는 키가 로케일에 있다', () => {
     'runtimes.', //   〃
     'hyperparams.', // 손잡이마다 이름이 있다
     'taskTypes.', // 과제 유형마다 이름이 있고 남는 것이 없다
-    'taskTypeHelp.', //   〃 (마법사의 한 줄 설명)
+    'wizard.taskType.', //   〃 (마법사의 한 줄 설명)
     'tasks.', // 체크리스트 항목마다 문구가 있다
     'steps.', // 단계마다 탭에 쓸 이름이 있다 (label만 조립한다 - ui-rules가 나머지를 막는다)
     'errors.', // 공유 코드는 errors.* 에서 찾는다

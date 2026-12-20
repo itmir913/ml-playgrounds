@@ -67,6 +67,7 @@ import {
   testCountByCategory,
 } from '@/project/images'
 import { dataSettings } from '@/project/schema'
+import { factLabelKey } from '@/router/steps'
 import { useStepWizard } from '@/step-wizard'
 import { useProjectStore, type ProjectRevision } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
@@ -687,8 +688,16 @@ async function commitRemoveCategory(): Promise<void> {
   retagPending(name, IMAGE_UNLABELED)
   removingCategory.value = null
 }
-/** 마법사 (`open-decisions.md` 125). 범주 칸은 함께 보며 사진을 옮기는 자리라 나누지 않는다 — 스텝이 하나다. */
-const wizard = useStepWizard('data', () => ['steps.data.label'])
+/** 마법사 (`open-decisions.md` 125). 범주를 만든 뒤 사진을 추가한다. */
+const PHOTO_STEP = factLabelKey('datasetReady', 'image')
+const wizard = useStepWizard('data')
+const part = computed(() =>
+  wizard.step === undefined ? undefined : wizard.at === PHOTO_STEP ? 'photos' : 'category',
+)
+// 판이 어디서나 사진을 받으므로, 읽은 묶음을 확인하는 자리로 데려간다.
+watch(shownBatch, (batch) => {
+  if (batch !== null) wizard.go(PHOTO_STEP)
+})
 </script>
 
 <template>
@@ -739,9 +748,21 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
           </AppButton>
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
         </template>
-        <template v-else-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
+        <!-- 범주가 없는 동안에는 가운데의 단추가 유일한 출처다. -->
+        <AppButton
+          v-else-if="part === 'category' && categories.length > 0"
+          variant="secondary"
+          @click="naming = { mode: 'create', from: '', value: '' }"
+        >
+          {{ t('data.image.newCategory') }}
+        </AppButton>
+        <template
+          v-else-if="
+            part !== 'category' && !shownBatch && (entries.length > 0 || categories.length > 0)
+          "
+        >
           <AppButton
-            :variant="wizard.step === undefined ? 'primary' : 'secondary'"
+            v-if="part === undefined"
             @click="naming = { mode: 'create', from: '', value: '' }"
           >
             {{ t('data.image.newCategory') }}
@@ -799,8 +820,35 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
       </StepFact>
     </StepFacts>
 
+    <!-- 마법사에서는 제목 아래의 안내가 할 일을 말하므로 누를 것 하나만 선다. -->
     <div
-      v-if="entries.length === 0 && categories.length === 0"
+      v-if="
+        part === 'category'
+          ? categories.length === 0
+          : part === 'photos' && entries.length === 0 && categories.length === 0
+      "
+      class="grid min-h-64 place-items-center rounded-card border-2 border-dashed p-5 transition-colors"
+      :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
+    >
+      <AppButton
+        v-if="part === 'category'"
+        size="lg"
+        @click="naming = { mode: 'create', from: '', value: '' }"
+      >
+        {{ t('data.image.newCategory') }}
+      </AppButton>
+      <ImageSourceMenu
+        v-else
+        size="lg"
+        variant="primary"
+        :label="t('data.image.add')"
+        :context="sources"
+        :pick="pickUnlabeled"
+        :lock="busyLock"
+      />
+    </div>
+    <div
+      v-else-if="entries.length === 0 && categories.length === 0"
       class="grid min-h-96 flex-1 place-items-center rounded-card border-2 border-dashed transition-colors"
       :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
     >
@@ -853,6 +901,7 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
           :key="category"
           :label="category"
           :entries="entriesOf(category)"
+          :part="part"
           :urls="urls"
           :selected="selected"
           :sources="sources"
@@ -871,7 +920,7 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
         학생에게 빈 칸이 남아 있을 이유가 없다.
       -->
       <ImageGrid
-        v-if="(counts.get(IMAGE_UNLABELED) ?? 0) > 0"
+        v-if="part !== 'category' && (counts.get(IMAGE_UNLABELED) ?? 0) > 0"
         :label="t('meta.image.unlabeled')"
         :entries="unlabeled"
         :urls="urls"
@@ -898,10 +947,13 @@ const wizard = useStepWizard('data', () => ['steps.data.label'])
       `fixed`로 붙이면 그 위에 겹친다.
     -->
     <div
-      v-if="selected.size > 0"
+      v-if="selected.size > 0 && part !== 'category'"
       class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-thumb"
     >
-      <span class="font-bold">{{ t('data.image.selected', selected.size) }}</span>
+      <!-- 마법사에서는 수가 제 줄에 선다 — 옆에 두면 고를 때마다 수의 폭만큼 나머지가 밀린다. -->
+      <span class="font-bold" :class="part === undefined ? '' : 'basis-full'">
+        {{ t('data.image.selected', selected.size) }}
+      </span>
       <!--
         **목록 칸이 막대 폭을 넘지 않는다.** `<select>`는 가장 긴 선택지만큼 넓어지는데
         선택지가 학생의 범주 이름이라, 긴 이름 하나로 휴대폰 문서가 옆으로 부푼다. 줄은 막대

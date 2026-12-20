@@ -54,6 +54,11 @@ const props = withDefaults(
      */
     label?: string | undefined
     /**
+     * 이 단추가 시작한 일이 **이미 도는 중인가.** 모양만 바꾸고 잠그지 않는다(잠그는 것은 `lock`이다). 도는 동안 단추가
+     * 다시 마운트되면 제 `running`을 잃어 일하는 중이 아니라 잠긴 것으로 보인다.
+     */
+    busy?: boolean
+    /**
      * 누르면 할 일. **끝날 때까지 버튼이 꺼진다.**
      *
      * 던져도 여기서 삼키지 않는다 — 실패를 다루는 것은 부르는 쪽의 일이다.
@@ -75,6 +80,8 @@ const props = withDefaults(
 const running = ref(false)
 
 const blocked = computed(() => isLocked(props.lock) || running.value)
+/** 일하는 중의 모양인가. */
+const working = computed(() => running.value || props.busy)
 
 async function run(): Promise<void> {
   if (props.action === undefined || blocked.value) return
@@ -150,20 +157,20 @@ const SIZES: Readonly<Record<Size, string>> = {
     :type="type"
     :disabled="blocked"
     :aria-label="label"
-    :aria-busy="running"
+    :aria-busy="working"
     class="relative inline-flex items-center justify-center gap-2 rounded-control font-bold transition-colors disabled:pointer-events-none"
-    :class="[isLocked(lock) && !running ? LOCKED_FACE : VARIANTS[variant], SIZES[size]]"
+    :class="[isLocked(lock) && !working ? LOCKED_FACE : VARIANTS[variant], SIZES[size]]"
     @click="run"
   >
     <!--
       **도는 동안 글자가 바뀐다.** `pending`을 안 준 버튼은 원래 글자를 그대로 쓴다 —
       짧게 끝나는 자리까지 글자가 깜빡이면 그게 더 시끄럽다.
     -->
-    <slot v-if="running" name="pending"><slot /></slot>
+    <slot v-if="working" name="pending"><slot /></slot>
     <slot v-else />
     <!-- 도는 표시는 오른쪽 여백에 겹쳐 선다 — 자리를 차지하면 옆 버튼이 밀린다. -->
     <span
-      v-if="running"
+      v-if="working"
       data-spinner
       aria-hidden="true"
       class="absolute top-1/2 right-0.5 size-3 -translate-y-1/2 animate-spin rounded-full border-2 border-current border-t-transparent"

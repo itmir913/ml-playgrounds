@@ -80,6 +80,7 @@ import {
 } from '@/project/images'
 import { dataSettings } from '@/project/schema'
 import { yieldToScreen } from '@/screen'
+import { factLabelKey } from '@/router/steps'
 import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
@@ -527,6 +528,7 @@ async function run(watch?: WatchWriteId): Promise<void> {
     return
   }
 
+  wizard.go(ANSWER_STEP)
   const predictJob = prediction.start(watch === undefined ? undefined : { watch })
   // **막지 않는 일이다.** 도는 동안에도 사진은 더 받는다(§8.10.3). 그래도 손잡이는
   // 맡긴다 — 떠나면 12.4MB 내려받기가 함께 끊겨야 한다 (§8.10.4).
@@ -800,9 +802,32 @@ const filterCount = computed(() =>
 const filteredOut = computed(() => models.value.length > 0 && visible.value.length === 0)
 
 /** 아무 사진도 안 그리는 동안에는 쪽 넘기기도 뜻이 없다. */
-const showPages = computed(() => totalPages.value > 1 && !filteredOut.value)
-/** 마법사 (`open-decisions.md` 125). 사진과 답을 한 카드에서 함께 본다 — 스텝이 하나다. */
-const wizard = useStepWizard('predict', () => ['steps.predict.label'])
+const showPages = computed(() => totalPages.value > 1 && (choosing.value || !filteredOut.value))
+/** 마법사 (`open-decisions.md` 125). 사진을 추가하고 [예측하기]를 누르면 답으로 간다 — 표와 같다. */
+const PHOTO_STEP = factLabelKey('datasetReady', 'image')
+const ANSWER_STEP = 'predict.answerTitle'
+const wizard = useStepWizard('predict', () => models.value.length > 0)
+const answering = computed(() => wizard.shows(ANSWER_STEP))
+/** 사진만 놓인 격자인가. 원래 화면은 답과 나란한 목록이다. */
+const choosing = computed(
+  () => wizard.step !== undefined && wizard.steps.length > 1 && !answering.value,
+)
+/**
+ * [예측하기]가 서는가. 거르개를 바꾸거나 쪽을 넘기면 답이 없는 사진이 생긴다. **마법사의 답 스텝에 사진이 없으면 안 선다** —
+ * 사진을 추가하는 단추가 앞 스텝에 있어, 누르면 여기 없는 단추를 누르라고 알린다.
+ */
+const asks = computed(() => {
+  if (!answering.value || wizard.step === undefined || predicting.value) return true
+  if (photos.value.length === 0) return wizard.at !== ANSWER_STEP
+  return shown.value.length === 0 || shown.value.some((photo) => !answers.value.has(photo.hash))
+})
+// 새 사진은 답이 없다. 판이 어디서나 받으므로 사진 쪽으로 데려간다.
+watch(
+  () => photos.value.length,
+  (now, before) => {
+    if (now > before) wizard.go(PHOTO_STEP)
+  },
+)
 </script>
 
 <template>
@@ -825,9 +850,10 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       **진행 표시가 바 안에 서는 이유**는 짧기 때문이다. 긴 문장은 바를 두 줄로 만든다
       (`StepActionBar` 주석).
     -->
-    <StepActionBar :wizard="wizard" :end-is-next="answers.size === 0">
+    <StepActionBar :wizard="wizard" :end-is-next="answers.size === 0 && asks">
       <!-- 사진 고르기 메뉴와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. -->
       <template #more>
+        <!-- 마법사의 답 쪽에는 사진을 고르는 단추가 없다 — 앞 스텝의 일이다. -->
         <!--
           **빈 상태에서는 이 버튼이 없다** (architecture.md §8.9). 화면 가운데 빈 상태가
           이미 같은 버튼을 들고 있고, **그것이 그 동작의 유일한 출처여야** 학생이 "둘이
@@ -835,7 +861,7 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
           예측 화면만 어긋나 있었다 (2026-08-29 화면 실측 B-5).
         -->
         <ImageSourceMenu
-          v-if="photos.length > 0"
+          v-if="photos.length > 0 && (choosing || wizard.step === undefined)"
           :label="t('predict.image.add')"
           :context="sources"
           :pick="pickPhotos"
@@ -846,7 +872,7 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
           있는 일이 프로젝트를 새로 만드는 것뿐이다.
         -->
         <AppButton
-          v-if="photos.length > 0"
+          v-if="photos.length > 0 && (choosing || wizard.step === undefined)"
           variant="secondary"
           :lock="photosLocked"
           @click="clearing = true"
@@ -872,7 +898,12 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
 
       <template #end>
         <AppButton
-          :variant="wizard.step !== undefined && answers.size > 0 ? 'secondary' : 'primary'"
+          v-if="asks"
+          :variant="
+            wizard.step !== undefined && (answers.size > 0 || photos.length === 0)
+              ? 'secondary'
+              : 'primary'
+          "
           :lock="busyLock"
           :action="() => run()"
         >
@@ -888,7 +919,13 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       학생이 시험해 봐야 안다.
     -->
     <div
-      v-if="photos.length === 0"
+      v-if="photos.length === 0 && wizard.at === ANSWER_STEP"
+      class="grid min-h-64 place-items-center"
+    >
+      <AppEmpty :reason="t('predict.image.emptyReason')" :next="t('wizard.addPhotosFirst')" />
+    </div>
+    <div
+      v-else-if="photos.length === 0"
       class="grid min-h-0 flex-1 place-items-center rounded-panel border-2 border-dashed transition-colors"
       :class="inviting ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
     >
@@ -909,7 +946,8 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       판정한다) - 실험이 하나뿐인데 거를 것을 보이면 아무것도 안 하는 버튼이 된다.
     -->
     <PredictFilters
-      v-else-if="showFilters"
+      v-else-if="showFilters && answering"
+      :folded="wizard.step !== undefined"
       :axes="axes"
       :filter="filter"
       :count="filterCount"
@@ -928,7 +966,10 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       답이 설 자리가 없어서** 역시 할 말이 없다 — 빈 화면 아래에 주의색 한 줄만 남으면
       학생은 자기가 뭘 잘못한 줄 안다.
     -->
-    <p v-if="showsClusterNames(visible, photos.length > 0)" class="font-bold text-caution">
+    <p
+      v-if="answering && showsClusterNames(visible, photos.length > 0)"
+      class="font-bold text-caution"
+    >
       {{ t('predict.clusterAnswerNote') }}
     </p>
 
@@ -937,7 +978,10 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       고정 바에 안 넣는다 — 필터가 바 밖에 서는 것과 같고, 휴대폰에서 바는 이미 버튼 셋이다.
       **잠그지 않는다.** 예측 중에도 보는 방식은 바꿀 수 있다.
     -->
-    <label v-if="photos.length > 0 && !filteredOut" class="flex cursor-pointer items-center gap-2">
+    <label
+      v-if="answering && photos.length > 0 && !filteredOut"
+      class="flex cursor-pointer items-center gap-2"
+    >
       <input
         type="checkbox"
         class="size-4 shrink-0 accent-brand"
@@ -947,7 +991,20 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
       <span class="font-bold">{{ t('predict.image.cardsToggle') }}</span>
     </label>
 
-    <div v-if="filteredOut" class="grid min-h-0 flex-1 place-items-center">
+    <ul v-if="choosing && photos.length > 0" class="photo-grid grid gap-3">
+      <li v-for="photo in shown" :key="photo.hash" class="flex flex-col gap-1">
+        <img
+          :src="urls.get(photo.hash)"
+          :alt="t('predict.image.photo')"
+          loading="lazy"
+          class="aspect-square w-full rounded-control border border-line bg-surface-sunken object-cover"
+        />
+        <AppButton variant="ghost" :lock="photosLocked" :action="() => removeOne(photo.hash)">
+          {{ t('predict.image.remove') }}
+        </AppButton>
+      </li>
+    </ul>
+    <div v-else-if="filteredOut" class="grid min-h-0 flex-1 place-items-center">
       <AppEmpty :reason="t('predict.filterEmptyReason')" :next="t('predict.filterEmptyNext')" />
     </div>
 
@@ -996,6 +1053,7 @@ const wizard = useStepWizard('predict', () => ['steps.predict.label'])
             지우기는 묻는다.
           -->
           <AppButton
+            v-if="wizard.step === undefined"
             variant="ghost"
             class="self-start md:order-last"
             :lock="photosLocked"

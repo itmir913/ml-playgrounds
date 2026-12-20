@@ -11,7 +11,8 @@ import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import { WIZARD_NEXT_SETTLE_MS } from '@/limits'
-import { lockFor } from '@/locks'
+import { isLocked, lockFor } from '@/locks'
+import { STEP_IDS, type StepId } from '@/router/steps'
 import { enterWizardStage, stageBeside, type StepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
@@ -28,23 +29,33 @@ const { t } = useI18n()
 const router = useRouter()
 const project = useProjectStore()
 
+function lockOf(step: StepId) {
+  return lockFor('step', {
+    step,
+    projectOpen: project.projectId !== null,
+    facts: project.facts,
+    taskType: project.taskType,
+    dataType: project.dataType,
+  })
+}
+
 /** 넘어갈 단계. 이 화면 안에서 넘기면 없다. */
-const stage = computed(() => stageBeside(props.wizard, props.by))
+const stage = computed(() => {
+  const beside = stageBeside(props.wizard, props.by)
+  if (beside === undefined || props.by > 0) return beside
+  // 되돌아갈 때 잠긴 단계는 건너뛴다 — 남의 파일을 열면 바로 앞 단계가 잠겨 있어 돌아갈 길이 막힌다.
+  const open = STEP_IDS.slice(0, STEP_IDS.indexOf(beside) + 1).filter(
+    (one) => !isLocked(lockOf(one)),
+  )
+  return open.at(-1) ?? beside
+})
 const inside = computed(() => {
   const next = (props.wizard.step ?? 0) + props.by
   return next >= 0 && next < props.wizard.steps.length
 })
 
 const lock = computed(() => {
-  if (stage.value !== undefined) {
-    return lockFor('step', {
-      step: stage.value,
-      projectOpen: project.projectId !== null,
-      facts: project.facts,
-      taskType: project.taskType,
-      dataType: project.dataType,
-    })
-  }
+  if (stage.value !== undefined) return lockOf(stage.value)
   const page = props.wizard.step ?? 0
   return props.by < 0
     ? lockFor('pageFirst', { page })

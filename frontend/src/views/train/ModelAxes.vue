@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
 import AppChoices, { type Choice } from '@/components/AppChoices.vue'
+import { nameList } from '@/data/columns'
 import { formatBytes } from '@/composables/useFormat'
 import AppEmpty from '@/components/AppEmpty.vue'
 import type { AlgorithmOption } from '@/ml/algorithms'
@@ -131,30 +132,30 @@ function withReason(axis: 'algorithms' | 'runtimes', choice: AxisChoice, label: 
 const taskChoices = computed<Choice[]>(() =>
   props.taskTypes.map((taskType) => ({
     id: taskType,
-    ...(props.part === undefined ? {} : { note: t(`taskTypeHelp.${taskType}`) }),
+    ...(props.part === undefined ? {} : { note: t(`wizard.taskType.${taskType}`) }),
     label: t(`taskTypes.${taskType}`),
   })),
 )
 
 /**
- * 마법사에서 이 모델을 **다른 학습 환경으로** 추가했으면 그 환경. 카드가 말하지 않으면 환경을 바꾼 순간 추가한 것이 전부
- * 풀린 것처럼 보인다. 둘 이상이면 처음 것이다 — 전부는 다음 스텝의 목록이 보인다.
+ * 마법사에서 **다른 학습 환경으로만** 추가한 모델들. 말하지 않으면 환경을 바꾼 순간 추가한 것이 전부 풀린 것처럼 보인다.
+ * 카드 안이 아니라 맨 아래 한 줄이다 — 카드에 붙이면 환경을 바꿀 때마다 카드의 높이가 달라진다.
  */
-function elsewhere(algorithm: string): string | undefined {
-  if (props.part === undefined) return undefined
-  const rows = props.chosen.filter((one) => one.algorithm === algorithm)
-  return rows.some((one) => one.runtime === runtime.value) ? undefined : rows[0]?.runtime
-}
+const elsewhere = computed(() => {
+  if (props.part !== 'models') return null
+  const names = axes.value.algorithms
+    .filter(
+      ({ id }) => !added.value.includes(id) && props.chosen.some((one) => one.algorithm === id),
+    )
+    .map(({ id }) => t(`algorithms.${id}`))
+  return names.length === 0 ? null : t('wizard.elsewhere', { models: nameList(names) })
+})
 
 // 줄마다 자기 사유와 자기 숫자를 들고 있다 (modelAxes).
 const modelChoices = computed<Choice[]>(() =>
-  axes.value.algorithms.map((choice) => {
-    const where = elsewhere(choice.id)
-    return {
-      ...withReason('algorithms', choice, t(`algorithms.${choice.id}`)),
-      ...(where === undefined ? {} : { note: t(`runtimes.${where}`) }),
-    }
-  }),
+  axes.value.algorithms.map((choice) =>
+    withReason('algorithms', choice, t(`algorithms.${choice.id}`)),
+  ),
 )
 
 const runtimeChoices = computed<Choice[]>(() =>
@@ -255,6 +256,7 @@ function onModel(id: string): void {
         :items="modelChoices"
         :selected="algorithm"
         :pressed="props.part === undefined ? undefined : added"
+        :steady="props.part !== undefined"
         @pick="onModel"
       />
 
@@ -280,6 +282,7 @@ function onModel(id: string): void {
         방법에서는 줄 자체가 없다 — 빈 자리를 비워 두면 축이 실행 방법마다 위아래로 뛴다.
       -->
       <p v-if="preparation" class="text-ink-soft">{{ preparation }}</p>
+      <p v-if="elsewhere" role="status" class="text-ink-soft">{{ elsewhere }}</p>
 
       <!-- [담기]도 같은 선으로 가른다. 고르는 일이 아니라 담는 일이다. -->
       <hr v-if="props.part === undefined" class="border-t border-dashed border-line-strong" />

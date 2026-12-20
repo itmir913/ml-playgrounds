@@ -124,6 +124,7 @@ export const RAW_PLACEHOLDERS: ReadonlySet<string> = new Set([
   'metric',
   'min',
   'model',
+  'models',
   'name',
   'names',
   'overall',

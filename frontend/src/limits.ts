@@ -2757,6 +2757,13 @@ export const FLOW_HOVER_LINGER_MS = 450
 export const WIZARD_NEXT_SETTLE_MS = 600
 
 /**
+ * 마법사 모드의 열 카드 위에 이름 검색이 서는 열의 수. 이보다 적으면 한두 번 굴려 다 보인다.
+ *
+ * **분류: 상한이 아니다.**
+ */
+export const WIZARD_COLUMN_SEARCH_FROM = 20
+
+/**
  * 마법사 모드의 번호 줄이 `lg`(1024px)에서도 제목 옆에 서는 스텝 수의 끝. 넘으면 `2xl`까지 제목 위에 선다 — 영어의
  * 다섯 이름은 1024px에서 제목 옆에 안 들어간다(실측 2026-12-20).
  *

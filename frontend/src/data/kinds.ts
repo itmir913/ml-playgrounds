@@ -13,11 +13,11 @@ import { defineAsyncComponent, type Component } from 'vue'
 
 import { IMAGE_ACCEPT } from '@/data/image/upload'
 import { TABULAR_ACCEPT } from '@/data/table-accept'
-import type { DataType, TaskType } from '@/project/schema'
+import type { DataType } from '@/project/schema'
 import type { EngineState } from '@/ml/backend'
+import { factStep, type KindWizardSteps } from '@/wizard-steps'
 import {
   DERIVED_LOCK_TEXT,
-  factAppliesTo,
   factLabelKey,
   KIND_SPECIFIC_STEP_TEXT,
   type FactKey,
@@ -68,10 +68,10 @@ export interface DataKind {
    */
   readonly prepContext: Component
   /**
-   * 전처리 마법사의 스텝마다의 제목 키 (`open-decisions.md` 125). `prepPanel`이 이 키로 무엇을 세울지 정한다.
-   * 하나뿐이면 번호 줄 없이 이전·다음만 선다. **유형이 안 쓰는 것은 스텝도 없다**(군집화의 타깃).
+   * 마법사 모드의 스텝 (`wizard-steps.ts`). 화면이 종류마다 다른 단계를 **전부** 적는다 — 하나라도 빠지면 컴파일이 깨진다.
+   * 판이 이 키로 무엇을 세울지 정한다. 하나뿐이면 번호 줄 없이 이전·다음만 선다.
    */
-  readonly prepSteps: (taskType?: TaskType) => readonly string[]
+  readonly wizardSteps: KindWizardSteps
   /**
    * 학습 화면 **머리**의 문맥. `prepContext`와 같은 사정이다 — 거기 있던 "타깃"과
    * "특성 n개"는 표에만 있는 말이고, 이미지에는 타깃 열이 없다.
@@ -277,15 +277,23 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/TabularPanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepContext.vue')),
-    prepSteps: (taskType) => [
-      ...(factAppliesTo('targetChosen', taskType, 'tabular')
-        ? [factLabelKey('targetChosen', 'tabular')]
-        : []),
-      factLabelKey('featuresChosen', 'tabular'),
-      'preprocess.tabular.sampleTitle',
-      'preprocess.testDataTitle',
-      'preprocess.tabular.cleaningTitle',
-    ],
+    wizardSteps: {
+      data: [
+        { key: 'data.tabular.previewTitle', hint: 'wizard.hint.dataPreview' },
+        { key: 'data.tabular.inspector', hint: 'wizard.hint.dataSummary' },
+      ],
+      preprocess: [
+        factStep('targetChosen', null, 'tabular'),
+        factStep('featuresChosen', null, 'tabular'),
+        { key: 'preprocess.tabular.sampleTitle', hint: 'wizard.hint.sample' },
+        { key: 'preprocess.testDataTitle', hint: null },
+        { key: 'preprocess.tabular.cleaningTitle', hint: 'wizard.hint.cleaning' },
+      ],
+      predict: [
+        { key: 'predict.tabular.inputTitle', hint: null },
+        { key: 'predict.answerTitle', hint: null },
+      ],
+    },
     trainContext: defineAsyncComponent(() => import('@/views/train/TabularTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/TabularPredictPanel.vue')),
     // **표도 자기 문장을 선언한다.** 이걸 비워 두고 `steps.*`에 표의 문장을 두었더니
@@ -310,7 +318,18 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/ImagePanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepContext.vue')),
-    prepSteps: () => ['preprocess.testDataTitle'],
+    wizardSteps: {
+      // 범주가 먼저다 — 사진은 범주마다 추가한다.
+      data: [
+        factStep('targetChosen', 'wizard.hint.categories', 'image'),
+        factStep('datasetReady', 'wizard.hint.photos', 'image'),
+      ],
+      preprocess: [{ key: 'preprocess.testDataTitle', hint: null }],
+      predict: [
+        { key: factLabelKey('datasetReady', 'image'), hint: 'wizard.hint.predictPhotos' },
+        { key: 'predict.answerTitle', hint: null },
+      ],
+    },
     trainContext: defineAsyncComponent(() => import('@/views/train/ImageTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/ImagePredictPanel.vue')),
     stepText: {

@@ -15,7 +15,7 @@
  * 이 컴포넌트가 알기 시작하면 다른 축에 다시 쓸 수 없다.
  */
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { LOCKED_FACE } from '@/components/locked-face'
 import { splitLabel } from '@/i18n'
@@ -83,6 +83,11 @@ const props = defineProps<{
    * `app-choices.spec.ts`의 "축 이름을 화면에서만 숨기면"이 문다.
    */
   hideLabel?: boolean
+  /**
+   * 사유가 사실이 아니게 되어도 **그 줄의 자리는 남기는가.** 아래에 있는 다른 축을 눌러 사유가 사라지면, 그 축이 누르는
+   * 중에 위로 올라온다(마법사의 모델 카드와 학습 환경).
+   */
+  steady?: boolean
 }>()
 
 defineSlots<{
@@ -105,6 +110,12 @@ const opened = ref<string | null>(null)
 const reason = computed(() => {
   const item = props.items.find((one) => one.id === opened.value)
   return item && isLocked(item.lock) ? item.reason : undefined
+})
+
+/** 남겨 둔 자리의 글. 안 보이고 안 읽힌다. */
+const held = ref('')
+watch(reason, (now) => {
+  if (now !== undefined) held.value = now
 })
 
 function press(item: Choice): void {
@@ -240,5 +251,8 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
 
     <!-- 이유 없이 회색이면 학생은 고장으로 본다. 누른 칸의 사유가 여기 뜬다. -->
     <p v-if="reason" role="status" class="mt-1.5 text-caution">{{ reason }}</p>
+    <p v-else-if="props.steady && opened !== null" aria-hidden="true" class="invisible mt-1.5">
+      {{ held }}
+    </p>
   </div>
 </template>

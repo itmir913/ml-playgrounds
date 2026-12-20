@@ -30,6 +30,8 @@ const props = defineProps<{
   /** 해시 -> 썸네일 주소. */
   urls: ReadonlyMap<string, string>
   selected: ReadonlySet<string>
+  /** 마법사의 스텝(`open-decisions.md` 125). 범주를 정하는 쪽과 사진을 넣는 쪽이다. 없으면 둘 다 선다. */
+  part?: 'category' | 'photos' | undefined
   /** 범주가 아니라 상태인 자리인가. 이름 바꾸기·없애기가 없다. */
   unlabeled?: boolean
   /**
@@ -142,6 +144,7 @@ const shown = computed(() =>
           **같은 메뉴**다(결정 6) — 사진 선택·폴더 선택·그리기가 전부 이 칸으로 간다.
         -->
         <ImageSourceMenu
+          v-if="props.part !== 'category'"
           variant="ghost"
           class="-mx-2 -my-2.5"
           :label="t('data.image.addHere')"
@@ -153,14 +156,14 @@ const shown = computed(() =>
           범주를 옮기는 일이 실제로는 못 하는 일이 된다.
         -->
         <AppButton
-          v-if="props.entries.length > 0"
+          v-if="props.entries.length > 0 && props.part !== 'category'"
           variant="ghost"
           class="-mx-2 -my-2.5"
           @click="emit('pickAll')"
         >
           {{ everyPicked ? t('common.clearAll') : t('common.selectAll') }}
         </AppButton>
-        <template v-if="!props.unlabeled">
+        <template v-if="!props.unlabeled && props.part !== 'photos'">
           <AppButton variant="ghost" class="-mx-2 -my-2.5" @click="emit('rename')">
             {{ t('data.image.rename') }}
           </AppButton>
@@ -190,8 +193,9 @@ const shown = computed(() =>
       **사진 한 줄이 서는 높이만큼 준다** — 채워졌을 때와 비었을 때 칸 크기가 크게
       달라지면, 사진을 넣는 순간 옆 칸이 밀려 화면이 흔들린다.
     -->
+    <template v-if="props.part === 'category'" />
     <div
-      v-if="props.entries.length === 0"
+      v-else-if="props.entries.length === 0"
       class="grid min-h-64 place-items-center rounded-control border-2 border-dashed border-line px-4 py-6 text-center text-base text-ink-faint"
     >
       {{ t('data.image.emptyCategory') }}
@@ -241,7 +245,10 @@ const shown = computed(() =>
       [전체 선택]은 이 칸 전체를 고르지 이 쪽만 고르지 않는다 — 쪽은 보는 단위이지
       고르는 단위가 아니다.
     -->
-    <div v-if="totalPages > 1" class="flex items-center justify-between gap-4">
+    <div
+      v-if="totalPages > 1 && props.part !== 'category'"
+      class="flex items-center justify-between gap-4"
+    >
       <AppButton
         variant="secondary"
         :lock="lockFor('pageFirst', { page })"
