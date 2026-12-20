@@ -11,6 +11,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import StepActionBar from '../src/components/StepActionBar.vue'
 import { i18n, setLocale } from '../src/i18n'
@@ -43,6 +44,17 @@ function bar(step?: StepId, slots: Record<string, string> = SLOTS) {
     attachTo: document.body,
   })
 }
+
+/** 문자열이 아닌 슬롯 — 감싼 화면이 그대로 넘긴다. */
+const slots = {
+  default: () => h('button', { 'data-probe': 'fill' }),
+  end: () => h('button', { 'data-probe': 'end' }),
+  below: () => h('p', { 'data-probe': 'status' }),
+}
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/', component: { render: () => null } }],
+})
 
 type Bar = ReturnType<typeof bar>
 
@@ -249,6 +261,43 @@ describe('폭을 넘을 때 포커스', () => {
     expect(document.activeElement).toBe(button)
     await resize(true)
     expect(document.activeElement).toBe(button)
+    wrapper.unmount()
+  })
+})
+
+describe('마법사의 바닥 줄', () => {
+  const wizard = {
+    screen: 'train',
+    steps: ['tasks.algorithmsChosen', 'tasks.trainingDone'],
+    step: 1,
+    at: 'tasks.trainingDone',
+    hint: undefined,
+    shows: () => true,
+    go: () => {},
+    turn: () => {},
+  } as const
+
+  /** 좁은 칸과 넓은 칸이 이름을 나눠 쓰면, 줄일 때 나중에 지워지는 쪽이 새 자리를 지운다. */
+  it('lg 경계를 오가도 말과 단추가 바닥 줄에 남는다', async () => {
+    const wrapper = mount(
+      { render: () => h('div', [h(StepActionBar, { wizard, endIsNext: true }, slots)]) },
+      { global: { plugins: [i18n, router] }, attachTo: document.body },
+    )
+    await nextTick()
+    await nextTick()
+    const homes = (): (string | undefined)[] =>
+      ['status', 'fill', 'end'].map((probe) => {
+        const found = document.querySelectorAll(`[data-probe="${probe}"]`)
+        expect(found, probe).toHaveLength(1)
+        return found[0]!.closest('[data-kind]')?.getAttribute('data-kind') ?? undefined
+      })
+    const all = ['wizard-bar', 'wizard-bar', 'wizard-bar']
+    expect(homes()).toEqual(all)
+    for (const next of [false, true, false]) {
+      await resize(next)
+      await nextTick()
+      expect(homes(), next ? 'wide' : 'narrow').toEqual(all)
+    }
     wrapper.unmount()
   })
 })

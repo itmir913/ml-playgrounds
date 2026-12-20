@@ -749,6 +749,38 @@
       "expect": "cries",
       "loses": "못 읽는 수정한 날짜끼리 NaN을 돌려 이름표 가르기를 건너뛴다 — 순서가 읽은 순서에 달린다 (open-decisions.md 121)",
       "expectSpecs": ["tests/roster.spec.ts"]
+    },
+    {
+      "file": "src/components/StepActionBar.vue",
+      "find": "    fill(wide.value ? spots.gBelow : spots.gNote, [holders.below])",
+      "replace": "    fill(spots.gBelow, [holders.below])",
+      "expect": "cries",
+      "expectSpecs": ["tests/step-action-bar.spec.ts"],
+      "loses": "마법사에서 폭을 줄이면 잠긴 [학습하기]의 이유가 사라진다 (결정문 125)"
+    },
+    {
+      "file": "src/views/preprocess/ColumnPicker.vue",
+      "find": "                :lock=\"props.targetLock\"",
+      "replace": "                :lock=\"undefined\"",
+      "expect": "cries",
+      "expectSpecs": ["tests/step-wizard.spec.ts"],
+      "loses": "꺼진 화면에서 유형을 고르기 전에 타깃이 안 잠긴다 (결정문 126)"
+    },
+    {
+      "file": "src/components/WizardSteps.vue",
+      "find": "  { flush: 'sync' },",
+      "replace": "  { flush: 'pre' },",
+      "expect": "cries",
+      "expectSpecs": ["tests/step-wizard.spec.ts"],
+      "loses": "키보드로 [다음]을 누르면 초점이 문서로 떨어진다 (결정문 125)"
+    },
+    {
+      "file": "src/components/AppToolbar.vue",
+      "find": "      <WizardSwitch v-if=\"project.projectId !== null\" />",
+      "replace": "",
+      "expect": "cries",
+      "expectSpecs": ["tests/step-wizard.spec.ts"],
+      "loses": "넓은 화면에서 마법사를 켤 곳이 없다 (결정문 125)"
     }
   ]
 }

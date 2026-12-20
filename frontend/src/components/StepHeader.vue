@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import WizardSteps from '@/components/WizardSteps.vue'
 import { useFormat } from '@/composables/useFormat'
 import { STEP_ICONS } from '@/icons'
 import { WIZARD_BESIDE_MAX_STEPS } from '@/limits'
-import { shownWizard, wizardHint, wizardTitle } from '@/step-wizard'
+import { focusWaits, shownWizard, wizardHint, wizardTitle } from '@/step-wizard'
 
 /**
  * 작업 공간의 머리 (architecture.md §8.9).
@@ -44,10 +44,17 @@ const { t } = useI18n()
 const format = useFormat()
 /** 번호 줄의 이름이 많아 `lg`에서는 제목 옆에 안 들어가는가. */
 const crowded = computed(() => (shownWizard.value?.steps.length ?? 0) > WIZARD_BESIDE_MAX_STEPS)
+
+/** 단계를 넘어온 초점은 번호 줄(`WizardSteps`)이 받는다. 그것이 없거나 늦게 서는 화면에서는 Tab이 제목 다음부터 걷게 자리만 옮긴다. */
+const head = ref<HTMLElement | null>(null)
+onMounted(() => {
+  const name = head.value?.querySelector('h2')
+  if (focusWaits() && name) document.getSelection()?.collapse(name, 0)
+})
 </script>
 
 <template>
-  <header v-if="shownWizard && wizardTitle" class="flex flex-col gap-2">
+  <header v-if="shownWizard && wizardTitle" ref="head" class="flex flex-col gap-2">
     <div
       class="flex min-h-14 flex-col gap-2 lg:gap-3"
       :class="
@@ -69,14 +76,20 @@ const crowded = computed(() => (shownWizard.value?.steps.length ?? 0) > WIZARD_B
             {{ format.count(shownWizard.steps.length) }}
           </span>
         </p>
-        <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">{{ t(wizardTitle) }}</h2>
+        <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">
+          {{ t(wizardTitle) }}
+        </h2>
       </div>
     </div>
     <p v-if="wizardHint" data-kind="wizard-hint" class="text-lg leading-snug">
       {{ t(wizardHint) }}
     </p>
   </header>
-  <header v-else class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+  <header
+    v-else
+    ref="head"
+    class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2"
+  >
     <div class="min-w-0">
       <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ title }}</h2>
       <p class="mt-0.5 text-base leading-normal text-ink-soft">{{ purpose }}</p>

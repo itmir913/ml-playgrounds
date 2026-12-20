@@ -13,7 +13,7 @@ import AppButton from '@/components/AppButton.vue'
 import { WIZARD_NEXT_SETTLE_MS } from '@/limits'
 import { isLocked, lockFor } from '@/locks'
 import { STEP_IDS, type StepId } from '@/router/steps'
-import { enterWizardStage, stageBeside, type StepWizard } from '@/step-wizard'
+import { carryFocus, enterWizardStage, stageBeside, type StepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -70,7 +70,12 @@ function turn(): void {
     return
   }
   enterWizardStage(next, project.projectId, props.by)
-  void router.push({ name: next, params: { projectId: project.projectId } })
+  const held = document.activeElement
+  carryFocus(held instanceof HTMLElement && held.hasAttribute('data-turn'))
+  void router.push({ name: next, params: { projectId: project.projectId } }).then((refused) => {
+    // 머물렀으면(학습 중 나가기를 물렀을 때) 넘길 초점도 없다.
+    if (refused) carryFocus(false)
+  })
 }
 </script>
 

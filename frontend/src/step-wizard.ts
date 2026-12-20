@@ -60,6 +60,23 @@ export function enterWizardStage(screen: StepId, projectId: string | null, by: -
   goToWizardStep(screen, projectId, by < 0 ? LAST : undefined)
 }
 
+/**
+ * 단계를 넘는 단추에 초점이 있었는가. 단추는 화면과 함께 사라져 초점이 문서로 떨어진다 — 새 화면의 번호 줄(`WizardSteps`)이 설 때 한 번
+ * 꺼내 이어받는다. **초점이 없던 사람에게는 만들지 않는다.**
+ */
+let focusCrosses = false
+export function carryFocus(held: boolean): void {
+  focusCrosses = held
+}
+export function focusWaits(): boolean {
+  return focusCrosses
+}
+export function takeFocus(): boolean {
+  const held = focusCrosses
+  focusCrosses = false
+  return held
+}
+
 /** 화면이 들고 쓰는 것. 부품(`WizardSteps`·`WizardTurn`)이 이것을 그대로 받는다. */
 export interface StepWizard {
   readonly screen: StepId

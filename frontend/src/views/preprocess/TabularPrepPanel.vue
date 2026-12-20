@@ -149,6 +149,12 @@ const trainRowUsage = computed(() => {
  */
 const runPlan = computed(() => tabularPlanOf(project.file))
 
+/** 계획이 섰거나, 다 골랐는데 처리 방법 때문에 안 선다. */
+const keepsFitNote = computed(() => {
+  const current = runPlan.value
+  return current !== null && (current.ok || current.reason.kind !== 'pending')
+})
+
 /**
  * 다듬기가 표를 어떻게 바꾸는가 (`ml/preview.ts`). **판이 지어서 내려준다** — 카드가
  * 스스로 부르면 같은 설정에서 `transform`이 두 번 돈다.
@@ -1259,9 +1265,9 @@ const encodingHelp = computed(() =>
           {{ t('preprocess.tabular.cleaningTitle') }}
         </component>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
-        <!-- 마법사에서는 자리를 지킨다 — 고른 방법에 따라 계획이 서고 안 서는데, 줄이 빠지면 누르던 칸이 올라간다. -->
+        <!-- 고를 것을 다 고른 뒤에는 자리를 지킨다 — 처리 방법에 따라 계획이 안 서기도 하는데, 줄이 빠지면 누르던 칸이 올라간다. -->
         <p
-          v-if="props.step !== undefined || runPlan?.ok === true"
+          v-if="props.step !== undefined || keepsFitNote"
           class="mt-1 text-ink-faint"
           :class="runPlan?.ok === true ? '' : 'invisible'"
         >

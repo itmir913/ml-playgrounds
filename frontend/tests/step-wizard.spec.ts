@@ -9,7 +9,7 @@
 
 import 'fake-indexeddb/auto'
 
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
@@ -25,6 +25,8 @@ vi.mock('../src/ml/worker/spawn', () => ({
   }),
 }))
 
+import AppStatusBar from '../src/components/AppStatusBar.vue'
+import AppToolbar from '../src/components/AppToolbar.vue'
 import WizardSwitch from '../src/components/WizardSwitch.vue'
 import { imageEntryPath } from '../src/data/image/canonical'
 import { CANONICAL_FORMATS } from '../src/data/image/formats'
@@ -37,13 +39,15 @@ import { WIZARD_NEXT_SETTLE_MS } from '../src/limits'
 import { IMAGE_DATA_DIR, type ProjectFile } from '../src/project/format'
 import { closeStorage } from '../src/project/storage'
 import { STEP_IDS } from '../src/router/steps'
-import { goToWizardStep, setWizard, wizardStepOf } from '../src/step-wizard'
+import { focusWaits, goToWizardStep, setWizard, wizardStepOf } from '../src/step-wizard'
 import { useProjectStore } from '../src/stores/project'
 import TabularPanel from '../src/views/data/TabularPanel.vue'
 import PortfolioView from '../src/views/PortfolioView.vue'
 import PredictView from '../src/views/PredictView.vue'
 import PreprocessView from '../src/views/PreprocessView.vue'
+import ProjectHomeView from '../src/views/ProjectHomeView.vue'
 import ResultsView from '../src/views/ResultsView.vue'
+import ColumnPicker from '../src/views/preprocess/ColumnPicker.vue'
 import TrainView from '../src/views/TrainView.vue'
 import { resetDatabase } from './fixtures/database'
 import { stubDialogElement } from './fixtures/image-workers'
@@ -230,6 +234,46 @@ describe('전처리', () => {
     expect(wrapper.findAll(`ul[aria-label="${t('tasks.title')}"]`)).toHaveLength(1)
   })
 
+  it('꺼진 화면에서도 유형을 고르기 전에는 타깃만 이유와 함께 잠긴다', async () => {
+    const ready = await surveyProject(true)
+    const manifest = { ...ready.document.manifest }
+    delete manifest.taskType
+    const wrapper = await open(PreprocessView, {
+      ...ready,
+      document: { ...ready.document, manifest },
+    })
+    const picker = wrapper.findComponent(ColumnPicker)
+    const inputs = (type: string): boolean[] =>
+      picker
+        .findAll<HTMLInputElement>(`tbody input[type="${type}"]`)
+        .map((one) => one.element.disabled)
+    const reason = t('tasks.lockedBy', { task: t('tasks.taskTypeChosen') })
+    expect(inputs('radio').length).toBeGreaterThan(1)
+    expect(inputs('radio')).not.toContain(false)
+    expect(inputs('checkbox')).toContain(false)
+    expect(picker.text()).toContain(reason)
+    // 잠금을 건너 불려도 안 바뀐다.
+    const target = () => tabularDataOf(useProjectStore().file!.document)?.target
+    const was = target()
+    const names = picker
+      .findAll('tbody input[type="radio"]')
+      .map((one) => one.attributes('aria-label'))
+    picker.vm.$emit(
+      'pickTarget',
+      names.find((one) => one !== was)!,
+    )
+    await settle()
+    expect(target()).toBe(was)
+
+    useProjectStore().update((live) => ({
+      ...live,
+      document: withTaskType(live.document, 'classification', '2026-12-20T00:00:00.000Z'),
+    }))
+    await settle()
+    expect(inputs('radio')).not.toContain(true)
+    expect(picker.text()).not.toContain(reason)
+  })
+
   it('스텝마다 그 제목의 카드가 선다 — 미리보기는 데이터 전처리에 함께 선다', async () => {
     setWizard(true)
     const wrapper = await open(PreprocessView, await surveyProject(true))
@@ -321,6 +365,49 @@ describe('전처리', () => {
     expect(currentStep(wrapper)).toBe(t(PREP_STEPS[2]!))
     await next(wrapper)
     expect(currentStep(wrapper)).toBe(t(PREP_STEPS[3]!))
+  })
+
+  it('누른 [다음]이 결론으로 바뀌어 사라져도 초점이 지금 스텝으로 간다', async () => {
+    setWizard(true)
+    const wrapper = await open(TrainView, await surveyProject(true))
+    ;(turnButton(wrapper, 'common.nextPage').element as HTMLElement).focus()
+    await next(wrapper)
+    await settle()
+    expect(wrapper.findAll('button[data-turn]'), 'the next button is gone').toHaveLength(1)
+    expect(currentStep(wrapper)).toBe(t('tasks.trainingDone'))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(t('tasks.trainingDone'))
+  })
+
+  it('단계를 넘으면 초점이 새 화면의 지금 스텝으로 이어지고, 초점이 없었으면 안 만든다', async () => {
+    setWizard(true)
+    const file = await surveyProject(true)
+    for (const held of [true, false]) {
+      const wrapper = await open(PreprocessView, file)
+      await wrapper.find(`nav button[aria-label="${t(CLEANING)}"]`).trigger('click')
+      if (held) (turnButton(wrapper, 'common.nextPage').element as HTMLElement).focus()
+      await next(wrapper)
+      await settle()
+      expect(stage()).toBe('train')
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      const train = await open(TrainView, file)
+      const now = train.find('nav [aria-current="step"]').element
+      expect(document.activeElement === now, held ? 'carried' : 'not made').toBe(held)
+      goToWizardStep('train', file.document.manifest.projectId, undefined)
+    }
+  })
+
+  it('이동이 막혔으면 넘길 초점도 없다', async () => {
+    setWizard(true)
+    const file = await surveyProject(true)
+    const wrapper = await open(PreprocessView, file)
+    await wrapper.find(`nav button[aria-label="${t(CLEANING)}"]`).trigger('click')
+    opened!.beforeEach(() => false)
+    ;(turnButton(wrapper, 'common.nextPage').element as HTMLElement).focus()
+    await next(wrapper)
+    await settle()
+    expect(stage()).toBeUndefined()
+    expect(focusWaits()).toBe(false)
   })
 
   it('초점이 없던 사람에게 초점을 만들지 않고, 번호 줄의 초점은 지금 번호를 따라간다', async () => {
@@ -924,6 +1011,27 @@ describe('지금 스텝', () => {
 })
 
 describe('스위치', () => {
+  it('툴바·상태 표시줄·대시보드에 하나씩 선다 — 빠지면 마법사로 들어갈 길이 없다', async () => {
+    await useProjectStore().save(await surveyProject(true))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { render: () => null } }],
+    })
+    for (const component of [AppToolbar, AppStatusBar, ProjectHomeView]) {
+      const wrapper = shallowMount(component, { global: { plugins: [i18n, router] } })
+      mounted.push(wrapper)
+      expect(wrapper.findAllComponents(WizardSwitch), component.__name ?? '').toHaveLength(1)
+    }
+  })
+
+  it('켠 직후의 [다음]도 바로 듣는다 — 켠 것은 결론이 끝난 것이 아니다', async () => {
+    const wrapper = await open(TrainView, await trainedIrisProject(['knn']))
+    await switchOf(wrapper).trigger('click')
+    const before = currentStep(wrapper)
+    await next(wrapper)
+    expect(currentStep(wrapper)).not.toBe(before)
+  })
+
   it('이름이 하나이고, 누르면 모든 화면에 걸려 이 기기에 남는다', async () => {
     const wrapper = await open(PreprocessView, await surveyProject(true))
     const button = switchOf(wrapper)

@@ -126,8 +126,8 @@ const guided = computed(() => props.wizard?.step !== undefined)
 /** 결론이 끝나 [다음]이 그 자리에 선 때. 연달아 누른 것을 `WizardTurn`이 흘린다. */
 const ranAt = ref<number>()
 watch([() => props.endIsNext, () => props.wizard?.step], ([now, step], [was, before]) => {
-  // 앞 스텝으로 되돌아간 것은 끝난 것이 아니다 — 멈추면 [다음]이 까닭 없이 안 눌린다.
-  if (!was || now || (step ?? 0) < (before ?? 0)) return
+  // 마법사를 막 켠 것과 앞 스텝으로 되돌아간 것은 끝난 것이 아니다 — 멈추면 [다음]이 까닭 없이 안 눌린다.
+  if (!was || now || before === undefined || (step ?? 0) < before) return
   ranAt.value = performance.now()
   // 누른 결론이 [다음]으로 바뀌며 사라지면 초점도 문서로 떨어진다. 그 자리에 선 [다음]이 이어받는다.
   const held = document.activeElement
@@ -171,6 +171,7 @@ const spots: Record<
   | 'nActions'
   | 'nBelow'
   | 'gBelow'
+  | 'gNote'
   | 'gActions'
   | 'gTools'
   | 'gMore',
@@ -182,7 +183,9 @@ const spots: Record<
   nActions: null,
   nBelow: null,
   // 마법사의 바닥 줄. 이름을 나누지 않으면 켜는 순간 옛 자리가 사라지며 새 자리를 지운다.
+  // 좁은 폭의 말은 `gNote`다 — 폭을 줄이면 좁은 칸이 먼저 서고 넓은 칸이 나중에 지워진다.
   gBelow: null,
+  gNote: null,
   gActions: null,
   gTools: null,
   gMore: null,
@@ -253,7 +256,7 @@ function placeBoxes(): void {
   const tools = tool ? [holders.more, holders.end] : [holders.more]
   const last = tool ? [holders.main] : [holders.main, holders.end]
   if (guided.value) {
-    fill(spots.gBelow, [holders.below])
+    fill(wide.value ? spots.gBelow : spots.gNote, [holders.below])
     fill(wide.value ? spots.gTools : spots.gMore, tools)
     fill(spots.gActions, last)
   } else if (wide.value) {
@@ -387,7 +390,7 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="$slots.below"
-          :ref="spotRef('gBelow')"
+          :ref="spotRef('gNote')"
           data-bar-below
           class="below-trim min-w-0 slot-spot"
         />

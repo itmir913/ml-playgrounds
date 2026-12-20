@@ -477,7 +477,12 @@ const wizard = useStepWizard('portfolio')
           세로가 곧 아래 글 칸의 높이다.
         -->
         <template #end>
-          <SizeMeter class="max-md:hidden" :used="usedBytes" :limit="maxPortfolioBytes()" />
+          <!-- 마법사의 바닥 줄은 [이전]과 거드는 단추까지 한 줄이다. `xl` 미만에서 이것까지 서면 영어의 결론 단추가 잘린다. -->
+          <SizeMeter
+            :class="wizard.step === undefined ? 'max-md:hidden' : 'max-xl:hidden'"
+            :used="usedBytes"
+            :limit="maxPortfolioBytes()"
+          />
 
           <!-- 결론은 이 화면에서도 primary다 (§8.13.1) - 왼쪽의 거드는 단추들과 무게가 다르다. -->
           <AppButton @click="preview = !preview">

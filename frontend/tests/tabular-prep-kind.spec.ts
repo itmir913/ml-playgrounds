@@ -83,7 +83,8 @@ afterEach(async () => {
 })
 
 describe('데이터 전처리 카드의 누수 문장', () => {
-  // 요약 카드에서 데이터 전처리 카드의 제목 아래로 옮겼다(#52). 계획이 서야 뜨고, 안 서면 없다.
+  // 요약 카드에서 데이터 전처리 카드의 제목 아래로 옮겼다(#52). 계획이 서야 보이고, 안 서면 자리만 남는다 —
+  // 줄이 빠지면 처리 방법을 누르던 칸이 올라간다.
   const NOTE = '대체한 값과 스케일링 기준은 훈련 데이터에서만 구합니다.'
 
   it('계획이 서면 데이터 전처리 카드가 말하고, 요약 카드는 말하지 않는다', async () => {
@@ -107,7 +108,9 @@ describe('데이터 전처리 카드의 누수 문장', () => {
     await settle()
     const vm = wrapper.vm as unknown as { runPlan: { ok: boolean } | null }
     expect(vm.runPlan?.ok, 'the plan does not stand').toBe(false)
-    expect(wrapper.text()).not.toContain(NOTE)
+    const notes = wrapper.findAll('p').filter((one) => one.text() === NOTE)
+    expect(notes.map((one) => one.classes().includes('invisible'))).toEqual([true])
+    expect(wrapper.text().split(NOTE).length - 1).toBe(1)
   })
 })
 
