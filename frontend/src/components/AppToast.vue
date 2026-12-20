@@ -75,18 +75,29 @@ const BARS: Readonly<Record<ToastTone, string>> = {
     **마법사의 좁은 폭에서는 툴바 위에 겹친다** — 화면이 짧아 구르지 않으면 아래의 알림이 고르는 자리를 덮고 비켜 주지 않는다.
     **툴바의 높이를 넘지 않는다** — 넘으면 스텝의 번호와 제목을 덮는다. 그래서 가장 새것 하나만 서고(닫으면 앞의 것이 선다),
     긴 글은 그 안에서 구르며 아래가 흐려진다.
+    **툴바를 꼭 맞게 다 덮는다** — 반만 덮으면 아래로 툴바 단추가 삐져나와 잘못 그려진 것처럼 보였다(2026-12-20, 사용자).
+    폭을 꽉 채우고 높이를 툴바와 같게 두어, 툴바가 잠깐 알림으로 바뀐 것으로 읽히게 한다.
   -->
   <div
     ref="stack"
-    class="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-3 p-4 toast-stack sm:items-end sm:p-6"
-    :class="shownWizard ? 'max-lg:toast-stack-top' : ''"
+    class="pointer-events-none fixed inset-x-0 z-50 flex flex-col gap-3 toast-stack"
+    :class="
+      shownWizard
+        ? 'items-stretch max-lg:toast-stack-top lg:items-end lg:p-6'
+        : 'items-center p-4 sm:items-end sm:p-6'
+    "
     aria-live="polite"
   >
     <div
       v-for="toast in toasts.items"
       :key="toast.id"
       class="pointer-events-auto flex w-full max-w-md items-start gap-3 overflow-hidden rounded-panel border bg-surface pr-3 shadow-pop"
-      :class="[TONES[toast.tone], shownWizard ? 'max-lg:max-h-18 max-lg:not-last:hidden' : '']"
+      :class="[
+        TONES[toast.tone],
+        shownWizard
+          ? 'max-lg:h-toolbar max-lg:max-w-none max-lg:items-center max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:shadow-none max-lg:not-last:hidden'
+          : '',
+      ]"
     >
       <span class="w-1.5 self-stretch" :class="BARS[toast.tone]" aria-hidden="true" />
 
@@ -117,7 +128,7 @@ const BARS: Readonly<Record<ToastTone, string>> = {
 
       <button
         type="button"
-        :class="shownWizard ? 'max-lg:mt-1.5' : ''"
+        :class="shownWizard ? 'max-lg:mt-0' : ''"
         class="mt-3 rounded-field px-2 py-1 text-base font-bold text-ink-soft transition-colors hover:bg-surface-sunken hover:text-ink"
         :aria-label="t('common.dismiss')"
         @click="toasts.dismiss(toast.id)"

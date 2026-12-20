@@ -223,7 +223,6 @@
 @utility toast-stack-top {
   top: 0;
   bottom: auto;
-  padding-top: --spacing(2);
 }
 
 @utility toast-stack {
