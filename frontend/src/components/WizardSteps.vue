@@ -4,7 +4,7 @@
  *
  * **이름은 그 스텝이 보이는 카드의 제목 그대로다.** `lg`부터 번호와 이름이 전부 선으로 이어져 서고, 그 아래에서는 나뉜
  * 막대와 지금 스텝의 이름 한 줄이다 — 다섯 이름이 안 들어가는 폭에 번호만 세우면 무엇이 남았는지 안 보인다. 막대는
- * 가늘어도 누르는 높이는 44px다. 화면 머리(`StepHeader`)가 세우고, `xl`부터는 제목의 오른쪽이다. 단추의 접근 이름은 폭과 무관하게 늘 있다. 스텝이 하나면 안 선다.
+ * 가늘어도 누르는 높이는 44px다. 화면 머리(`StepHeader`)가 세우고, 넓으면 제목의 오른쪽이다. 단추의 접근 이름은 폭과 무관하게 늘 있다. 스텝이 하나면 안 선다.
  *
  * **✓를 달지 않는다.** 이 앱에서 그 표시는 끝낸 할 일이고(`StepActionBar`), 본 스텝은 끝낸 스텝이 아니다.
  */
@@ -12,6 +12,7 @@ import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '@/composables/useFormat'
+import { WIZARD_BESIDE_MAX_STEPS } from '@/limits'
 import type { StepWizard } from '@/step-wizard'
 
 const props = defineProps<{ wizard: StepWizard }>()
@@ -21,7 +22,7 @@ const format = useFormat()
 
 /**
  * **초점이 사라지면 지금 스텝으로 데려온다.** 누른 것이 스텝과 함께 감춰지거나(실험·모델 줄) 잠기면(끝의
- * 이전·다음, 학습·예측) 초점이 문서로 떨어져, 키보드와 낭독기가 화면 처음부터 다시 걷는다. 번호 줄 안의 초점은
+ * 이전·다음) 초점이 문서로 떨어져, 키보드와 낭독기가 화면 처음부터 다시 걷는다. 번호 줄 안의 초점은
  * 지금 번호를 따라간다. **초점이 없던 사람에게는 만들지 않는다** — 누르지도 않은 번호에 테두리가 선다.
  * 바뀌기 전에 누른 것을 쥐고, 화면이 바뀐 뒤에 그것이 살아 있는지 본다.
  */
@@ -50,15 +51,18 @@ watch(
   >
     <!-- 막대 위아래의 누르는 자리는 이웃한 여백과 겹친다 — 안 겹치면 막대가 제목에서 떨어져 뜬다.
          `relative`라 겹친 자리는 글이 아니라 막대가 받는다. -->
-    <ol class="relative flex gap-1.5 max-lg:-my-3 lg:items-center lg:gap-2 max-xl:lg:-ml-2">
+    <ol class="relative flex gap-1.5 max-lg:-my-3 lg:items-center lg:gap-2">
       <template v-for="(key, index) in wizard.steps" :key="key">
         <li
           v-if="index > 0"
           aria-hidden="true"
-          class="h-0.5 w-6 min-w-3 rounded-pill max-lg:hidden"
-          :class="index <= wizard.step ? 'bg-brand' : 'bg-line-strong'"
+          class="h-0.5 w-6 min-w-3 rounded-pill"
+          :class="[
+            index <= wizard.step ? 'bg-brand' : 'bg-line-strong',
+            wizard.steps.length > WIZARD_BESIDE_MAX_STEPS ? 'max-xl:hidden' : 'max-lg:hidden',
+          ]"
         />
-        <li class="min-w-0 max-lg:grow max-lg:basis-0">
+        <li class="max-lg:min-w-0 max-lg:grow max-lg:basis-0">
           <button
             type="button"
             :aria-current="index === wizard.step ? 'step' : undefined"
@@ -69,7 +73,7 @@ watch(
                 ? 'text-brand lg:bg-brand-soft'
                 : 'text-ink-soft hover:text-ink lg:hover:bg-surface-sunken'
             "
-            @click="wizard.go(index)"
+            @click="wizard.go(key)"
           >
             <span
               class="h-2 w-full rounded-pill lg:hidden"

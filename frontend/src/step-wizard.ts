@@ -30,37 +30,46 @@ export function setWizard(next: boolean): void {
 
 /**
  * 화면마다의 지금 스텝과 그 프로젝트. **다른 프로젝트를 열면 처음부터다** — 다른 화면에 다녀온 것은 같은
- * 프로젝트라 보던 스텝으로 돌아온다.
+ * 프로젝트라 보던 스텝으로 돌아온다. **번호가 아니라 이름(키)이다** — 유형과 실험 수에 따라 목록이 달라져 번호는 밀린다.
  */
 const places = ref<
-  Partial<Record<StepId, { readonly projectId: string | null; readonly step: number }>>
+  Partial<Record<StepId, { readonly projectId: string | null; readonly step: string | undefined }>>
 >({})
 
-export function wizardStepOf(screen: StepId, projectId: string | null): number {
+/** 되돌아 들어설 때의 자리 — 스텝 수는 그 화면이 떠야 안다. */
+const LAST = 'last'
+
+/** 기억한 스텝의 키. 없으면 첫 스텝이다. */
+export function wizardStepOf(screen: StepId, projectId: string | null): string | undefined {
   const place = places.value[screen]
-  return place?.projectId === projectId ? place.step : 0
+  return place?.projectId === projectId ? place.step : undefined
 }
 
-export function goToWizardStep(screen: StepId, projectId: string | null, step: number): void {
+export function goToWizardStep(
+  screen: StepId,
+  projectId: string | null,
+  step: string | undefined,
+): void {
   places.value = { ...places.value, [screen]: { projectId, step } }
 }
 
-/** 이웃한 단계에서 들어선다 — 앞으로 가면 첫 스텝, 되돌아가면 마지막 스텝이다. 스텝 수는 그 화면이 떠야 알아 화면이 맞춘다. */
+/** 이웃한 단계에서 들어선다 — 앞으로 가면 첫 스텝, 되돌아가면 마지막 스텝이다. */
 export function enterWizardStage(screen: StepId, projectId: string | null, by: -1 | 1): void {
-  const entry = by < 0 ? Infinity : 0
-  goToWizardStep(screen, projectId, entry)
+  goToWizardStep(screen, projectId, by < 0 ? LAST : undefined)
 }
 
 /** 화면이 들고 쓰는 것. 부품(`WizardSteps`·`WizardTurn`)이 이것을 그대로 받는다. */
 export interface StepWizard {
   readonly screen: StepId
-  /** 스텝마다의 제목 키. **그 스텝이 보이는 카드의 제목이다.** */
+  /** 스텝마다의 제목 키. **그 스텝의 이름이자 주소다.** */
   readonly steps: readonly string[]
-  /** 지금 스텝. **없으면 마법사가 아니다** — 화면이 카드를 전부 세운다. */
+  /** 지금 스텝의 차례. **없으면 마법사가 아니다** — 화면이 카드를 전부 세운다. */
   readonly step: number | undefined
+  /** 지금 스텝의 키. */
+  readonly at: string | undefined
   /** 이 스텝에 서는 것인가. 마법사가 아니거나 스텝이 하나뿐이면 늘 선다. */
-  readonly shows: (...steps: readonly number[]) => boolean
-  readonly go: (step: number) => void
+  readonly shows: (...steps: readonly string[]) => boolean
+  readonly go: (step: string) => void
   readonly turn: (by: -1 | 1) => void
 }
 
@@ -79,7 +88,7 @@ export const shownWizard = computed(() =>
  */
 export const wizardTitle = computed(() => {
   const wizard = shownWizard.value
-  const key = wizard?.steps[wizard.step ?? 0]
+  const key = wizard?.at
   return wizard === undefined || key === `steps.${wizard.screen}.label` ? undefined : key
 })
 
@@ -93,32 +102,40 @@ export function stageBeside(wizard: StepWizard, by: -1 | 1): StepId | undefined 
 export function useStepWizard(screen: StepId, titles: () => readonly string[]): StepWizard {
   const project = useProjectStore()
   const steps = computed(titles)
-  const step = computed(() =>
-    wizardOn() && steps.value.length > 0
-      ? Math.min(wizardStepOf(screen, project.projectId), steps.value.length - 1)
-      : undefined,
-  )
+  const step = computed(() => {
+    if (!wizardOn() || steps.value.length === 0) return undefined
+    const place = wizardStepOf(screen, project.projectId)
+    if (place === LAST) return steps.value.length - 1
+    // 목록에서 빠진 스텝이면 처음이다(지운 실험의 모델).
+    return Math.max(0, place === undefined ? 0 : steps.value.indexOf(place))
+  })
+  const at = computed(() => (step.value === undefined ? undefined : steps.value[step.value]))
 
   /** **마법사가 아닐 때는 아무것도 안 한다** — 꺼진 화면에서 부른 것이 나중에 켤 때 튀어나오지 않는다. */
-  function go(next: number): void {
+  function go(next: string): void {
     if (step.value !== undefined) goToWizardStep(screen, project.projectId, next)
   }
   /** 이전·다음. **잠금과 같은 판정으로 멈춘다**(`turnPage`). */
   function turn(by: -1 | 1): void {
-    if (step.value !== undefined) go(turnPage(step.value, by, steps.value.length))
+    if (step.value === undefined) return
+    const next = steps.value[turnPage(step.value, by, steps.value.length)]
+    if (next !== undefined) go(next)
   }
-  function shows(...wanted: readonly number[]): boolean {
-    return step.value === undefined || steps.value.length === 1 || wanted.includes(step.value)
-  }
-
-  // **고를 것이 남은 채로 들어오면 첫 스텝에서 연다.** 할 일 카드가 가리키는 카드가 거기다. `trainingDone`은
-  // 고르는 것이 아니라 어느 스텝에서든 누르는 [학습하기]다. 들어온 뒤에는 데려오지 않는다 — 잠그는 스텝이 없다.
-  const open = stepTasks(screen, project.facts, project.taskType, project.dataType)
-  if (open.some((task) => !task.done && task.key !== 'trainingDone')) {
-    goToWizardStep(screen, project.projectId, 0)
+  function shows(...wanted: readonly string[]): boolean {
+    return at.value === undefined || steps.value.length === 1 || wanted.includes(at.value)
   }
 
-  const mine: StepWizard = reactive({ screen, steps, step, shows, go, turn })
+  // **고를 것이 남은 채로 들어오면 그 할 일의 스텝에서 연다.** `trainingDone`은 고르는 것이 아니라 마지막 스텝의
+  // [학습하기]다. 들어온 뒤에는 데려오지 않는다 — 잠그는 스텝이 없다.
+  const pending = stepTasks(screen, project.facts, project.taskType, project.dataType).find(
+    (task) => !task.done && task.key !== 'trainingDone',
+  )
+  if (pending !== undefined) {
+    const own = steps.value.includes(pending.labelKey) ? pending.labelKey : undefined
+    goToWizardStep(screen, project.projectId, own)
+  }
+
+  const mine: StepWizard = reactive({ screen, steps, step, at, shows, go, turn })
   registered.value = mine
   onBeforeUnmount(() => {
     // 다음 화면이 먼저 앉았을 수 있다. 남의 것을 비우지 않는다.

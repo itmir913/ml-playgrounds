@@ -121,6 +121,11 @@
     "regression": "回帰(Regression)",
     "clustering": "クラスタリング(Clustering)"
   },
+  "taskTypeHelp": {
+    "classification": "データが決められたクラスのどれに属するかを予測します。",
+    "regression": "クラスではなく数値を予測します。",
+    "clustering": "正解なしで、似たデータをいくつかのクラスタに分けます。"
+  },
   "tasks": {
     "datasetReady": "データの\u200b読み込み",
     "targetChosen": "目的変数\u200b(Target)の\u200b選択",

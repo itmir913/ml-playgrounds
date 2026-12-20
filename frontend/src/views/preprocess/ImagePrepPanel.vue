@@ -604,7 +604,7 @@ function onStratify(event: Event): void {
       <div
         v-if="scored"
         class="mt-3 flex flex-col gap-4"
-        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
       >
         <div>
           <label class="flex cursor-pointer items-start gap-2">
@@ -749,7 +749,7 @@ function onStratify(event: Event): void {
 
       <div
         class="mt-4"
-        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-8'"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
       >
         <slot />
       </div>

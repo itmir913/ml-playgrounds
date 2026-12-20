@@ -478,6 +478,32 @@ export function currentTask(
 }
 
 /**
+ * 마법사의 바닥 줄이 말할 할 일 (`open-decisions.md` 125). 없으면 undefined다.
+ *
+ * **지금 보는 스텝(`at`)의 할 일이 먼저다** — 특성을 고르는 화면에서 타깃을 말하지 않는다. 그다음이 **앞 단계에서 되살아난
+ * 할 일**이다(`earlier`): 군집화를 분류로 바꾸면 타깃이 다시 필요한데 학습 화면의 할 일만 보면 아무도 말하지 않는다. 유형을
+ * 고르기 전에는 앞 단계를 말하지 않는다 — 타깃 없이 온 학생이 군집화를 고르려는 것일 수 있다. [학습하기]는 앞 단계가 비면 못
+ * 마치므로 그 뒤다.
+ */
+export function wizardTask(
+  step: StepId,
+  at: string | undefined,
+  facts: ProjectFacts,
+  taskType?: TaskType | undefined,
+  dataType?: DataType | undefined,
+): { labelKey: string; earlier: boolean } | undefined {
+  const open = (one: StepId): StepTask[] =>
+    stepTasks(one, facts, taskType, dataType).filter((task) => !task.done)
+  const mine = open(step)
+  const here = mine.find((task) => task.labelKey === at && task.key !== 'trainingDone')
+  if (here) return { labelKey: here.labelKey, earlier: false }
+  const before =
+    taskType === undefined ? [] : STEP_IDS.slice(0, STEP_IDS.indexOf(step)).flatMap(open)
+  if (before[0]) return { labelKey: before[0].labelKey, earlier: true }
+  return mine[0] && { labelKey: mine[0].labelKey, earlier: false }
+}
+
+/**
  * 지금 할 일이 프로젝트 전체 할 일(`stepTasks`를 단계 순서로 이은 것) 중 몇 번째인가 — 1부터. 할 일이 없으면 null.
  *
  * **못 찾는 일은 없어야 한다** — `currentTask`가 고르는 줄은 `stepTasks`의 줄이기 때문이다. 어긋나면 조용히 1을

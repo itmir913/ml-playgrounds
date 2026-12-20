@@ -121,6 +121,11 @@
     "regression": "Regression",
     "clustering": "Clustering"
   },
+  "taskTypeHelp": {
+    "classification": "Predicts which class the data belongs to.",
+    "regression": "Predicts a number instead of a class.",
+    "clustering": "Sorts similar data into clusters, with no answers to learn from."
+  },
   "tasks": {
     "datasetReady": "Load your data",
     "targetChosen": "Select the target",

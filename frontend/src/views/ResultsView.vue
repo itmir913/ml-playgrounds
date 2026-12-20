@@ -71,7 +71,7 @@ const detailEl = ref<HTMLElement | null>(null)
 function pick(id: string): void {
   selected.value = id
   if (wizard.step !== undefined) {
-    wizard.go(1)
+    wizard.go('results.scoreTitle')
     return
   }
   // 고른 실험이 그려진 뒤라야 그 높이로 스크롤한다.
@@ -86,17 +86,21 @@ const index = computed(() =>
 const current = computed(() => experiments.value[index.value])
 
 /**
- * 마법사 (`open-decisions.md` 125). 실험을 누르면 점수로, 점수 표의 모델을 누르면 그 모델로 간다. 점수가 나온 모델이
+ * 마법사 (`open-decisions.md` 125). **고를 실험이 하나뿐이면 실험 기록 스텝이 없다** — 바로 점수다. 실험을 누르면 점수로, 점수 표의 모델을 누르면 그 모델로 간다. 점수가 나온 모델이
  * 없는 실험에는 마지막 스텝이 없다. 상세는 감추기만 한다(`v-show`) — 내리면 고른 모델이 첫 줄로 돌아간다.
  */
 const wizard = useStepWizard('results', () => {
-  if (!current.value) return []
-  const first = ['results.experimentTitle', 'results.scoreTitle']
+  // 하나뿐인 실험을 지운 자리에서도 [이전]으로 돌아갈 수 있어야 한다.
+  if (!current.value) return ['steps.results.label']
+  const first = [
+    ...(experiments.value.length > 1 ? ['results.experimentTitle'] : []),
+    'results.scoreTitle',
+  ]
   return doneRuns(current.value).length > 0 ? [...first, 'results.model'] : first
 })
 /** 상세에 무엇을 세울까. 마법사가 아니면 전부다. */
 const detailPart = computed(() =>
-  wizard.step === undefined ? undefined : wizard.step === 2 ? 'run' : 'scores',
+  wizard.step === undefined ? undefined : wizard.at === 'results.model' ? 'run' : 'scores',
 )
 /** 실험 기록이 펼쳐져 있는가. **마법사에서는 늘 펼쳐져 있다** — 그 스텝의 카드가 이것 하나라 접으면 빈 화면이다. */
 const expanded = computed(() => historyOpen.value || wizard.step !== undefined)
@@ -214,7 +218,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
     -->
     <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
     <StepFacts
-      v-if="experiments.length > 0 && wizard.shows(0)"
+      v-if="experiments.length > 0 && !wizard.step"
       :class="wizard.step === undefined ? '' : 'order-1'"
     >
       <StepFact :label="t('results.experiment')">
@@ -246,7 +250,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
     >
       <!-- 펼친 실험 기록은 넓은 폭에서 붙는다(위 간격은 할 일 카드와 같다). 접으면 붙지 않는다(소유자 실측 결정). -->
       <AppPanel
-        v-show="wizard.shows(0)"
+        v-show="wizard.step === undefined || wizard.at === 'results.experimentTitle'"
         :class="beside ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''"
       >
         <details :open="expanded" @toggle="onHistoryToggle">
@@ -278,7 +282,11 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
         </details>
       </AppPanel>
 
-      <AppPanel v-show="wizard.shows(1, 2)" class="min-w-0" :class="beside ? 'lg:col-span-2' : ''">
+      <AppPanel
+        v-show="wizard.at !== 'results.experimentTitle'"
+        class="min-w-0"
+        :class="beside ? 'lg:col-span-2' : ''"
+      >
         <!-- 스크롤 도착 지점에 여백을 남긴다 (ExperimentDetail.vue 주석). -->
         <div ref="detailEl" class="scroll-below-shell-in-panel">
           <ExperimentDetail
@@ -292,7 +300,7 @@ const models = computed<ReadonlyMap<string, Uint8Array>>(
             :models="models"
             :file="project.file"
             :part="detailPart"
-            @open-run="wizard.go(2)"
+            @open-run="wizard.go('results.model')"
           >
             <!-- 지우기는 이 화면만 채운다 — 점검 화면도 `ExperimentDetail`을 쓰지만 읽기 전용이다. -->
             <template #actions>

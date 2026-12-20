@@ -351,7 +351,7 @@ const chartSeed = computed(() => project.file?.document.settings.split.randomSta
 /** 마법사 (`open-decisions.md` 125). **확정한 데이터만 나눈다** — 고르는 중에는 파일 확인 판과 표를 함께 본다. */
 const wizard = useStepWizard('data', () =>
   shown.value && !shown.value.draft
-    ? ['data.tabular.inspector', 'data.tabular.previewTitle']
+    ? ['data.tabular.previewTitle', 'data.tabular.inspector']
     : ['steps.data.label'],
 )
 </script>
@@ -410,7 +410,7 @@ const wizard = useStepWizard('data', () =>
 
     <!-- 한눈 요약 — 파일 이름, 행·열 개수, 문자 인코딩(이전의 머리 맥락). -->
     <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
-    <StepFacts v-if="saved && wizard.shows(0)" :class="wizard.step === undefined ? '' : 'order-1'">
+    <StepFacts v-if="saved && !wizard.step" :class="wizard.step === undefined ? '' : 'order-1'">
       <StepFact
         :label="t('data.tabular.fileName')"
         :title="
@@ -494,7 +494,7 @@ const wizard = useStepWizard('data', () =>
         쟀다(`docs/rule-coverage.md`).
       -->
       <AppPanel
-        v-if="shown && wizard.shows(0)"
+        v-if="shown && wizard.shows('data.tabular.inspector')"
         :title="t('data.tabular.inspector')"
         class="min-w-0 3xl:min-h-0"
         :class="wizard.step === undefined ? '3xl:order-last 3xl:w-160 3xl:shrink-0' : '3xl:flex-1'"
@@ -517,7 +517,7 @@ const wizard = useStepWizard('data', () =>
         과녁을 카드 안에 넣으면 떨어뜨릴 자리가 그만큼 줄어든다.
       -->
       <AppPanel
-        v-if="shown && wizard.shows(1)"
+        v-if="shown && wizard.shows('data.tabular.previewTitle')"
         :title="t('data.tabular.previewTitle')"
         class="min-w-0 3xl:min-h-0 3xl:flex-1"
       >
@@ -591,7 +591,10 @@ const wizard = useStepWizard('data', () =>
       **자른 경우에만 말한다.** 한 번에 다 보이는 표에 범위를 적으면 할 말이 없는 문장이다.
       어느 문장인지는 `previewCaption`이 고른다 — 확정 전과 뒤가 다른 말이다.
     -->
-    <p v-if="previewCaption && wizard.shows(1)" class="shrink-0 text-base text-ink-faint">
+    <p
+      v-if="previewCaption && wizard.shows('data.tabular.previewTitle')"
+      class="shrink-0 text-base text-ink-faint"
+    >
       {{ t(previewCaption.key, previewCaption.params, previewCaption.plural) }}
     </p>
 

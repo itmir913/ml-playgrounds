@@ -36,6 +36,8 @@ defineOptions({ inheritAttrs: false })
 export type Choice = {
   readonly id: string
   readonly label: string
+  /** 이름 아래 한 줄. 이름만으로는 고를 근거가 없는 축에만 온다. */
+  readonly note?: string
 } & (
   | { readonly lock?: undefined; readonly reason?: undefined }
   | {
@@ -61,6 +63,8 @@ const props = defineProps<{
   items: readonly Choice[]
   /** 지금 골라진 칸. 아무것도 안 골랐으면 undefined다 — 기본값을 지어내지 않는다. */
   selected?: string | undefined
+  /** 여러 개가 함께 눌려 있는 축이면 그 칸들. 있으면 `selected` 대신 본다(마법사의 모델 카드). */
+  pressed?: readonly string[] | undefined
   /**
    * 칸을 **한 줄에 다** 세우는가. **기본은 받은 폭에 따라 두 열·세 열로 접힌다** (아래 격자).
    *
@@ -125,9 +129,15 @@ const STATES = {
   off: `cursor-not-allowed ${LOCKED_FACE}`,
 } as const
 
+function isOn(item: Choice): boolean {
+  return props.pressed?.includes(item.id) ?? props.selected === item.id
+}
+/** 칸마다 설명이 딸린 축은 문장이라 좁으면 한 줄에 하나다. 몇 칸에만 붙은 표시는 배치를 안 바꾼다. */
+const noted = computed(() => props.items.every((item) => item.note !== undefined))
+
 function stateOf(item: Choice): string {
   if (isLocked(item.lock)) return STATES.off
-  return props.selected === item.id ? STATES.selected : STATES.idle
+  return isOn(item) ? STATES.selected : STATES.idle
 }
 
 /**
@@ -178,7 +188,11 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
     <div
       class="grid auto-rows-fr gap-2"
       :class="[
-        props.row ? 'grid-flow-col auto-cols-fr' : 'grid-cols-2 @md:grid-cols-3',
+        props.row
+          ? 'grid-flow-col auto-cols-fr'
+          : noted
+            ? 'grid-cols-1 @2xl:grid-cols-3'
+            : 'grid-cols-2 @md:grid-cols-3',
         props.hideLabel && !props.hint ? '' : 'mt-1.5',
       ]"
       role="group"
@@ -188,9 +202,9 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
         v-for="cell in cells"
         :key="cell.item.id"
         type="button"
-        class="min-w-0 rounded-control border px-3 py-2 text-center font-bold wrap-anywhere break-keep transition-colors"
+        class="min-w-0 rounded-control border px-3 py-2 text-center font-bold break-keep transition-colors"
         :class="[stateOf(cell.item), props.row ? 'whitespace-nowrap' : '']"
-        :aria-pressed="props.selected === cell.item.id"
+        :aria-pressed="isOn(cell.item)"
         :aria-disabled="isLocked(cell.item.lock)"
         @click="press(cell.item)"
       >
@@ -220,7 +234,7 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
             />{{ part.head }}<span v-if="part.term" class="inline-block">{{ part.term }}</span
             >{{ part.tail }}</span
           >{{ part.gap }}</template
-        >
+        ><span v-if="cell.item.note" class="mt-1 block font-normal">{{ cell.item.note }}</span>
       </button>
     </div>
 

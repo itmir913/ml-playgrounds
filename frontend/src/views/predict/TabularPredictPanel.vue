@@ -498,7 +498,7 @@ async function run(): Promise<void> {
   const job = startPredicting()
   // 마법사는 답으로 데려가되, 답을 낼 모델이 하나도 없으면 빈 칸이 있는 스텝에 둔다 — 고칠 자리가 거기다.
   const stay = wizard.step !== undefined && !answerable.value
-  wizard.go(stay ? 0 : 1)
+  wizard.go(stay ? 'predict.tabular.inputTitle' : 'predict.answerTitle')
   void nextTick(() => {
     if (wizard.step !== undefined && !stay) return
     const target = stay ? inputRowEl.value : answerListEl.value
@@ -596,10 +596,10 @@ async function run(): Promise<void> {
         v-if="inputMode === 'value'"
         :beside="wizard.step === undefined"
         :wizard="wizard"
-        :end-is-next="wizard.shows(0)"
+        :end-is-next="wizard.shows('predict.tabular.inputTitle')"
       >
         <!-- 예시와 [지우기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [예측]만 선다. 입력 칸이 보일 때만이다. -->
-        <template v-if="wizard.shows(0)" #more>
+        <template v-if="wizard.shows('predict.tabular.inputTitle')" #more>
           <!-- 좁은 폭에서는 짧은 이름표로 — 낭독기는 긴 이름을 읽는다. -->
           <AppButton
             variant="secondary"
@@ -615,7 +615,7 @@ async function run(): Promise<void> {
           </AppButton>
         </template>
 
-        <template v-if="wizard.shows(0)" #end>
+        <template v-if="wizard.shows('predict.tabular.inputTitle')" #end>
           <!--
             **빈 칸으로는 잠그지 않는다** (`open-decisions.md` 65 ③). 칸은 모델들이 보는 열의
             합집합이라, 한 모델만 보는 칸이 비어 있어도 나머지 모델은 예측할 수 있다 — 합집합으로
@@ -722,7 +722,10 @@ async function run(): Promise<void> {
 
         **바 아래, 필터 위다.** 무엇을 넣을지가 먼저이고 어느 모델이 답할지가 그 다음이다.
       -->
-      <AppPanel v-if="wizard.shows(0)" class="xl:col-span-3 xl:col-start-1 xl:row-start-1">
+      <AppPanel
+        v-if="wizard.shows('predict.tabular.inputTitle')"
+        class="xl:col-span-3 xl:col-start-1 xl:row-start-1"
+      >
         <div class="grid gap-4 md:grid-cols-2">
           <label class="-my-1 flex cursor-pointer items-start gap-2">
             <input
@@ -771,7 +774,8 @@ async function run(): Promise<void> {
         거르개가 화면을 옮겨 다닌다.
       -->
         <PredictFilters
-          v-if="wizard.shows(1)"
+          v-if="wizard.shows('predict.answerTitle')"
+          :class="wizard.step === undefined ? '' : 'max-lg:order-1'"
           :axes="axes"
           :filter="filter"
           :count="filterCount"
@@ -790,7 +794,7 @@ async function run(): Promise<void> {
       -->
         <!-- 값 입력 줄은 언제나 있다. 이 화면에는 "답이 설 자리가 없는" 상태가 없다. -->
         <p
-          v-if="wizard.shows(1) && showsClusterNames(visible, true)"
+          v-if="wizard.shows('predict.answerTitle') && showsClusterNames(visible, true)"
           class="font-bold text-caution"
         >
           {{ t('predict.clusterAnswerNote') }}
@@ -801,7 +805,7 @@ async function run(): Promise<void> {
         다른 사유다 - 이유 없이 꺼진 것처럼 보이면 안 되므로 따로 문구를 준다.
       -->
         <div
-          v-if="visible.length === 0 && wizard.shows(1)"
+          v-if="visible.length === 0 && wizard.shows('predict.answerTitle')"
           class="grid min-h-0 flex-1 place-items-center"
         >
           <AppEmpty :reason="t('predict.filterEmptyReason')" :next="t('predict.filterEmptyNext')" />
@@ -828,7 +832,7 @@ async function run(): Promise<void> {
             되는 순간 그만큼 어긋나 바가 이 칸의 머리를 덮는다.
           -->
             <div
-              v-if="wizard.shows(0)"
+              v-if="wizard.shows('predict.tabular.inputTitle')"
               ref="inputRowEl"
               class="min-w-0 flex-1 under-step-bar"
               :class="
@@ -856,7 +860,7 @@ async function run(): Promise<void> {
             같은 값에서 나온다(§8.13.1 "왼쪽은 붙박이다").
           -->
             <div
-              v-if="wizard.shows(1)"
+              v-if="wizard.shows('predict.answerTitle')"
               ref="answerListEl"
               class="min-h-0 min-w-0 flex-1 overflow-y-auto under-step-bar"
             >

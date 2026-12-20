@@ -12,7 +12,7 @@
  * 크기·늘어남(`min-w-0 3xl:flex-1` 등)은 부르는 쪽이 `class`로 준다.
  *
  * **마법사 모드의 스텝에서는 틀을 벗는다** (`open-decisions.md` 125). 화면에 하나뿐인 것에 테두리를 두르면 원래 화면에서 한 장을 떼어
- * 온 것으로 보인다. 제목도 화면 머리가 이미 크게 세웠으므로(`wizardTitle`) 여기서는 안 세운다.
+ * 온 것으로 보인다. 대신 고르는 것이 칸으로 선다(`pick-cards`). 제목도 화면 머리가 이미 크게 세웠으므로(`wizardTitle`) 여기서는 안 세운다.
  */
 import { wizardTitle } from '@/step-wizard'
 
@@ -35,8 +35,8 @@ defineProps<{
       wizardTitle === undefined
         ? 'rounded-card border border-line bg-surface p-4 shadow-card sm:p-5'
         : second
-          ? 'border-t border-line pt-5'
-          : '',
+          ? 'pick-cards border-t border-line pt-5'
+          : 'pick-cards',
       // 제목이 빠진 자리에 그 아래 글의 위 여백만 남는다.
       flow ? (wizardTitle === undefined ? '' : '*:first:mt-0') : 'flex flex-col gap-4 ink-trim',
     ]"

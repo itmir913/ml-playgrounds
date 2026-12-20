@@ -121,6 +121,11 @@
     "regression": "회귀(Regression)",
     "clustering": "군집화(Clustering)"
   },
+  "taskTypeHelp": {
+    "classification": "데이터가 정해진 범주 중 어느 범주에 속하는지 예측합니다.",
+    "regression": "범주가 아니라 수치를 예측합니다.",
+    "clustering": "정답 없이 비슷한 데이터를 여러 군집으로 구분합니다."
+  },
   "tasks": {
     "datasetReady": "데이터 불러오기",
     "targetChosen": "타깃\u200b(Target) 선택하기",

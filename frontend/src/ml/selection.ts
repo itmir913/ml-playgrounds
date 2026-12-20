@@ -196,11 +196,16 @@ export function columnPlan(input: ColumnPlanInput): ColumnPlan {
  * (R14-4 감사 A-4). 그때 값이 한 종류뿐이면서 수치가 아닌 열을 회귀 타깃으로 고르면
  * `TARGET_NOT_NUMERIC`(학습이 거부한다) 대신 `값이 한 종류입니다`(주의)가 뜬다 —
  * **학생이 읽는 것이 고쳐야 할 것이 아니라 안 고쳐도 되는 것이 된다.**
+ *
+ * **`asking`은 지금 고르는 것이다** (`open-decisions.md` 125). 표는 타깃과 특성을 함께 고르지만 마법사는 하나씩이라, 타깃을 고르는
+ * 자리에서 특성의 사유를 말하면 그 열을 타깃으로 못 쓴다고 읽힌다.
  */
 export function columnNote(
   column: ColumnChoice,
+  asking?: 'target' | 'feature',
 ): { key: string; param?: 'feature' | 'target' } | null {
-  if (column.featureIssue !== undefined) {
+  if (asking === 'feature' && column.role === 'target') return null
+  if (asking !== 'target' && column.featureIssue !== undefined) {
     return { key: `errors.${column.featureIssue}`, param: 'feature' }
   }
   if (column.role === 'target' && column.targetIssue !== undefined) {
@@ -222,9 +227,9 @@ export function columnNote(
  * 회색으로 말할 것을 빨강으로 말한다. `columnPlan`은 `targetIssue`를 역할과 무관하게
  * 모든 열에 채우므로 역할을 안 거르면 **안 고른 열이 빨개진다** (R14-4 감사 A-4).
  */
-export function columnBlocks(column: ColumnChoice): boolean {
+export function columnBlocks(column: ColumnChoice, asking?: 'target' | 'feature'): boolean {
   const issue =
-    column.featureIssue !== undefined ||
+    (asking !== 'target' && column.featureIssue !== undefined) ||
     (column.role === 'target' && column.targetIssue !== undefined)
   return issue && column.role !== 'unused'
 }

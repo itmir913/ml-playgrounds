@@ -37,11 +37,17 @@ const props = defineProps<{
   chosen: readonly ChosenModel[]
   /** 실험 기본 실행 방법. 다시 들어왔을 때 축이 여기서 시작한다. */
   preferredRuntime: string
+  /**
+   * 마법사의 스텝 (`open-decisions.md` 125). 있으면 그 축만 서고, **모델 카드는 누르면 추가, 다시 누르면 제거다** — [추가]가
+   * 없다. 칠해진 것은 지금 학습 환경으로 추가한 모델이다.
+   */
+  part?: 'taskType' | 'models' | undefined
 }>()
 
 const emit = defineEmits<{
   pickTaskType: [taskType: TaskType]
   add: [algorithm: string, runtime: string]
+  remove: [index: number]
 }>()
 
 const { t, locale } = useI18n()
@@ -125,15 +131,30 @@ function withReason(axis: 'algorithms' | 'runtimes', choice: AxisChoice, label: 
 const taskChoices = computed<Choice[]>(() =>
   props.taskTypes.map((taskType) => ({
     id: taskType,
+    ...(props.part === undefined ? {} : { note: t(`taskTypeHelp.${taskType}`) }),
     label: t(`taskTypes.${taskType}`),
   })),
 )
 
+/**
+ * 마법사에서 이 모델을 **다른 학습 환경으로** 추가했으면 그 환경. 카드가 말하지 않으면 환경을 바꾼 순간 추가한 것이 전부
+ * 풀린 것처럼 보인다. 둘 이상이면 처음 것이다 — 전부는 다음 스텝의 목록이 보인다.
+ */
+function elsewhere(algorithm: string): string | undefined {
+  if (props.part === undefined) return undefined
+  const rows = props.chosen.filter((one) => one.algorithm === algorithm)
+  return rows.some((one) => one.runtime === runtime.value) ? undefined : rows[0]?.runtime
+}
+
 // 줄마다 자기 사유와 자기 숫자를 들고 있다 (modelAxes).
 const modelChoices = computed<Choice[]>(() =>
-  axes.value.algorithms.map((choice) =>
-    withReason('algorithms', choice, t(`algorithms.${choice.id}`)),
-  ),
+  axes.value.algorithms.map((choice) => {
+    const where = elsewhere(choice.id)
+    return {
+      ...withReason('algorithms', choice, t(`algorithms.${choice.id}`)),
+      ...(where === undefined ? {} : { note: t(`runtimes.${where}`) }),
+    }
+  }),
 )
 
 const runtimeChoices = computed<Choice[]>(() =>
@@ -176,38 +197,65 @@ function onTaskType(id: string): void {
   const taskType = props.taskTypes.find((one) => one === id)
   if (taskType) emit('pickTaskType', taskType)
 }
+
+/** 지금 학습 환경으로 추가한 모델들. */
+const added = computed(() =>
+  props.chosen.filter((one) => one.runtime === runtime.value).map((one) => one.algorithm),
+)
+
+function onModel(id: string): void {
+  // 학습 환경을 먼저 읽는다 — 안 골랐을 때의 환경은 걸린 모델을 따라 바뀔 수 있다.
+  const where = runtime.value
+  pickedAlgorithm.value = id
+  if (props.part === undefined) return
+  const index = props.chosen.findIndex((one) => one.algorithm === id && one.runtime === where)
+  if (index < 0) emit('add', id, where)
+  else emit('remove', index)
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <!-- 마법사의 카드는 좁아도 긴 이름이 칸을 안 넘친다. 끈 화면의 배치는 건드리지 않는다. -->
+  <div class="flex flex-col gap-4" :class="props.part === undefined ? '' : 'wrap-anywhere'">
     <AppChoices
+      v-if="props.part !== 'models'"
       class="-mt-1"
       :label="t('train.taskTitle')"
+      :hide-label="props.part !== undefined"
       :items="taskChoices"
       :selected="props.taskType"
       @pick="onTaskType"
     />
 
-    <hr class="border-t border-dashed border-line-strong" />
+    <hr v-if="props.part === undefined" class="border-t border-dashed border-line-strong" />
 
     <!--
       유형을 안 골랐으면 아래 두 축이 통째로 뜻이 없다. 회색 줄만 늘어놓지 않는다.
       **빈 자리는 점선 상자다** (redesign-candidates/APPROVED.md 2026-12-17, 점검·예측의 빈 자리와 같은 모양).
     -->
     <div
-      v-if="props.taskType === undefined"
+      v-if="props.part !== 'taskType' && props.taskType === undefined"
       class="rounded-panel border-2 border-dashed border-line-strong bg-surface"
     >
-      <AppEmpty :reason="t('train.noTaskTypeReason')" :next="t('train.noTaskTypeNext')" />
+      <!-- 마법사에서는 유형이 "위"가 아니라 앞 스텝에 있다. -->
+      <AppEmpty
+        :reason="t('train.noTaskTypeReason')"
+        :next="
+          props.part === undefined
+            ? t('train.noTaskTypeNext')
+            : t('tasks.lockedBy', { task: t('tasks.taskTypeChosen') })
+        "
+      />
     </div>
 
-    <template v-else>
+    <template v-else-if="props.part !== 'taskType'">
       <AppChoices
         class="-mt-1"
         :label="t('train.pickModel')"
         :items="modelChoices"
         :selected="algorithm"
-        @pick="pickedAlgorithm = $event"
+        :pressed="props.part === undefined ? undefined : added"
+        @pick="onModel"
       />
 
       <hr class="border-t border-dashed border-line-strong" />
@@ -234,9 +282,10 @@ function onTaskType(id: string): void {
       <p v-if="preparation" class="text-ink-soft">{{ preparation }}</p>
 
       <!-- [담기]도 같은 선으로 가른다. 고르는 일이 아니라 담는 일이다. -->
-      <hr class="border-t border-dashed border-line-strong" />
+      <hr v-if="props.part === undefined" class="border-t border-dashed border-line-strong" />
 
       <div
+        v-if="props.part === undefined"
         class="flex flex-col items-end gap-y-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4"
       >
         <p v-if="blocked" class="min-w-0 text-ink-soft">{{ blocked }}</p>

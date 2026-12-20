@@ -14,7 +14,7 @@ import { ACTION_ICONS } from '@/icons'
 import { setWizard, wizardOn } from '@/step-wizard'
 
 defineProps<{
-  /** 상태 표시줄에 서는 쪽. 그 줄은 좁아 그림만 선다. */
+  /** 상태 표시줄에 서는 쪽. 그 줄은 좁아 `md`부터 이름이 서고 그 아래는 그림만 선다. */
   bar?: boolean
 }>()
 
@@ -32,11 +32,12 @@ function flip(): void {
     :aria-pressed="wizardOn()"
     :aria-label="t('common.wizard')"
     :title="t('common.wizard')"
-    class="shrink-0 rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink xl:hidden"
+    class="flex shrink-0 items-center gap-1.5 rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink xl:hidden"
     :class="wizardOn() ? 'bg-brand-soft text-brand' : ''"
     @click="flip"
   >
     <component :is="ACTION_ICONS.wizard" :size="18" aria-hidden="true" />
+    <span class="max-md:hidden" aria-hidden="true">{{ t('common.wizard') }}</span>
   </button>
   <span v-else class="max-xl:hidden">
     <AppButton variant="secondary" :aria-pressed="wizardOn()" @click="flip">

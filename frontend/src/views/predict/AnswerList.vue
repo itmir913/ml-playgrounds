@@ -48,6 +48,7 @@ import {
 import { hyperparametersOf, whereTrainedKeyOf } from '@/ml/results'
 import { answerEvidenceFor } from '@/ml/answer-evidence'
 import type { DataType } from '@/project/schema'
+import { wizardTitle } from '@/step-wizard'
 import { cardTone, rankTally, tallyTone } from './answer-tones'
 
 /**
@@ -224,7 +225,12 @@ function bars(model: PredictableModel): ProbabilityBar[] {
       때마다 칩이 자리를 옮겨 화면이 흔들린다. 갈림표가 없는 답(회귀·군집·예측 전)에는
       단추만 선다.
     -->
-    <section v-if="tally.length > 0 || $slots.fold" class="flex flex-col gap-1.5">
+    <!-- 마법사의 좁은 폭에서는 답 카드 아래다 — 위에 서면 누르고 나온 답이 바닥 줄에 가린다. -->
+    <section
+      v-if="tally.length > 0 || $slots.fold"
+      class="flex flex-col gap-1.5"
+      :class="wizardTitle === undefined ? '' : 'max-lg:order-1'"
+    >
       <template v-if="tally.length > 0">
         <h4 class="font-bold">{{ t('predict.tallyTitle') }}</h4>
         <p class="text-ink-soft">{{ t('predict.tallyLead') }}</p>

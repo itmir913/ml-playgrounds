@@ -79,6 +79,7 @@ import {
   withSelectedAlgorithms,
   withTaskType,
 } from '@/project/settings'
+import { factLabelKey } from '@/router/steps'
 import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
@@ -541,17 +542,36 @@ onBeforeUnmount(() => {
 const working = computed(() => training.running.value || preparing.value !== null || starting.value)
 
 /**
- * 마법사 (`open-decisions.md` 125). **학습이 시작되면 추가한 모델로 간다** — 도는 동안 그 목록이 상태판이다(§8.17).
+ * 마법사 (`open-decisions.md` 125). **학습이 시작되면 마지막 스텝으로 간다** — 도는 동안 그 목록이 상태판이다(§8.17).
  * 카드는 감추기만 한다(`v-show`): 내리면 고르던 모델과 펼쳐 둔 하이퍼파라미터가 처음으로 돌아간다.
  */
-const wizard = useStepWizard('train', () => ['train.modelsTitle', 'train.chosenTitle'])
+const TYPE_STEP = factLabelKey('taskTypeChosen')
+const MODEL_STEP = factLabelKey('algorithmsChosen')
+const RUN_STEP = factLabelKey('trainingDone')
+const wizard = useStepWizard('train', () => [TYPE_STEP, MODEL_STEP, RUN_STEP])
+/** 고르는 카드에서 보일 축. 마법사가 아니면 전부다. */
+const axesPart = computed(() =>
+  wizard.at === undefined ? undefined : wizard.at === TYPE_STEP ? 'taskType' : 'models',
+)
 watch(working, (now) => {
-  if (now) wizard.go(1)
+  if (now) wizard.go(RUN_STEP)
 })
 /** [학습하기]·[멈추기]가 서는가. 도는 동안에는 어느 스텝에서든 멈출 수 있어야 한다. */
-const endShown = computed(() => wizard.shows(1) || working.value)
+const endShown = computed(() => wizard.shows(RUN_STEP) || working.value)
+/** 지금 유형으로 학습할 수 있는 줄의 수. 유형을 바꾸면 추가해 둔 모델이 남은 채로 뜻을 잃는다. */
+const trainable = computed(() =>
+  project.taskType === undefined ? 0 : trainableSelections(chosen.value, project.taskType).length,
+)
+/** 추가한 모델이 전부 지금 유형과 안 맞는가. 모델을 고르는 스텝에서 바로 말한다. */
+const allLost = computed(
+  () => wizard.at === MODEL_STEP && chosen.value.length > 0 && trainable.value === 0,
+)
 /** 못 누르는 이유. [학습하기]가 없는 스텝에서는 이유가 아니라 남은 할 일이 선다(`WizardTask`). */
-const blockLine = computed(() => (endShown.value ? trainBlockKey.value : null))
+const blockLine = computed(() => (endShown.value || allLost.value ? trainBlockKey.value : null))
+/** 마지막 학습의 요약이 서는가. 마법사에서는 [학습하기]가 선 스텝의 말이다 — 고르는 스텝에서는 남은 할 일을 가린다. */
+const lastLine = computed(() => lastRun.value !== null && endShown.value)
+/** 모델을 고르는 스텝에서 담긴 수를 말하는가. */
+const addedLine = computed(() => wizard.at === MODEL_STEP && !endShown.value && trainable.value > 0)
 /** 학습을 마쳤는가. 마친 뒤에 칠하는 것은 [학습하기]가 아니라 결과로 가는 [다음]이다. */
 const trained = computed(() => project.facts.trainingDone && !working.value)
 
@@ -909,7 +929,7 @@ function leave(): void {
           {{ t('train.seeResults') }}
         </AppButton>
       </template>
-      <!-- 마법사에서는 추가한 모델 스텝의 결론이다. 고르는 스텝에서 할 일은 [다음]이다. -->
+      <!-- 마법사에서 [학습하기]는 마지막 스텝의 결론이다. 고르는 스텝에서 할 일은 [다음]이다. -->
       <template v-if="endShown" #end>
         <!--
           **준비 중에는 [취소]다** (architecture.md §8.10.4, 코드 소유자 결정 11). 백본을 받는 동안
@@ -935,7 +955,7 @@ function leave(): void {
 
       <!-- 말할 것이 있을 때만 선다 — 늘 서면 빈 칸이 자리를 잡는다(`empty:hidden`이 안 먹는다). -->
       <template
-        v-if="preparing || training.running.value || blockLine || failure || lastRun"
+        v-if="preparing || training.running.value || addedLine || blockLine || failure || lastLine"
         #below
       >
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -947,6 +967,10 @@ function leave(): void {
           <p v-if="preparing" class="min-w-0 font-bold" role="status">{{ preparingText }}</p>
           <p v-else-if="training.running.value" class="min-w-0 font-bold" role="status">
             {{ progressText }}
+          </p>
+          <!-- 추가한 모델의 목록은 다음 스텝에 있다. 카드를 누른 자리에서 몇 개인지 보여야 한다. -->
+          <p v-else-if="addedLine" class="min-w-0 font-bold text-positive" role="status">
+            {{ t('train.modelSummary', trainable) }}
           </p>
           <!-- 이유 없이 꺼진 버튼은 학생에게 고장으로 보인다. -->
           <p v-else-if="blockLine" class="min-w-0 text-ink-soft">
@@ -985,7 +1009,7 @@ function leave(): void {
             [결과 보기]가 바로 옆에 있다.
           -->
           <div
-            v-else-if="lastRun"
+            v-else-if="lastRun && lastLine"
             class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
             role="status"
           >
@@ -1024,7 +1048,7 @@ function leave(): void {
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
     <!-- 마법사에서는 숫자 칸이 카드 아래로 간다 — 첫 화면에 그 스텝의 카드가 보여야 한다. -->
-    <StepFacts v-if="wizard.shows(0)" :class="wizard.step === undefined ? '' : 'order-1'">
+    <StepFacts v-if="wizard.shows(TYPE_STEP)" :class="wizard.step === undefined ? '' : 'order-1'">
       <component :is="kind.trainContext" v-if="kind" />
     </StepFacts>
 
@@ -1057,8 +1081,8 @@ function leave(): void {
       class="grid grid-cols-1 items-start gap-5"
       :class="wizard.step === undefined ? 'xl:grid-cols-2' : ''"
     >
-      <AppPanel v-show="wizard.shows(0)" class="min-w-0">
-        <div>
+      <AppPanel v-show="wizard.shows(TYPE_STEP, MODEL_STEP)" class="min-w-0">
+        <div v-if="wizard.shows(MODEL_STEP)">
           <h3 v-if="wizard.step === undefined" class="text-xl leading-tight font-bold">
             {{ t('train.modelsTitle') }}
           </h3>
@@ -1070,6 +1094,7 @@ function leave(): void {
 
         <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
           <ModelAxes
+            :part="axesPart"
             :task-types="taskTypes"
             :task-type="project.taskType"
             :options="options"
@@ -1077,21 +1102,13 @@ function leave(): void {
             :preferred-runtime="settings.runtime"
             @pick-task-type="pickTaskType"
             @add="addModel"
+            @remove="removeModel"
           />
         </AppLockZone>
-
-        <!-- 추가한 모델이 다른 스텝에 있다. [추가]를 누른 자리 바로 아래에서 담긴 것이 보여야 한다. -->
-        <p
-          v-if="wizard.step !== undefined && chosen.length > 0"
-          role="status"
-          class="text-right font-bold text-positive"
-        >
-          {{ t('train.modelSummary', chosen.length) }}
-        </p>
       </AppPanel>
 
       <ChosenModels
-        v-show="wizard.shows(1)"
+        v-show="wizard.shows(RUN_STEP)"
         :chosen="chosen"
         :values="settings.hyperparameters"
         :locks="chosenLocks"

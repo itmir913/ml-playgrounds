@@ -46,7 +46,7 @@ describe('동작 바의 상태 줄', () => {
 
   it('학습 화면은 말할 것이 있을 때만 #below를 세운다', () => {
     expect(source('views/TrainView.vue')).toMatch(
-      /<template\s+v-if="preparing \|\| training\.running\.value \|\| blockLine \|\| failure \|\| lastRun"\s+#below\s*>/,
+      /<template\s+v-if="preparing \|\| training\.running\.value \|\| addedLine \|\| blockLine \|\| failure \|\| lastLine"\s+#below\s*>/,
     )
   })
 })

@@ -3437,7 +3437,7 @@ describe('도착 지점은 붙박이 바를 비켜선다', () => {
       'lg:sticky',
     ])
     // 카드 없는 화면의 단추 줄과 엄지 바는 저마다 한 폭에만 그린다 — `wide` 판정이 가른다.
-    expect(open('action-row')).toMatch(/\sv-else-if="wide"/)
+    expect(open('action-row')).toMatch(/\sv-else-if="wide && !guided"/)
     expect(open('thumb-bar')).toMatch(/\sv-if="!wide && !guided"/)
     expect(bar).toContain("window.matchMedia('(min-width: 64rem)')")
     // 엄지 바는 바닥에 붙고 화면의 마지막 칸이다. 단추가 없으면 서지 않는다.
@@ -3534,6 +3534,7 @@ describe('폭에 따라 글자를 숨기는 손잡이', () => {
       'components/ProjectStatus.vue',
       'components/StepRail.vue',
       'components/WizardSteps.vue',
+      'components/WizardSwitch.vue',
       'components/flow/FlowOpenButton.vue',
       'views/PortfolioView.vue',
       'views/portfolio/TemplateSourceMenu.vue',

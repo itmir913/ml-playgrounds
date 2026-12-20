@@ -251,9 +251,12 @@ function failureDetailOf(run: Run): string | null {
             :class="run.id === openedRun ? 'bg-brand-soft font-bold' : ''"
             @click="pickRun(run.id)"
           >
-            <!-- 줄 전체가 눌리지만 키보드는 줄에 못 선다. 이름이 그 손잡이이고 클릭은 줄로 올라간다. -->
+            <!-- 줄 전체가 눌리지만 키보드는 줄에 못 선다. 마법사에서는 이름이 그 손잡이이고 클릭은 줄로 올라간다. -->
             <th class="text-left">
-              <button type="button" class="cursor-pointer text-left">
+              <template v-if="props.part === undefined">{{
+                t(`algorithms.${run.algorithm}`)
+              }}</template>
+              <button v-else type="button" class="cursor-pointer text-left">
                 {{ t(`algorithms.${run.algorithm}`) }}
               </button>
             </th>

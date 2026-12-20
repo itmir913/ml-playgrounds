@@ -47,12 +47,22 @@ import ResultsView from '../src/views/ResultsView.vue'
 import TrainView from '../src/views/TrainView.vue'
 import { resetDatabase } from './fixtures/database'
 import { stubDialogElement } from './fixtures/image-workers'
-import { withFeatures } from '@/project/settings'
-import { surveyProject } from './fixtures/prep-kind'
+import { tabularDataOf } from '@/project/schema'
+import {
+  withFeatures,
+  withHyperparameter,
+  withPreprocessingReplaced,
+  withSelectedAlgorithms,
+  withTarget,
+  withTaskType,
+} from '@/project/settings'
+import { surveyProject, tabularProjectFrom } from './fixtures/prep-kind'
 import { emptyProjectFile } from './fixtures/project'
 import { trainedIrisProject } from './fixtures/trained'
 
-const PREP_STEPS = dataKindFor('tabular')!.prepSteps
+const prepSteps = dataKindFor('tabular')!.prepSteps
+const PREP_STEPS = prepSteps()
+const CLEANING = 'preprocess.tabular.cleaningTitle'
 const PREVIEW = 'preprocess.previewTitle'
 const t = (key: string, params: Record<string, unknown> = {}): string => i18n.global.t(key, params)
 const mounted: VueWrapper[] = []
@@ -183,7 +193,7 @@ beforeEach(async () => {
   document.elementFromPoint = () => null
   await setLocale('ko')
   setWizard(false)
-  for (const screen of STEP_IDS) goToWizardStep(screen, null, 0)
+  for (const screen of STEP_IDS) goToWizardStep(screen, null, undefined)
 })
 
 afterEach(async () => {
@@ -198,21 +208,27 @@ describe('전처리', () => {
   it('꺼져 있으면 카드가 전부 서고 이전·다음이 없다', async () => {
     const wrapper = await open(PreprocessView, await surveyProject(true))
     const shown = cards(wrapper)
-    expect([...PREP_STEPS, PREVIEW].map((one) => t(one)).every((one) => shown.includes(one))).toBe(
-      true,
-    )
+    const whole = [
+      'preprocess.tabular.columnsTitle',
+      ...PREP_STEPS.slice(2),
+      'preprocess.summaryTitle',
+      PREVIEW,
+    ]
+    expect(whole.map((one) => t(one)).filter((one) => !shown.includes(one))).toEqual([])
+    // 타깃과 특성은 한 표에서 고른다. 열 카드는 마법사의 것이다.
+    expect(wrapper.findAll('table input[type="radio"]').length).toBeGreaterThan(1)
+    expect(wrapper.find('[data-kind="column-cards"]').exists()).toBe(false)
     expect(currentStep(wrapper)).toBeUndefined()
     expect(wrapper.text()).not.toContain(t('common.nextPage'))
     expect(wrapper.findAll(`ul[aria-label="${t('tasks.title')}"]`)).toHaveLength(1)
   })
 
-  it('스텝마다 그 제목의 카드가 선다 — 미리보기는 데이터 전처리와 요약에 함께 선다', async () => {
+  it('스텝마다 그 제목의 카드가 선다 — 미리보기는 데이터 전처리에 함께 선다', async () => {
     setWizard(true)
     const wrapper = await open(PreprocessView, await surveyProject(true))
-    const withPreview = ['preprocess.tabular.cleaningTitle', 'preprocess.summaryTitle']
     for (const [index, key] of PREP_STEPS.entries()) {
       const known = [...PREP_STEPS, PREVIEW].map((one) => t(one))
-      const expected = withPreview.includes(key) ? [key, PREVIEW] : [key]
+      const expected = key === CLEANING ? [key, PREVIEW] : [key]
       expect(
         cards(wrapper).filter((one) => known.includes(one)),
         `step ${index + 1}`,
@@ -233,7 +249,7 @@ describe('전처리', () => {
     await next(wrapper)
     await settle()
     expect(stage()).toBe('train')
-    expect(wizardStepOf('train', projectId)).toBe(0)
+    expect(wizardStepOf('train', projectId)).toBeUndefined()
   })
 
   it('첫 스텝의 [이전]은 앞 단계의 마지막 스텝이다', async () => {
@@ -244,7 +260,7 @@ describe('전처리', () => {
     await settle()
     expect(stage()).toBe('data')
     expect(currentStep(await open(TabularPanel, file, { accept: '.csv' }))).toBe(
-      t('data.tabular.previewTitle'),
+      t('data.tabular.inspector'),
     )
   })
 
@@ -266,30 +282,31 @@ describe('전처리', () => {
   it('누른 단추가 잠기면 초점이 지금 스텝으로 간다', async () => {
     setWizard(true)
     const file = await surveyProject(true)
-    goToWizardStep('data', file.document.manifest.projectId, 1)
+    goToWizardStep('data', file.document.manifest.projectId, 'data.tabular.inspector')
     const wrapper = await open(TabularPanel, file, { accept: '.csv' })
     ;(turnButton(wrapper, 'common.prevPage').element as HTMLElement).focus()
     await turnButton(wrapper, 'common.prevPage').trigger('click')
     await settle()
     expect(shut(wrapper, 'common.prevPage')).toBe(true)
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(t('data.tabular.inspector'))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(t('data.tabular.previewTitle'))
   })
 
-  it('고를 것이 남은 채로 들어오면 첫 스텝에서 열리고, 다 골랐으면 보던 스텝이다', async () => {
+  it('고를 것이 남은 채로 들어오면 그 할 일의 스텝에서 열리고, 다 골랐으면 보던 스텝이다', async () => {
     setWizard(true)
     const ready = await surveyProject(true)
-    goToWizardStep('preprocess', ready.document.manifest.projectId, 3)
+    goToWizardStep('preprocess', ready.document.manifest.projectId, PREP_STEPS[3])
     expect(currentStep(await open(PreprocessView, ready))).toBe(t(PREP_STEPS[3]!))
 
     const bare: ProjectFile = {
       ...ready,
       document: withFeatures(ready.document, [], '2026-12-19T00:00:00.000Z'),
     }
-    goToWizardStep('preprocess', bare.document.manifest.projectId, 3)
+    goToWizardStep('preprocess', bare.document.manifest.projectId, PREP_STEPS[3])
     const wrapper = await open(PreprocessView, bare)
-    expect(currentStep(wrapper)).toBe(t(PREP_STEPS[0]!))
-    await next(wrapper)
+    // 타깃은 골랐고 특성이 남았다.
     expect(currentStep(wrapper)).toBe(t(PREP_STEPS[1]!))
+    await next(wrapper)
+    expect(currentStep(wrapper)).toBe(t(PREP_STEPS[2]!))
   })
 
   it('초점이 없던 사람에게 초점을 만들지 않고, 번호 줄의 초점은 지금 번호를 따라간다', async () => {
@@ -317,12 +334,89 @@ describe('전처리', () => {
   it('스텝을 넘겨도 고른 설정이 남는다', async () => {
     setWizard(true)
     const file = await surveyProject(true)
-    goToWizardStep('preprocess', file.document.manifest.projectId, 3)
+    goToWizardStep('preprocess', file.document.manifest.projectId, CLEANING)
     const wrapper = await open(PreprocessView, file)
     const label = wrapper.findAll('label').find((one) => one.text() === t('scalingMethod.minmax'))!
     await label.find('input').trigger('change')
+    await turnButton(wrapper, 'common.prevPage').trigger('click')
     await next(wrapper)
-    expect(wrapper.findAll('[data-kind="panel"]')[0]!.text()).toContain(t('scalingMethod.minmax'))
+    const again = wrapper.findAll('label').find((one) => one.text() === t('scalingMethod.minmax'))!
+    expect((again.find('input').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('군집화에는 타깃 스텝이 없다 — 유형을 고르기 전에는 있다', () => {
+    expect(prepSteps('clustering')).toEqual(PREP_STEPS.slice(1))
+    expect(prepSteps('regression')).toEqual(PREP_STEPS)
+    expect(PREP_STEPS[0]).toBe('tasks.targetChosen')
+  })
+
+  it('타깃은 라디오 카드 하나이고, 눌러도 스텝이 안 넘어가며 [다음]은 타깃 없이도 열려 있다', async () => {
+    setWizard(true)
+    const ready = await surveyProject(true)
+    const bare: ProjectFile = {
+      ...ready,
+      document: withTarget(ready.document, undefined, '2026-12-20T00:00:00.000Z'),
+    }
+    const wrapper = await open(PreprocessView, bare)
+    expect(currentStep(wrapper)).toBe(t(PREP_STEPS[0]!))
+    expect(shut(wrapper, 'common.nextPage')).toBe(false)
+    const radios = wrapper.findAll('[data-kind="column-cards"] input')
+    expect(new Set(radios.map((one) => one.attributes('type')))).toEqual(new Set(['radio']))
+    expect(new Set(radios.map((one) => one.attributes('name'))).size).toBe(1)
+    await radios[0]!.trigger('change')
+    await settle()
+    expect(useProjectStore().facts.targetChosen).toBe(true)
+    expect(wrapper.find('[data-kind="wizard-bar"] [role="status"]').text()).toContain(
+      radios[0]!.attributes('aria-label'),
+    )
+    expect(currentStep(wrapper)).toBe(t(PREP_STEPS[0]!))
+  })
+
+  it('특성 스텝에서 타깃인 열은 이유와 함께 잠긴 카드로 남고, 고른 수는 바닥 줄에 선다', async () => {
+    setWizard(true)
+    const file = await surveyProject(true)
+    goToWizardStep('preprocess', file.document.manifest.projectId, PREP_STEPS[1])
+    const wrapper = await open(PreprocessView, file)
+    const boxes = wrapper.findAll('[data-kind="column-cards"] label')
+    const shutCards = boxes.filter((one) => one.find('input').attributes('disabled') !== undefined)
+    expect(shutCards).toHaveLength(1)
+    expect(shutCards[0]!.text()).toContain(t('preprocess.tabular.roleTarget'))
+    expect(wrapper.find('[data-kind="wizard-bar"] [role="status"]').text()).not.toBe('')
+    await press(wrapper, 'preprocess.tabular.clearAll')
+    await settle()
+    expect(useProjectStore().facts.featuresChosen).toBe(false)
+    // 지금 스텝의 할 일을 말한다.
+    expect(wrapper.find('[data-kind="wizard-bar"]').text()).toContain(t('tasks.featuresChosen'))
+  })
+
+  it('열마다 바꾼 인코딩이 있으면 데이터 전처리 스텝이 말한다', async () => {
+    setWizard(true)
+    const rows = Array.from({ length: 20 }, (_, at) =>
+      [at % 2 ? '음악' : '체육', at, at * 2].join(),
+    )
+    const csv = new TextEncoder().encode(['동아리,키,점수', ...rows].join('\n'))
+    const file = await tabularProjectFrom(csv, '동아리.csv', {
+      taskType: 'regression',
+      target: '점수',
+      features: ['동아리', '키'],
+      preprocessing: { categoricalEncoding: 'onehot' },
+    })
+    const data = tabularDataOf(file.document)!
+    const edited: ProjectFile = {
+      ...file,
+      document: withPreprocessingReplaced(
+        file.document,
+        {
+          ...data.preprocessing,
+          columns: { 동아리: { categoricalEncoding: 'ordinal' } },
+        },
+        '2026-12-20T00:00:00.000Z',
+      ),
+    }
+    const line = t('preprocess.tabular.columnOverrides')
+    goToWizardStep('preprocess', file.document.manifest.projectId, CLEANING)
+    expect((await open(PreprocessView, file)).text()).not.toContain(line)
+    expect((await open(PreprocessView, edited)).text()).toContain(line)
   })
 })
 
@@ -335,10 +429,10 @@ describe('데이터', () => {
     ]
     expect(both()).toEqual([true, true])
     await switchOf(wrapper).trigger('click')
-    expect(both()).toEqual([true, false])
-    await next(wrapper)
     expect(both()).toEqual([false, true])
-    expect(currentStep(wrapper)).toBe(t('data.tabular.previewTitle'))
+    await next(wrapper)
+    expect(both()).toEqual([true, false])
+    expect(currentStep(wrapper)).toBe(t('data.tabular.inspector'))
   })
 
   it('데이터가 없어도 순서의 첫 자리다 — 불러올 때까지 [다음]이 잠기고 할 일이 선다', async () => {
@@ -355,40 +449,167 @@ describe('데이터', () => {
 })
 
 describe('학습', () => {
-  it('고르는 카드와 추가한 모델이 하나씩 서고, 추가한 수는 고르는 카드에서도 보인다', async () => {
+  /** 이름에 낱말이 든 모델 카드. */
+  const card = (wrapper: VueWrapper, id: string) =>
+    wrapper.findAll(`[role="group"][aria-label="${t('train.pickModel')}"] button`).find((one) =>
+      one
+        .text()
+        .replace(/\s/g, '')
+        .startsWith(t(`algorithms.${id}`).replace(/\s/g, '')),
+    )!
+  const barButtons = (wrapper: VueWrapper): string[] =>
+    wrapper.findAll('[data-kind="wizard-bar"] button').map((one) => one.text())
+
+  it('유형, 모델, 학습하기가 하나씩 서고 유형 카드는 무엇을 하는지 말한다', async () => {
     setWizard(true)
     const wrapper = await open(TrainView, await trainedIrisProject(['knn']))
-    const both = (): boolean[] => [
-      has(wrapper, 'train.modelsTitle'),
-      has(wrapper, 'train.chosenTitle'),
-    ]
-    expect(both()).toEqual([true, false])
-    const count = wrapper.findAll('[role="status"]').map((one) => one.text())
-    expect(count.some((one) => /1/.test(one))).toBe(true)
+    const group = (key: string): boolean => {
+      const found = wrapper.find(`[role="group"][aria-label="${t(key)}"]`)
+      return found.exists() && found.isVisible()
+    }
+    const at = (): boolean[] => [group('train.taskTitle'), group('train.pickModel')]
+    expect(at()).toEqual([true, false])
+    expect(wrapper.text()).toContain(t('taskTypeHelp.classification'))
     await next(wrapper)
-    expect(both()).toEqual([false, true])
+    expect(at()).toEqual([false, true])
+    await next(wrapper)
+    expect(at()).toEqual([false, false])
+    expect(currentStep(wrapper)).toBe(t('tasks.trainingDone'))
   })
 
-  it('학습을 시작하면 추가한 모델로 간다 — 도는 동안 그 목록이 상태판이다', async () => {
+  it('모델 카드를 누르면 추가, 다시 누르면 제거이고 [추가]는 없다', async () => {
+    setWizard(true)
+    const file = await trainedIrisProject(['knn'])
+    const bare: ProjectFile = {
+      ...file,
+      document: withHyperparameter(
+        withSelectedAlgorithms(file.document, [], '2026-12-20T00:00:00.000Z'),
+        { algorithm: 'knn', runtime: 'mljs', name: 'n_neighbors' },
+        3,
+        '2026-12-20T00:00:00.000Z',
+      ),
+    }
+    const saved = () => useProjectStore().file!.document.settings
+    const wrapper = await open(TrainView, bare)
+    // 유형은 골랐고 모델이 남았다.
+    expect(currentStep(wrapper)).toBe(t('tasks.algorithmsChosen'))
+    expect(card(wrapper, 'knn').attributes('aria-pressed')).toBe('false')
+    expect(barButtons(wrapper)).toEqual(['common.prevPage', 'common.nextPage'].map((key) => t(key)))
+
+    await card(wrapper, 'knn').trigger('click')
+    await settle()
+    expect(saved().selectedAlgorithms).toHaveLength(1)
+    expect(card(wrapper, 'knn').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-kind="wizard-bar"]').text()).toContain(
+      i18n.global.t('train.modelSummary', 1),
+    )
+    await card(wrapper, 'knn').trigger('click')
+    await settle()
+    expect(saved().selectedAlgorithms).toHaveLength(0)
+    expect(saved().hyperparameters).toEqual(bare.document.settings.hyperparameters)
+    // 하나도 없어도 [다음]은 열려 있고, 학습하기가 이유와 함께 잠긴다.
+    expect(shut(wrapper, 'common.nextPage')).toBe(false)
+    await next(wrapper)
+    expect(wrapper.find('[data-kind="wizard-bar"]').text()).toContain(t('train.nothingToTrain'))
+  })
+
+  it('같은 모델을 다른 학습 환경에서 누르면 한 줄 더 선다', async () => {
+    setWizard(true)
+    const file = await trainedIrisProject(['knn'])
+    goToWizardStep('train', file.document.manifest.projectId, 'tasks.algorithmsChosen')
+    const wrapper = await open(TrainView, file)
+    const runtimes = wrapper.findAll(
+      `[role="group"][aria-label="${t('train.pickRuntime')}"] button`,
+    )
+    const other = runtimes.find(
+      (one) =>
+        one.attributes('aria-pressed') === 'false' && one.attributes('aria-disabled') !== 'true',
+    )!
+    const before = card(wrapper, 'knn').text()
+    await other.trigger('click')
+    expect(card(wrapper, 'knn').attributes('aria-pressed')).toBe('false')
+    // 앞의 환경으로 추가한 것이 풀린 것처럼 보이면 안 된다.
+    const [row] = useProjectStore().file!.document.settings.selectedAlgorithms
+    expect(card(wrapper, 'knn').text()).toBe(`${before}${t(`runtimes.${row!.runtime}`)}`)
+    await card(wrapper, 'knn').trigger('click')
+    await settle()
+    const rows = useProjectStore().file!.document.settings.selectedAlgorithms
+    expect(rows.map((one) => one.algorithm)).toEqual(['knn', 'knn'])
+    expect(new Set(rows.map((one) => one.runtime)).size).toBe(2)
+  })
+
+  it('유형을 바꿔 추가한 모델이 전부 안 맞으면 추가했다고 하지 않는다', async () => {
+    setWizard(true)
+    const file = await trainedIrisProject(['knn'])
+    const wrapper = await open(TrainView, {
+      ...file,
+      document: withTaskType(file.document, 'clustering', '2026-12-20T00:00:00.000Z'),
+    })
+    expect(currentStep(wrapper)).toBe(t('tasks.algorithmsChosen'))
+    const bar = wrapper.find('[data-kind="wizard-bar"]').text()
+    expect(bar).toContain(t('train.nothingTrainable'))
+    expect(bar).not.toContain(i18n.global.t('train.modelSummary', 1))
+  })
+
+  it('바닥 줄은 DOM에서도 카드 뒤다 — Tab이 [다음]보다 카드를 먼저 만난다', async () => {
     setWizard(true)
     const wrapper = await open(TrainView, await trainedIrisProject(['knn']))
-    expect(currentStep(wrapper)).toBe(t('train.modelsTitle'))
+    const last = wrapper.findAll('main button, button').at(-1)!
+    expect(last.attributes('data-turn')).toBeDefined()
+    const bar = wrapper.find('[data-kind="wizard-bar"]').element
+    expect(bar.parentElement!.lastElementChild).toBe(bar)
+    // 끄면 할 일 카드가 제자리(내용 앞)로 돌아온다.
+    await switchOf(wrapper).trigger('click')
+    await settle()
+    const task = wrapper.find('[data-kind="task-card"]').element
+    const panel = wrapper.find('[data-kind="panel"]').element
+    expect(task.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(wrapper.find('[data-kind="wizard-bar"]').exists()).toBe(false)
+  })
+
+  it('타깃 없이 분류를 고르면 바닥 줄이 앞 단계의 할 일을 말한다', async () => {
+    setWizard(true)
+    const file = await trainedIrisProject(['knn'])
+    const bare: ProjectFile = {
+      ...file,
+      document: withTarget(file.document, undefined, '2026-12-20T00:00:00.000Z'),
+    }
+    const wrapper = await open(TrainView, bare)
+    expect(currentStep(wrapper)).toBe(t('tasks.taskTypeChosen'))
+    expect(wrapper.find('[data-kind="wizard-bar"]').text()).toContain(
+      t('tasks.lockedBy', { task: t('tasks.targetChosen') }),
+    )
+  })
+
+  it('학습을 시작하면 마지막 스텝으로 간다 — 도는 동안 그 목록이 상태판이다', async () => {
+    setWizard(true)
+    const wrapper = await open(TrainView, await trainedIrisProject(['knn']))
     // 고르는 스텝에는 [학습하기]가 없다. 거기서 할 일은 [다음]이다.
-    expect(wrapper.text()).not.toContain(t('train.start'))
+    expect(barButtons(wrapper)).not.toContain(t('train.start'))
+    await next(wrapper)
     await next(wrapper)
     await press(wrapper, 'train.start')
-    await vi.waitFor(() => expect(currentStep(wrapper)).toBe(t('train.chosenTitle')))
+    await vi.waitFor(() => expect(currentStep(wrapper)).toBe(t('tasks.trainingDone')))
     // 연달아 누르던 자리(맨 끝)에 [멈추기]나 [다음]이 들어서지 않는다.
-    const last = wrapper.findAll('[data-kind="wizard-bar"] button').at(-1)!
-    expect([t('train.start'), t('train.seeResults')]).toContain(last.text())
+    expect([t('train.start'), t('train.seeResults')]).toContain(barButtons(wrapper).at(-1))
+  })
+
+  it('꺼져 있으면 [추가]가 그대로이고 카드를 누르는 것은 고르기만 한다', async () => {
+    const wrapper = await open(TrainView, await trainedIrisProject(['knn']))
+    await card(wrapper, 'decision_tree').trigger('click')
+    expect(useProjectStore().file!.document.settings.selectedAlgorithms).toHaveLength(1)
+    await press(wrapper, 'train.addModel')
+    expect(useProjectStore().file!.document.settings.selectedAlgorithms).toHaveLength(2)
+    expect(wrapper.text()).not.toContain(t('taskTypeHelp.classification'))
   })
 
   it('학습을 마치면 [다음]이 [결과 보기]가 되어 결과의 첫 스텝으로 간다', async () => {
     setWizard(true)
     const file = await trainedIrisProject(['knn'])
     const { projectId } = file.document.manifest
-    goToWizardStep('results', projectId, 2)
+    goToWizardStep('results', projectId, 'results.model')
     const wrapper = await open(TrainView, file)
+    await next(wrapper)
     await next(wrapper)
     // 맨 오른쪽이 앞으로 가는 단추다. 다시 하는 [학습하기]는 그 왼쪽의 보조다.
     expect(wrapper.findAll('[data-kind="wizard-bar"] button').map((one) => one.text())).toEqual(
@@ -397,14 +618,39 @@ describe('학습', () => {
     await press(wrapper, 'train.seeResults')
     await settle()
     expect(stage()).toBe('results')
-    expect(wizardStepOf('results', projectId)).toBe(0)
+    expect(wizardStepOf('results', projectId)).toBeUndefined()
   })
 })
 
 describe('결과', () => {
+  /** 같은 실험을 하나 더 붙인 프로젝트. */
+  async function twice(models: Parameters<typeof trainedIrisProject>[0]): Promise<ProjectFile> {
+    const file = await trainedIrisProject(models)
+    const first = file.document.runs.experiments[0]!
+    return {
+      ...file,
+      document: {
+        ...file.document,
+        runs: {
+          ...file.document.runs,
+          experiments: [first, { ...first, id: `${first.id}-again` }],
+        },
+      },
+    }
+  }
+
+  it('실험이 하나면 바로 점수이고, 둘이면 실험 기록부터다', async () => {
+    setWizard(true)
+    const one = await open(ResultsView, await trainedIrisProject(['knn']))
+    expect(currentStep(one)).toBe(t('results.scoreTitle'))
+    expect(one.findAll('[data-kind="wizard-steps"] button')).toHaveLength(2)
+    const two = await open(ResultsView, await twice(['knn']))
+    expect(currentStep(two)).toBe(t('results.experimentTitle'))
+  })
+
   it('실험을 누르면 점수로, 점수 표의 모델을 누르면 그 모델로 간다', async () => {
     setWizard(true)
-    const wrapper = await open(ResultsView, await trainedIrisProject(['knn', 'decision_tree']))
+    const wrapper = await open(ResultsView, await twice(['knn', 'decision_tree']))
     const at = (): boolean[] =>
       ['results.experimentTitle', 'results.scoreTitle'].map((key) => has(wrapper, key))
     const detail = (): boolean => wrapper.find('.scroll-below-shell').exists()
@@ -429,7 +675,7 @@ describe('결과', () => {
 
   it('마법사의 펼침이 원래 화면의 실험 기록 설정을 덮지 않는다', async () => {
     setWizard(true)
-    const wrapper = await open(ResultsView, await trainedIrisProject(['knn']))
+    const wrapper = await open(ResultsView, await twice(['knn']))
     const details = wrapper.find('details')
     ;(details.element as HTMLDetailsElement).open = false
     await details.trigger('toggle')
@@ -444,17 +690,34 @@ describe('결과', () => {
     expect(plain.defaultPrevented).toBe(false)
   })
 
-  it('학습한 적이 없으면 넘길 것이 없다', async () => {
+  it('실험이 하나도 없어도 [이전]이 서고 [다음]은 잠긴다', async () => {
     setWizard(true)
     await useProjectStore().save(await surveyProject(true))
-    const wrapper = mount(ResultsView, { global: { plugins: [i18n] } })
-    mounted.push(wrapper)
+    const wrapper = await open(ResultsView, await surveyProject(true))
     expect(wrapper.text()).toContain(t('results.emptyReason'))
-    expect(wrapper.text()).not.toContain(t('common.nextPage'))
+    expect(shut(wrapper, 'common.prevPage')).toBe(false)
+    expect(shut(wrapper, 'common.nextPage')).toBe(true)
   })
 })
 
 describe('예측', () => {
+  it('화면이 떠 있는 채로 켜고 꺼도 단추가 제자리에 선다', async () => {
+    const wrapper = await open(PredictView, await trainedIrisProject(['knn']))
+    const inside = (kind: string): string[] =>
+      wrapper.findAll(`[data-kind="${kind}"] button`).map((one) => one.text())
+    const before = inside('action-row')
+    expect(before).toContain(t('predict.run'))
+    for (let round = 0; round < 2; round += 1) {
+      await switchOf(wrapper).trigger('click')
+      await settle()
+      expect(inside('wizard-bar').at(0)).toBe(t('common.prevPage'))
+      expect(inside('wizard-bar').at(-1)).toBe(t('predict.run'))
+      await switchOf(wrapper).trigger('click')
+      await settle()
+      expect(inside('action-row')).toEqual(before)
+    }
+  })
+
   it('입력과 답이 하나씩 서고, [예측하기]를 누르면 답으로 간다', async () => {
     setWizard(true)
     const wrapper = await open(PredictView, await trainedIrisProject(['knn']))
@@ -500,10 +763,10 @@ describe('예측', () => {
 
 describe('지금 스텝', () => {
   it('같은 프로젝트면 남고, 다른 프로젝트면 처음부터고, 화면끼리 섞이지 않는다', () => {
-    goToWizardStep('train', 'a', 1)
-    expect(wizardStepOf('train', 'a')).toBe(1)
-    expect(wizardStepOf('train', 'b')).toBe(0)
-    expect(wizardStepOf('data', 'a')).toBe(0)
+    goToWizardStep('train', 'a', 'tasks.trainingDone')
+    expect(wizardStepOf('train', 'a')).toBe('tasks.trainingDone')
+    expect(wizardStepOf('train', 'b')).toBeUndefined()
+    expect(wizardStepOf('data', 'a')).toBeUndefined()
   })
 })
 

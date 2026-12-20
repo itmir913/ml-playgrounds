@@ -20,12 +20,11 @@ import { useI18n } from 'vue-i18n'
 
 import AppPanel from '@/components/AppPanel.vue'
 import { errorMessageKey } from '@/errors'
-import { effectiveOverrideCount, overrideSummaryColumns } from '@/ml/column-override'
+import { overrideCountOf } from '@/ml/column-override'
 import type { RunPlan } from '@/ml/plan'
 import { usesTarget } from '@/ml/selection'
 import { readDataset } from '@/project/dataset'
 import { tabularDataOf } from '@/project/schema'
-import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -53,15 +52,9 @@ const plan = computed(() => props.plan)
  * (`effectiveOverrideCount`) — 저장된 키를 세면 무시되는 덮어쓰기까지 들어간다. 셀 열은
  * `overrideSummaryColumns`가 정한다. 계획이 막혀도 줄은 남는다.
  */
-const overrideCount = computed(() => {
-  const current = data.value
-  if (!current) return 0
-  const preprocessor = plan.value?.ok === true ? plan.value.preprocessor : null
-  return effectiveOverrideCount(
-    current.preprocessing,
-    overrideSummaryColumns(preprocessor, current.features),
-  )
-})
+const overrideCount = computed(() =>
+  overrideCountOf(data.value, plan.value?.ok === true ? plan.value.preprocessor : null),
+)
 
 /**
  * 타깃 줄을 그리는가. **판정은 `usesTarget` 하나다** — 열 표가 타깃 칸을 그리는
@@ -111,9 +104,7 @@ const unused = computed(() => {
 
 <template>
   <AppPanel v-if="data" flow>
-    <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
-      {{ t('preprocess.summaryTitle') }}
-    </h2>
+    <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.summaryTitle') }}</h2>
 
     <!-- 거부 사유는 두 열 위에 전체 폭으로. 막혀 있으면 아래 숫자는 아직 뜻이 없다. -->
     <p v-if="blocked" class="mt-2 font-bold text-danger">{{ blocked }}</p>
@@ -137,23 +128,17 @@ const unused = computed(() => {
           군집화에서는 아무 일도 안 하므로, 적으면 안 쓰는 값을 설정으로 읽게 된다.
         -->
         <div v-if="showsTarget" class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.roleTarget') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.roleTarget') }}</dt>
           <dd class="truncate">{{ data.target ?? t('meta.none') }}</dd>
         </div>
 
         <div v-if="facts" class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryFeatures') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryFeatures') }}</dt>
           <dd class="tabular-nums">{{ features(facts.preprocessor.columns.length) }}</dd>
         </div>
 
         <div v-if="expanded !== null" class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryEncoded') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryEncoded') }}</dt>
           <dd class="tabular-nums">{{ features(expanded) }}</dd>
         </div>
 
@@ -174,28 +159,20 @@ const unused = computed(() => {
           무엇이 켜져 있는지 모르는 채로 사유만 보는 것이 더 나쁘다.
         -->
         <div class="mt-2 flex justify-between gap-4 border-t border-line pt-2">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryMissing') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryMissing') }}</dt>
           <dd>{{ t(`missingStrategy.${data.preprocessing.missing}`) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryScaling') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryScaling') }}</dt>
           <dd>{{ t(`scalingMethod.${data.preprocessing.scaling}`) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryEncoding') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryEncoding') }}</dt>
           <dd>{{ t(`categoricalEncoding.${data.preprocessing.categoricalEncoding}`) }}</dd>
         </div>
         <!-- 열마다 덮어쓴 것이 있으면 공통값만 말해서는 안 된다 (open-decisions.md 116). 몇 열인지만 말한다. -->
         <div v-if="overrideCount > 0" class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.columnOverrides') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.columnOverrides') }}</dt>
           <dd>{{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}</dd>
         </div>
 
@@ -211,25 +188,19 @@ const unused = computed(() => {
         class="flex flex-col gap-1.5 border-t border-dashed border-line-strong pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-4"
       >
         <div class="flex justify-between gap-4">
-          <dt class="font-bold wrap-anywhere text-ink-soft">
-            {{ t('preprocess.tabular.summaryTotal') }}
-          </dt>
+          <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryTotal') }}</dt>
           <!-- **계획이 못 서도 전체 행 수는 안다.** 정본을 읽은 것이 곧 그 숫자다. -->
           <dd class="tabular-nums">{{ rows(dataset?.rows.length ?? 0) }}</dd>
         </div>
 
         <template v-if="facts">
           <div class="flex justify-between gap-4">
-            <dt class="font-bold wrap-anywhere text-ink-soft">
-              {{ t('preprocess.tabular.summaryUsable') }}
-            </dt>
+            <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryUsable') }}</dt>
             <dd class="tabular-nums">{{ rows(facts.usable.length) }}</dd>
           </div>
 
           <div v-if="unused !== null" class="flex justify-between gap-4">
-            <dt class="font-bold wrap-anywhere text-ink-soft">
-              {{ t('preprocess.tabular.summarySampled') }}
-            </dt>
+            <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summarySampled') }}</dt>
             <dd class="tabular-nums">{{ rows(facts.sampled.length) }}</dd>
           </div>
 
@@ -243,13 +214,11 @@ const unused = computed(() => {
 
           <template v-else>
             <div class="mt-2 flex justify-between gap-4 border-t border-line pt-2">
-              <dt class="font-bold wrap-anywhere text-ink-soft">
-                {{ t('preprocess.tabular.summaryTrain') }}
-              </dt>
+              <dt class="font-bold text-ink-soft">{{ t('preprocess.tabular.summaryTrain') }}</dt>
               <dd class="tabular-nums">{{ rows(facts.split.trainIndices.length) }}</dd>
             </div>
             <div class="flex justify-between gap-4">
-              <dt class="font-bold wrap-anywhere text-ink-soft">
+              <dt class="font-bold text-ink-soft">
                 {{
                   facts.testFromProvided
                     ? t('preprocess.tabular.summaryTestFile')

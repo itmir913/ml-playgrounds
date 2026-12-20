@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import WizardSteps from '@/components/WizardSteps.vue'
 import { useFormat } from '@/composables/useFormat'
 import { STEP_ICONS } from '@/icons'
+import { WIZARD_BESIDE_MAX_STEPS } from '@/limits'
 import { shownWizard, wizardTitle } from '@/step-wizard'
 
 /**
@@ -40,15 +42,25 @@ defineProps<{
 
 const { t } = useI18n()
 const format = useFormat()
+/** 번호 줄의 이름이 많아 `lg`에서는 제목 옆에 안 들어가는가. */
+const crowded = computed(() => (shownWizard.value?.steps.length ?? 0) > WIZARD_BESIDE_MAX_STEPS)
 </script>
 
 <template>
   <header
     v-if="shownWizard && wizardTitle"
-    class="flex min-h-14 flex-col gap-2 lg:gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-8"
+    class="flex min-h-14 flex-col gap-2 lg:gap-3"
+    :class="
+      crowded
+        ? '2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-8'
+        : 'lg:flex-row lg:items-center lg:justify-between lg:gap-4 xl:gap-8'
+    "
   >
-    <WizardSteps :wizard="shownWizard" class="xl:order-1" />
-    <div aria-live="polite" class="xl:shrink-0">
+    <WizardSteps
+      :wizard="shownWizard"
+      :class="crowded ? 'max-2xl:lg:-ml-2 2xl:order-1 2xl:-mr-2' : 'lg:order-1 lg:-mr-2'"
+    />
+    <div aria-live="polite" :class="crowded ? '2xl:shrink-0' : 'lg:shrink-0'">
       <p class="flex items-center gap-1.5 leading-tight font-bold text-brand">
         <component :is="STEP_ICONS[shownWizard.screen]" :size="18" aria-hidden="true" />
         {{ title }}

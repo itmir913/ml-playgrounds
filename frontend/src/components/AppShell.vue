@@ -79,7 +79,7 @@ function scrollToTopFast(el: HTMLElement): void {
 
 // 마법사의 스텝도 화면이 통째로 바뀌는 자리라 함께 본다.
 watch(
-  [() => route.name, () => shownWizard.value?.step],
+  [() => route.name, () => shownWizard.value?.at],
   () => {
     const el = scroller()
     if (el) scrollToTopFast(el)

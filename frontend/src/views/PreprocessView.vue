@@ -77,8 +77,19 @@ const hasData = computed(() => {
 
 /** 마법사 (`open-decisions.md` 125). 스텝은 등록부가 주고, 하나뿐인 종류(사진)는 나누지 않는다. */
 const wizard = useStepWizard('preprocess', () =>
-  hasData.value ? (kind.value?.prepSteps ?? []) : [],
+  hasData.value ? (kind.value?.prepSteps(project.taskType) ?? []) : [],
 )
+
+/** 판이 바닥 줄에 세우는 말. 종류마다 있을 수도 없을 수도 있다. */
+const panel = ref<{
+  readonly wizardNotes?: readonly {
+    readonly text: string
+    readonly tone: string
+    /** 이름표 옆의 값(고른 열의 이름). */
+    readonly value?: string
+  }[]
+} | null>(null)
+const notes = computed(() => panel.value?.wizardNotes ?? [])
 
 function apply(next: ProjectDocument): void {
   const file = project.file
@@ -150,7 +161,18 @@ function reseed(): void {
   >
     <StepHeader :title="t('steps.preprocess.label')" :purpose="t(purpose)" />
 
-    <StepActionBar step="preprocess" :wizard="wizard" />
+    <StepActionBar step="preprocess" :wizard="wizard">
+      <template v-if="notes.length > 0" #below>
+        <div role="status">
+          <p v-for="note in notes" :key="note.text" class="flex gap-x-3" :class="note.tone">
+            <span :class="note.value === undefined ? '' : 'shrink-0'">{{ note.text }}</span>
+            <span v-if="note.value !== undefined" class="min-w-0 truncate font-bold text-ink">
+              {{ note.value }}
+            </span>
+          </p>
+        </div>
+      </template>
+    </StepActionBar>
 
     <!--
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "열 수"가 박혀
@@ -171,7 +193,8 @@ function reseed(): void {
     <component
       :is="kind.prepPanel"
       v-if="kind"
-      v-bind="wizard.step === undefined || wizard.steps.length === 1 ? {} : { step: wizard.step }"
+      ref="panel"
+      v-bind="wizard.steps.length > 1 ? { step: wizard.at } : {}"
     >
       <!-- 나눌 비율. 판이 층화 위에 놓는다 (architecture.md 9.1.2). -->
       <template #split-ratio>

@@ -46,7 +46,7 @@ describe('표 예측 xl 배치', () => {
 
   it('선택 카드는 첫 줄 왼쪽 칸이고 붙지 않는다', () => {
     const open =
-      /<AppPanel v-if="wizard\.shows\(0\)" class="([^"]*)">\s*<div class="grid gap-4 md:grid-cols-2">/.exec(
+      /<AppPanel\s+v-if="wizard\.shows\('predict\.tabular\.inputTitle'\)"\s+class="([^"]*)"\s*>\s*<div class="grid gap-4 md:grid-cols-2">/.exec(
         template,
       )
     expect(open, 'choice card panel not found').not.toBeNull()
