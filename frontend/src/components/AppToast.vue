@@ -10,6 +10,7 @@ import { onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ACTION_ICONS } from '@/icons'
+import { TOAST_MAX_SCREEN_SHARE } from '@/limits'
 import { shownWizard } from '@/step-wizard'
 import { type Toast, type ToastTone, useToastStore } from '@/stores/toasts'
 
@@ -18,6 +19,9 @@ defineOptions({ inheritAttrs: false })
 
 const { t } = useI18n()
 const toasts = useToastStore()
+
+/** 좁은 폭의 마법사에서 알림 글 칸이 자랄 수 있는 높이. CSS가 쓰도록 변수로 건넨다(`toast-text-cap`). */
+const capStyle = { '--toast-max-h': `${TOAST_MAX_SCREEN_SHARE * 100}dvh` }
 
 function detailOf(toast: Toast): string {
   return typeof toast.params.detail === 'string' ? toast.params.detail : ''
@@ -73,10 +77,14 @@ const BARS: Readonly<Record<ToastTone, string>> = {
     `md` 이상에서는 `--shell-bottom`이 0이라 예전과 같은 자리다.
 
     **마법사의 좁은 폭에서는 툴바 위에 겹친다** — 화면이 짧아 구르지 않으면 아래의 알림이 고르는 자리를 덮고 비켜 주지 않는다.
-    **툴바의 높이를 넘지 않는다** — 넘으면 스텝의 번호와 제목을 덮는다. 그래서 가장 새것 하나만 서고(닫으면 앞의 것이 선다),
-    긴 글은 그 안에서 구르며 아래가 흐려진다.
     **툴바를 꼭 맞게 다 덮는다** — 반만 덮으면 아래로 툴바 단추가 삐져나와 잘못 그려진 것처럼 보였다(2026-12-20, 사용자).
-    폭을 꽉 채우고 높이를 툴바와 같게 두어, 툴바가 잠깐 알림으로 바뀐 것으로 읽히게 한다.
+    폭을 꽉 채우고 가장 낮은 높이를 툴바와 같게 두어, 툴바가 잠깐 알림으로 바뀐 것으로 읽히게 한다.
+    **글이 길면 아래로 자란다** — 툴바 높이에 묶으면 실패의 원문이 한 줄 반만 보였다(2026-12-20, 사용자). 스텝의 제목을
+    덮어도 읽어야 할 글이 먼저다. 짧은 알림은 자라지 않으니 평소에는 제목을 덮지 않는다.
+    자라는 끝은 화면의 `TOAST_MAX_SCREEN_SHARE`(`limits.ts`)이고, 넘는 글은 그 안에서 구르며 아래가 흐려진다.
+    가장 새것 하나만 선다(닫으면 앞의 것이 선다).
+    **닫기 단추는 오른쪽 위에 떠 있다** — 단추가 칸을 차지하면 그 아래가 비어 긴 원문이 좁은 폭에 갇혔다(2026-12-20, 사용자).
+    첫 줄만 단추 자리를 비우고, 아래 글은 그 밑으로 폭을 다 쓴다.
   -->
   <div
     ref="stack"
@@ -86,16 +94,17 @@ const BARS: Readonly<Record<ToastTone, string>> = {
         ? 'items-stretch max-lg:toast-stack-top lg:items-end lg:p-6'
         : 'items-center p-4 sm:items-end sm:p-6'
     "
+    :style="capStyle"
     aria-live="polite"
   >
     <div
       v-for="toast in toasts.items"
       :key="toast.id"
-      class="pointer-events-auto flex w-full max-w-md items-start gap-3 overflow-hidden rounded-panel border bg-surface pr-3 shadow-pop"
+      class="pointer-events-auto relative flex w-full max-w-md items-start gap-3 overflow-hidden rounded-panel border bg-surface pr-3 shadow-pop"
       :class="[
         TONES[toast.tone],
         shownWizard
-          ? 'max-lg:h-toolbar max-lg:max-w-none max-lg:items-center max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:shadow-none max-lg:not-last:hidden'
+          ? 'max-lg:min-h-toolbar max-lg:max-w-none max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:shadow-none max-lg:not-last:hidden'
           : '',
       ]"
     >
@@ -106,14 +115,16 @@ const BARS: Readonly<Record<ToastTone, string>> = {
         class="flex-1 py-4"
         :class="
           shownWizard
-            ? 'max-lg:max-h-18 max-lg:overflow-y-auto max-lg:py-1.5 data-more:mask-b-from-50%'
+            ? 'max-lg:toast-text-cap max-lg:overflow-y-auto max-lg:py-6 data-more:mask-b-from-50%'
             : ''
         "
         @scroll.passive="markMore($event.target)"
       >
         <p
           class="text-base font-medium"
-          :class="shownWizard ? 'leading-relaxed max-lg:leading-tight' : 'leading-relaxed'"
+          :class="
+            shownWizard ? 'leading-relaxed max-lg:pr-10 max-lg:leading-tight' : 'leading-relaxed'
+          "
         >
           {{ t(toast.key, toast.params) }}
         </p>
@@ -128,7 +139,7 @@ const BARS: Readonly<Record<ToastTone, string>> = {
 
       <button
         type="button"
-        :class="shownWizard ? 'max-lg:mt-0' : ''"
+        :class="shownWizard ? 'max-lg:absolute max-lg:top-5.5 max-lg:right-3 max-lg:mt-0' : ''"
         class="mt-3 rounded-field px-2 py-1 text-base font-bold text-ink-soft transition-colors hover:bg-surface-sunken hover:text-ink"
         :aria-label="t('common.dismiss')"
         @click="toasts.dismiss(toast.id)"
