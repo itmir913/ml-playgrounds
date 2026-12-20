@@ -10,15 +10,14 @@
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-import AppButton from '@/components/AppButton.vue'
 import { ACTION_ICONS } from '@/icons'
 import { ROUTE_PROJECT_HOME } from '@/router/names'
 import { setWizard, wizardOn } from '@/step-wizard'
 
 defineProps<{
-  /** 상태 표시줄에 서는 쪽. 그 줄은 좁아 `md`부터 이름이 서고 그 아래는 그림만 선다. */
+  /** 상태 표시줄에 서는 쪽. 옆의 배색·상한 단추처럼 어느 폭에서나 그림만 선다. */
   bar?: boolean
-  /** 대시보드의 머리 아래에 서는 쪽. 상태 표시줄에 그림만 남는 `md` 미만에서 이름과 함께 선다. */
+  /** 대시보드의 머리 아래에 서는 쪽. `md` 미만에서 이름과 함께 선다. */
   home?: boolean
 }>()
 
@@ -37,7 +36,7 @@ function flip(): void {
     :aria-pressed="wizardOn()"
     :aria-label="t('wizard.name')"
     :title="t('wizard.name')"
-    class="flex shrink-0 items-center gap-1.5 rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink xl:hidden"
+    class="flex shrink-0 items-center rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink xl:hidden"
     :class="[
       wizardOn() ? 'bg-brand-soft text-brand' : '',
       route.name === ROUTE_PROJECT_HOME ? 'max-md:hidden' : '',
@@ -45,10 +44,18 @@ function flip(): void {
     @click="flip"
   >
     <component :is="ACTION_ICONS.wizard" :size="18" aria-hidden="true" />
-    <span class="max-md:hidden" aria-hidden="true">{{ t('wizard.name') }}</span>
   </button>
   <span v-else :class="home ? 'md:hidden' : 'max-xl:hidden'">
-    <AppButton variant="secondary" :aria-pressed="wizardOn()" @click="flip">
+    <!-- 툴바에서는 테두리가 없다 — 테두리는 누르는 단추의 것이다(`open-decisions.md` 127). 자리는 차지한다. -->
+    <button
+      type="button"
+      :aria-pressed="wizardOn()"
+      class="inline-flex items-center justify-center gap-2 rounded-control border px-4 py-2.5 text-base font-bold transition-colors hover:bg-surface-sunken"
+      :class="
+        home ? 'border-line bg-surface text-ink' : 'border-transparent text-ink-soft hover:text-ink'
+      "
+      @click="flip"
+    >
       <!-- 켜짐과 꺼짐은 색만이 아니라 손잡이의 자리로도 갈린다. -->
       <span
         class="flex h-5 w-9 shrink-0 items-center rounded-pill border p-0.5"
@@ -62,6 +69,6 @@ function flip(): void {
         <span class="size-3.5 rounded-pill bg-current" />
       </span>
       {{ t('wizard.name') }}
-    </AppButton>
+    </button>
   </span>
 </template>

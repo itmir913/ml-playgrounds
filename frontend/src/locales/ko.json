@@ -168,6 +168,8 @@
     "language": "언어",
     "toLight": "라이트 모드로 바꾸기",
     "toDark": "다크 모드로 바꾸기",
+    "fullscreen": "전체 화면",
+    "fullscreenExit": "전체 화면 종료",
     "limits": "이 기기의 상한",
     "limitsOpenName": "이 기기의 상한 (해제됨)",
     "limitsApplied": "상한이 적용 중입니다.",

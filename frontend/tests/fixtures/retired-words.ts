@@ -45,6 +45,14 @@ export interface RetiredWord {
 }
 
 export const RETIRED_WORDS: readonly RetiredWord[] = [
+  // 2026-12-20. 전체 화면 단추의 이름이다 (open-decisions.md 127)
+  {
+    pattern: `${H}끝(?:내|낸|낼|냅|냈)`,
+    retired: '끝내다',
+    instead: '종료하다·마치다',
+    hits: ['전체 화면 끝내기', '끝냅니다', '끝낸', '끝낼', '끝냈다'],
+    misses: ['끝났습니다', '끝나면', '오른쪽 끝'],
+  },
   // 2026-08-28. zip은 `압축 파일`이다 - 에러 문구가 이미 그렇게 부른다
   { pattern: '꾸러미', retired: '꾸러미', instead: '압축 파일', hits: ['꾸러미'], misses: [] },
   // copy.md 2의 첫 줄. **`견주`가 `견줄`을 못 잡던 날**(2026-08-31) `계수의 크기를 서로 견줄 수 없습니다`가
