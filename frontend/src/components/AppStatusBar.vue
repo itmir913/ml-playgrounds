@@ -279,8 +279,8 @@ const limitsLabel = computed(() =>
           :aria-expanded="open"
           :aria-label="limitsOff ? t('shell.limitsOpenName') : t('shell.limits')"
           :title="limitsLabel"
-          class="flex items-center gap-1 rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink"
-          :class="limitsOff ? 'text-caution' : ''"
+          class="flex items-center gap-1 rounded-control p-1 transition-colors hover:bg-surface-sunken"
+          :class="limitsOff ? 'text-caution' : 'hover:text-ink'"
         >
           <component :is="ACTION_ICONS.limits" :size="18" aria-hidden="true" />
           <!--

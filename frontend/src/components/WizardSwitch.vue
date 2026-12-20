@@ -30,15 +30,18 @@ function flip(): void {
 </script>
 
 <template>
+  <!-- 켜진 동안에는 마우스를 올려도 켜진 색을 지킨다 — 꺼진 것의 색이 덮으면 꺼진 것으로 보인다. -->
   <button
     v-if="bar"
     type="button"
     :aria-pressed="wizardOn()"
     :aria-label="t('wizard.name')"
     :title="t('wizard.name')"
-    class="flex shrink-0 items-center rounded-control p-1 transition-colors hover:bg-surface-sunken hover:text-ink xl:hidden"
+    class="flex shrink-0 items-center rounded-control p-1 transition-colors xl:hidden"
     :class="[
-      wizardOn() ? 'bg-brand-soft text-brand' : '',
+      wizardOn()
+        ? 'bg-brand-soft text-brand hover:text-brand-strong'
+        : 'hover:bg-surface-sunken hover:text-ink',
       route.name === ROUTE_PROJECT_HOME ? 'max-md:hidden' : '',
     ]"
     @click="flip"

@@ -148,7 +148,7 @@ describe('툴바의 오른쪽', () => {
     expect(classes(WizardSwitch, 'wizard.name', { home: true })).toContain('border-line')
   })
 
-  it('상태 표시줄의 스위치는 글자 없이 그림과 이름표만 갖는다', () => {
+  it('상태 표시줄의 스위치는 글자 없이 그림과 이름표만 갖고, 켜진 동안 마우스를 올려도 꺼진 색이 안 덮인다', async () => {
     const wrapper = mount(WizardSwitch, {
       props: { bar: true },
       global: { plugins: [i18n, router] },
@@ -160,6 +160,12 @@ describe('툴바의 오른쪽', () => {
       t('wizard.name'),
       t('wizard.name'),
     ])
+    const off = ['hover:text-ink', 'hover:bg-surface-sunken']
+    expect(one.classes()).toEqual(expect.arrayContaining(off))
+    await one.trigger('click')
+    expect(one.classes()).toContain('bg-brand-soft')
+    expect(one.classes().filter((name) => off.includes(name))).toEqual([])
+    await one.trigger('click')
   })
 })
 
