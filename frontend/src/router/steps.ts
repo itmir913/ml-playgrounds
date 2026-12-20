@@ -41,7 +41,7 @@ export interface ProjectFacts {
   readonly featuresChosen: boolean
   /**
    * 분류인지 회귀인지 정했는가. **기본값이 없으므로 정말로 안 정한 상태가 있다**
-   * (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+   * (open-decisions.md 126).
    */
   readonly taskTypeChosen: boolean
   /** 학습할 알고리즘을 하나라도 골랐는가. */
@@ -86,17 +86,15 @@ interface Step {
  * `data`와 `portfolio`는 `requires`가 비어 있어 언제나 열린다. 데이터는 시작점이고,
  * **포트폴리오는 하는 도중에 쓰는 것**이라 결과가 나올 때까지 막으면 쓰던 글을 잃는다.
  *
- * **전처리와 학습의 경계는 데이터와 모델이다** (architecture.md §8.2). 전처리에서 정하는
- * 것은 전부 데이터의 성질이고(타깃·특성), 모델의 성질은 전부 학습에 있다(기계학습 유형·
- * 모델 선정). 타깃과 특성은 유형과 무관하게 정해지므로 유형이 그 앞에 설 이유가 없다 —
- * 모델을 골라야 열을 고를 수 있다면 워크플로가 거꾸로 선다.
+ * **기계학습 유형이 전처리의 첫 할 일이다** (`open-decisions.md` 126). 타깃이 있는지부터 유형이
+ * 정하므로 타깃과 특성보다 앞이다. 학습에는 모델의 일만 있다.
  *
  * `train`이 `targetChosen`을 요구해도 군집화가 막히지 않는다 — **잠금이 "어떤 유형으로도
  * 못 하는가"를 묻기 때문이다**(아래 `isStepUnlocked`). 예전에는 여기서 손으로 빼 두었다.
  *
  * **한때 이 자리가 순환이었다** (2026-08-15에 고쳤다). 잠금이 할 일과 같은 필터를
- * 지났고, 그 필터가 "유형을 아직 안 골랐으면 전부 해당한다"였다. 그런데 **유형을 고르는
- * 자리가 바로 이 학습 화면**이라, 타깃을 면제받는 군집화는 영원히 고를 수 없었다.
+ * 지났고, 그 필터가 "유형을 아직 안 골랐으면 전부 해당한다"였다. 그런데 그때는 **유형을 고르는
+ * 자리가 학습 화면**이라, 타깃을 면제받는 군집화는 영원히 고를 수 없었다.
  * 사진만 올린 이미지 프로젝트가 실제로 그렇게 갇혔다.
  *
  * `results`와 `predict`에 할 일이 없는 것은 그 둘이 **보는 화면**이라서다. 빈 체크리스트는
@@ -105,12 +103,12 @@ interface Step {
 const STEPS: Readonly<Record<StepId, Step>> = {
   data: { tasks: ['datasetReady'], requires: [] },
   preprocess: {
-    tasks: ['targetChosen', 'featuresChosen'],
+    tasks: ['taskTypeChosen', 'targetChosen', 'featuresChosen'],
     requires: ['datasetReady'],
   },
   train: {
-    tasks: ['taskTypeChosen', 'algorithmsChosen', 'trainingDone'],
-    requires: ['datasetReady', 'targetChosen', 'featuresChosen'],
+    tasks: ['algorithmsChosen', 'trainingDone'],
+    requires: ['datasetReady', 'taskTypeChosen', 'targetChosen', 'featuresChosen'],
   },
   results: { tasks: [], requires: ['trainingDone'] },
   predict: { tasks: [], requires: ['modelReady'] },
@@ -128,22 +126,12 @@ export function isStepId(value: unknown): value is StepId {
  * 해야 하는가"이고 **잠금은 "어떤 유형으로도 못 하는가"**다. 유형을 고른 뒤에는 둘이
  * 같은 답을 내고, **갈리는 것은 아직 안 골랐을 때뿐이다.**
  *
- * **그 구간이 순환이 생기는 자리다.** 유형은 학습 화면에서 고르는데(§8.12) 그 화면이
- * 유형별 사실을 요구하면, 그 사실을 면제받는 유형은 영원히 고를 수 없다. 그래서 유형이
- * 없을 때는 **한 유형이라도 면제하는 사실을 안 막는다.**
+ * 유형이 없을 때는 **한 유형이라도 면제하는 사실을 안 막는다** — 막는 것은 유형 하나이고, 그것을 고르면 나머지가
+ * 정해진다.
  *
- * **고른 뒤에도 느슨하다** (2026-09-02, §10.5). `manifest.taskType`이 파일에 남으므로
- * 전에는 분류로 정해 둔 프로젝트를 다시 열면 타깃 없이 잠겼고, **유형을 바꿀 손잡이가 그
- * 잠긴 화면 안에 있었다.** 아래 `stepBlockers`가 그 자리에서 유형을 안 본다.
- *
- * **그래서 `targetChosen`은 지금 어느 단계도 안 막는다.** 그 사실을 `requires`에 든
- * 단계가 `train` 하나이고, 거기가 바로 유형을 고르는 자리이기 때문이다.
- * `requires`에서 아예 빼지 않는 이유는 **체크리스트가 같은 표를 읽기 때문**이다 - 빼면
- * 학생이 할 일 목록에서도 사라진다.
- *
- * **못 하는 조합은 [학습하기]가 세운다** (`ml/training-source.ts`, §10.5). 화면 진입을
- * 막는 것도, 축의 카드를 잠그는 것도 **되돌릴 손잡이를 가둔다** - 둘 다 실제로 그랬다.
- * `task-type-trap.spec.ts`가 진짜 라우터와 진짜 화면으로 그 셋을 지킨다.
+ * **유형을 바꿀 손잡이는 늘 잠긴 화면 밖에 있다** (§10.5, `open-decisions.md` 126). 유형은 전처리에서 고르고, 전처리를
+ * 막는 것은 데이터뿐이다(`steps.spec.ts`의 *"유형을 고르는 단계의 잠금은 유형과 무관하다"*). 그래서 분류인데 타깃(사진은 범주)이 없으면 학습이 잠겨도 전처리에서 유형을 바꾸거나 데이터를
+ * 고치면 풀린다. 유형을 학습에서 고르던 때는 이 잠금이 학생을 가뒀다. `task-type-trap.spec.ts`가 진짜 라우터로 지킨다.
  */
 export function isStepUnlocked(
   step: StepId,
@@ -171,28 +159,7 @@ export function stepBlockers(
   taskType?: TaskType | undefined,
   dataType?: DataType | undefined,
 ): FactKey[] {
-  /**
-   * **고르는 화면은 그 선택으로 잠기지 않는다** (architecture.md §10.5, 2026-09-02
-   * 교실 보고).
-   *
-   * 유형을 고르는 것은 학습 단계의 **할 일**이다. 그런데 그 단계의 진입을 **고른 유형**으로
-   * 판정하면, 분류를 누르는 순간 `targetChosen`이 그 화면을 잠그고 **유형을 바꿀 손잡이는
-   * 그 안에 있다.** 되돌리는 길이 "원치 않는 일"뿐이 된다 — 라벨 없이 군집만 하려던
-   * 학생이 범주를 만들어야 나온다.
-   *
-   * 위 `factBlocks`가 **유형 미정일 때** 이미 같은 완화를 한다("한 유형이라도 면제하는
-   * 사실을 안 막는다"). **고른 뒤에도 같아야 한다** — 안 그러면 그 완화가 막으려던 순환이
-   * 한 걸음 뒤에서 그대로 일어난다.
-   *
-   * **한때 이 완화가 잠금을 축의 카드로 옮겼고, 2026-09-03에 그것도 걷어냈다.** 옮긴
-   * 자리도 같은 덫이었다 — 이 체크리스트는 **고른 유형**으로 좁혀 군집에서 `targetChosen`을
-   * 지우는데, 카드는 **제 유형**으로 좁혀 그것을 요구했다. **잠금을 풀 방법이 화면에서
-   * 사라진 채로 잠긴다.** 지금 못 하는 조합을 세우는 것은 [학습하기]다
-   * (`ml/training-source.ts`).
-   */
-  const chosenHere = tasksOf(step, dataType).includes('taskTypeChosen')
-  const narrowed = chosenHere ? undefined : taskType
-  return STEPS[step].requires.filter((fact) => factBlocks(fact, narrowed, dataType) && !facts[fact])
+  return STEPS[step].requires.filter((fact) => factBlocks(fact, taskType, dataType) && !facts[fact])
 }
 
 /**
@@ -481,9 +448,9 @@ export function currentTask(
  * 마법사의 바닥 줄이 말할 할 일 (`open-decisions.md` 125). 없으면 undefined다.
  *
  * **지금 보는 스텝(`at`)의 할 일이 먼저다** — 특성을 고르는 화면에서 타깃을 말하지 않는다. 그다음이 **앞 단계에서 되살아난
- * 할 일**이다(`earlier`): 군집화를 분류로 바꾸면 타깃이 다시 필요한데 학습 화면의 할 일만 보면 아무도 말하지 않는다. 유형을
- * 고르기 전에는 앞 단계를 말하지 않는다 — 타깃 없이 온 학생이 군집화를 고르려는 것일 수 있다. [학습하기]는 앞 단계가 비면 못
- * 마치므로 그 뒤다.
+ * 할 일**이다(`earlier`): 사진은 범주를 데이터에서 지정하므로, 전처리에서 분류를 고르면 앞 단계에 할 일이 생긴다. 유형을
+ * 고르기 전에는 앞 단계를 말하지 않는다 — 범주 없이 온 학생이 군집화를 고르려는 것일 수 있다. `steps.spec.ts`의 *"마법사의
+ * 바닥 줄이 말할 할 일"*이 문다.
  */
 export function wizardTask(
   step: StepId,

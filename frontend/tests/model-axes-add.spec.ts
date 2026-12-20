@@ -27,7 +27,6 @@ function axes(chosen: readonly { algorithm: string; runtime: string }[]) {
   const options = algorithmOptions({ dataType: 'tabular', taskType: 'classification' }, CONTEXT)
   return mount(ModelAxes, {
     props: {
-      taskTypes: ['classification'] as const,
       taskType: 'classification' as const,
       options,
       chosen,
@@ -94,7 +93,6 @@ describe('모델 카드는 등록부의 잠금으로 잠긴다', () => {
     const options = algorithmOptions({ dataType: 'tabular', taskType: 'classification' }, tight)
     const wrapper = mount(ModelAxes, {
       props: {
-        taskTypes: ['classification'] as const,
         taskType: 'classification' as const,
         options,
         chosen: [],

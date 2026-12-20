@@ -12,7 +12,10 @@
  * ② 2026-09-03 — **옮긴 자리도 같은 덫이었다.** 군집을 고르면 데이터 화면의 체크리스트에서
  * `범주 지정하기`가 **면제되어 사라지는데**(고른 유형이 군집이므로) 분류 카드는 바로 그
  * 범주를 요구하며 잠겼다. **잠금을 풀 방법이 화면에서 사라진 채로 잠긴다.** 그래서 카드에서도
- * 걷어냈고, 못 하는 조합은 [학습하기]가 사유와 함께 세운다.
+ * 걷어냈다.
+ *
+ * ③ 2026-12-20 — 유형이 전처리로 옮겨 갔다(`open-decisions.md` 126). 전처리를 막는 것은 데이터뿐이라 분류를 골라 학습이
+ * 잠겨도 **유형의 카드는 늘 열린 화면에 있다.** 여기서 지키는 것은 그 하나다.
  *
  * **진짜 라우터와 진짜 화면을 태운다.** 잠금은 `resolveStep`이 실제로 어디에 앉히는지와
  * 화면이 실제로 그리는 카드로만 드러난다 — 순수 함수만 재면 "들어갈 수 있다"까지밖에 못 본다.
@@ -36,7 +39,7 @@ import { withTaskType } from '../src/project/settings'
 import { closeStorage, saveProject } from '../src/project/storage'
 import { router } from '../src/router'
 import { useProjectStore } from '../src/stores/project'
-import ModelAxes from '../src/views/train/ModelAxes.vue'
+import TaskTypeCard from '../src/views/preprocess/TaskTypeCard.vue'
 import { resetImageWorkers, stubDialogElement } from './fixtures/image-workers'
 import { resetDatabase } from './fixtures/database'
 
@@ -108,16 +111,16 @@ afterEach(async () => {
 })
 
 describe('범주 없음 사진만 있는 프로젝트에서', () => {
-  it('유형을 고르기 전에는 학습 화면이 열린다', async () => {
+  it('유형을 고르기 전에는 유형을 고르는 화면에 앉는다', async () => {
     await saveProject(unlabeledPhotos(2))
-    expect(await askForTrain()).toBe('train')
+    expect(await askForTrain()).toBe('preprocess')
   })
 
   /**
-   * **이 줄이 2026-09-02 교실 보고 그 자체다.** 고치기 전에는 `preprocess`에 앉았다 —
-   * 학생은 방금 자기가 누른 화면에서 쫓겨났고, 되돌릴 손잡이는 그 안에 있었다.
+   * **2026-09-02 교실 보고의 그 상태다.** 그때는 유형의 카드가 학습에 있어 쫓겨나면 되돌릴 길이 없었다. 지금은 앉는 곳이
+   * 바로 그 카드가 있는 전처리다.
    */
-  it('분류를 고른 뒤에도 학습 화면에 그대로 있다', async () => {
+  it('분류를 고르면 유형을 바꿀 수 있는 화면에 앉는다', async () => {
     await saveProject(unlabeledPhotos(2))
     const project = useProjectStore()
     await project.open(PROJECT_ID)
@@ -127,10 +130,10 @@ describe('범주 없음 사진만 있는 프로젝트에서', () => {
     }))
     await flushPromises()
 
-    expect(await askForTrain()).toBe('train')
+    expect(await askForTrain()).toBe('preprocess')
   })
 
-  it('군집을 고른 뒤에도 마찬가지다', async () => {
+  it('군집을 고르면 범주 없이도 학습이 열린다', async () => {
     await saveProject(unlabeledPhotos(2))
     const project = useProjectStore()
     await project.open(PROJECT_ID)
@@ -166,41 +169,35 @@ describe('범주 없음 사진만 있는 프로젝트에서', () => {
  * 뒤집혔다 — **고르는 것은 묻는 일이지 저지르는 일이 아니다.**
  *
  * **꺼짐만 재면 부족하다.** `aria-disabled`는 `AppChoices`가 그리는 글자일 뿐이고, 진짜
- * 판정은 **눌렀을 때 고름이 실제로 나가는가**다 — `press()`가 꺼진 칸에서 emit을 삼킨다.
+ * 판정은 **눌렀을 때 고름이 실제로 적히는가**다 — `press()`가 꺼진 칸에서 emit을 삼킨다.
  */
 describe('유형 축의 카드는', () => {
-  function axes() {
-    return mount(ModelAxes, {
-      props: {
-        taskTypes: ['classification', 'clustering'] as const,
-        options: [],
-        chosen: [],
-        preferredRuntime: 'mljs',
-      },
-      global: { plugins: [i18n] },
-    })
+  async function axes() {
+    useProjectStore().file = unlabeledPhotos(2)
+    await flushPromises()
+    return mount(TaskTypeCard, { global: { plugins: [i18n] } })
   }
 
-  function cardFor(wrapper: ReturnType<typeof axes>, label: string) {
+  function cardFor(wrapper: Awaited<ReturnType<typeof axes>>, label: string) {
     return wrapper.findAll('button').find((one) => one.text().startsWith(label))
   }
 
-  it('전부 열려 있다', () => {
-    const wrapper = axes()
+  it('전부 열려 있다', async () => {
+    const wrapper = await axes()
 
     expect(cardFor(wrapper, '분류')?.attributes('aria-disabled')).toBe('false')
     expect(cardFor(wrapper, '군집')?.attributes('aria-disabled')).toBe('false')
     wrapper.unmount()
   })
 
-  it('누르면 그 유형이 실제로 나간다 - 삼켜지지 않는다', async () => {
-    const wrapper = axes()
+  it('누르면 그 유형이 실제로 적힌다 - 삼켜지지 않는다', async () => {
+    const wrapper = await axes()
 
     await cardFor(wrapper, '분류')?.trigger('click')
-    expect(wrapper.emitted('pickTaskType')).toEqual([['classification']])
+    expect(useProjectStore().taskType).toBe('classification')
 
     await cardFor(wrapper, '군집')?.trigger('click')
-    expect(wrapper.emitted('pickTaskType')).toEqual([['classification'], ['clustering']])
+    expect(useProjectStore().taskType).toBe('clustering')
     wrapper.unmount()
   })
 })
@@ -324,13 +321,10 @@ describe('사진 분류를 시작하면', () => {
 })
 
 /**
- * **학습 화면을 실제로 띄워 카드를 읽는다.**
- *
- * 위의 축 검사는 `ModelAxes`를 혼자 띄우므로 **화면이 잠금을 도로 넘기는 것**은 못 본다 —
- * 실제로 2026-09-02~09-03 사이에는 `TrainView`가 판정을 계산해 prop으로 넘겼고, 그 배선이
- * 있는 한 축만 재는 검사는 초록이었다. 여기서는 진짜 프로젝트로 진짜 화면을 띄운다.
+ * **전처리 화면을 실제로 띄워 카드를 읽는다.** 위의 카드 검사는 부품을 혼자 띄우므로 화면이 그것을 안 세우거나 잠금을 도로
+ * 넘기는 것은 못 본다.
  */
-describe('라벨 없는 사진으로 학습 화면을 띄우면', { timeout: 20_000 }, () => {
+describe('라벨 없는 사진으로 전처리 화면을 띄우면', { timeout: 20_000 }, () => {
   const Host = defineComponent({ render: () => h(RouterView) })
 
   beforeEach(() => {
@@ -347,53 +341,18 @@ describe('라벨 없는 사진으로 학습 화면을 띄우면', { timeout: 20_
     Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined })
   })
 
-  /** 범주 없음 두 장짜리 프로젝트의 학습 화면. 카드는 라벨 글자로 찾는다. */
-  async function trainScreen() {
+  it('분류를 골라 학습이 잠긴 뒤에도 카드가 그대로 열려 있다', async () => {
     await saveProject(unlabeledPhotos(2))
     const wrapper = mount(Host, { global: { plugins: [i18n, router] } })
-    await router.push('/')
-    await router.isReady()
-    await router.push(`/project/${PROJECT_ID}/train`)
-    await flushPromises()
-    await flushPromises()
-    expect(String(router.currentRoute.value.name)).toBe('train')
+    expect(await askForTrain()).toBe('preprocess')
     const card = (label: string) =>
       wrapper.findAll('button').find((one) => one.text().startsWith(label))
-    return { wrapper, card }
-  }
-
-  it('분류 카드가 열려 있다', async () => {
-    const { wrapper, card } = await trainScreen()
-    expect(card('분류')?.attributes('aria-disabled')).toBe('false')
-    expect(card('군집')?.attributes('aria-disabled')).toBe('false')
-    wrapper.unmount()
-  })
-
-  /**
-   * **눌러서 실제로 고를 수 있어야 한다.** 카드가 켜져 보여도 고름이 삼켜지면 학생에게는
-   * 같은 고장이다 — 유형이 정해져야 아래 두 축이 뜬다.
-   */
-  it('분류를 누르면 모델 축이 열린다 - 고름이 삼켜지지 않는다', async () => {
-    const { wrapper, card } = await trainScreen()
-    await card('분류')?.trigger('click')
+    await vi.waitFor(() => expect(card('분류')).toBeDefined())
+    await card('분류')!.trigger('click')
     await flushPromises()
-
     expect(useProjectStore().taskType).toBe('classification')
-    expect(wrapper.text()).not.toContain(i18n.global.t('train.noTaskTypeReason'))
-    wrapper.unmount()
-  })
-
-  /**
-   * **잠금의 문장이 화면에 없다.** 카드가 다시 잠기면 `AppChoices`가 그 문장을
-   * `role="status"`로 띄운다 — 그 자리가 비어 있는지로 잔다.
-   */
-  it('먼저 마쳐야 할 일 문장이 축에 뜨지 않는다', async () => {
-    const { wrapper, card } = await trainScreen()
-    await card('분류')?.trigger('click')
-    await flushPromises()
-
-    const said = wrapper.findAll('[role="status"]').map((one) => one.text())
-    expect(said.join(' ')).not.toContain(i18n.global.t('tasks.lockedBy', { task: '' }).slice(0, 12))
+    expect(card('분류')!.attributes('aria-disabled')).toBe('false')
+    expect(card('군집')!.attributes('aria-disabled')).toBe('false')
     wrapper.unmount()
   })
 })

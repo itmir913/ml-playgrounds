@@ -2,10 +2,10 @@
 /**
  * train 단계 — **모델 얘기만 한다.**
  *
- * 세 축(기계학습 유형 → 모델 → 실행 방법)이 **한 카드 안에** 있다. 서로를 좁히는 것들을
+ * 두 축(모델 → 실행 방법)이 **한 카드 안에** 있다. 서로를 좁히는 것들을
  * 카드로 갈라 놓으면 이어져 있다는 것이 안 보인다 (architecture.md §8.12).
  * **기본값이 없으므로 아무것도 안 골라진 채로 시작한다** — 학생이 고른 분류와 아무도 안
- * 고른 분류는 다르다 (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+ * 고른 분류는 다르다 (open-decisions.md 126).
  *
  * 타깃과 특성은 여기 없다. 그건 데이터의 성질이라 전처리에서 이미 정해졌다.
  *
@@ -31,7 +31,7 @@ import { useFormat } from '@/composables/useFormat'
 import { useTraining } from '@/composables/useTraining'
 import { useWork, type Job } from '@/composables/useWork'
 import { isClientError, toMessage } from '@/errors'
-import { algorithmOptions, supportedTaskTypes } from '@/ml/algorithms'
+import { algorithmOptions } from '@/ml/algorithms'
 import { calibrateDevice } from '@/ml/worker/client'
 import {
   factorFrom,
@@ -72,15 +72,10 @@ import { spawnTrainingWorker } from '@/ml/worker/spawn'
 import { applyExperiment } from '@/project/attach'
 import { requireRoomForTraining } from '@/project/format'
 import { dataKindFor, DEFAULT_DATA_TYPE } from '@/data/kinds'
-import type { ProjectDocument, TaskType } from '@/project/schema'
-import {
-  withHyperparameter,
-  withRuntime,
-  withSelectedAlgorithms,
-  withTaskType,
-} from '@/project/settings'
+import type { ProjectDocument } from '@/project/schema'
+import { withHyperparameter, withRuntime, withSelectedAlgorithms } from '@/project/settings'
 import { factLabelKey } from '@/router/steps'
-import { useStepWizard } from '@/step-wizard'
+import { goToWizardStep, useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ChosenModels from './train/ChosenModels.vue'
@@ -201,12 +196,6 @@ const columns = computed(() => plannedColumnsOf(project.file))
 const context = computed<RuntimeContext>(() => runtimeContextFor(project.file, DEFAULT_DATA_TYPE))
 
 /**
- * 고를 수 있는 유형. **데이터 종류가 좁힌다** - 이미지에 회귀는 성립하지 않는다.
- * 표를 안 올렸으면 종류를 모르므로 좁히지 않는다 (ml/algorithms.ts).
- */
-const taskTypes = computed(() => supportedTaskTypes(project.file?.document.manifest.dataType))
-
-/**
  * 지금 고를 수 있는 모델들. **유형을 안 골랐으면 빈 목록이다.**
  *
  * `algorithmOptions`에 유형을 선택 인자로 열지 않는다 - 유형 없이 판정하면 모든 모델이
@@ -320,9 +309,8 @@ const estimates = computed<Estimate[]>(() => {
 /**
  * 지금 고른 유형에서 타깃이 성립하지 않으면 그 사유.
  *
- * **전처리에서 고른 타깃을 여기서 되돌리지 않는다** (mlpx-spec.md §0.1). 유형이 나중에
- * 정해지므로 학생이 방금 한 선택의 옆이 여기이고, 할 말은 "이 조합으로는 답이 나오지
- * 않는다"뿐이다. 고칠 방법은 둘 다 열려 있다 — 유형을 바꾸거나 타깃을 바꾸거나.
+ * **전처리에서 고른 것을 여기서 되돌리지 않는다** (mlpx-spec.md §0.1). 타깃 옆에서 이미 말했지만, 그대로 건너온
+ * 학생에게 이 조합으로는 답이 나오지 않는다고 한 번 더 말한다. 유형도 타깃도 전처리에서 바꾼다.
  */
 const targetIssue = computed(() => {
   const target = settings.value?.data.target
@@ -343,19 +331,10 @@ function now(): string {
   return new Date().toISOString()
 }
 
-/**
- * 기계학습 유형을 바꾼다.
- *
- * **다른 것은 아무것도 안 건드린다** (`open-decisions.md` 55 *"끄지 않고 잠근다"*). 전에는
- * 뜻을 잃은 모델 선택을 지우고 알렸는데, **유형을 되돌려도 안 돌아와** 학생이 다시 담아야
- * 했다. 이제 그 줄은 목록에 남아 이유와 함께 잠기고(`chosenBlocks`), 학습에는
- * `trainingSourceOf`가 거른 것만 간다. 층화도 같은 규칙이다 — 학습이 무시하고 전처리
- * 화면이 잠근다.
- */
-function pickTaskType(taskType: TaskType): void {
-  const file = project.file
-  if (!file || file.document.manifest.taskType === taskType) return
-  apply(withTaskType(file.document, taskType, now()))
+/** 유형을 바꾸러 전처리의 그 카드로 간다 (`open-decisions.md` 126). 마법사에서는 그 스텝이 열린다. */
+function changeTaskType(): void {
+  goToWizardStep('preprocess', project.projectId, factLabelKey('taskTypeChosen'))
+  void router.push({ name: 'preprocess', params: { projectId: project.projectId } })
 }
 
 /**
@@ -545,14 +524,9 @@ const working = computed(() => training.running.value || preparing.value !== nul
  * 마법사 (`open-decisions.md` 125). **학습이 시작되면 마지막 스텝으로 간다** — 도는 동안 그 목록이 상태판이다(§8.17).
  * 카드는 감추기만 한다(`v-show`): 내리면 고르던 모델과 펼쳐 둔 하이퍼파라미터가 처음으로 돌아간다.
  */
-const TYPE_STEP = factLabelKey('taskTypeChosen')
 const MODEL_STEP = factLabelKey('algorithmsChosen')
 const RUN_STEP = factLabelKey('trainingDone')
 const wizard = useStepWizard('train')
-/** 고르는 카드에서 보일 축. 마법사가 아니면 전부다. */
-const axesPart = computed(() =>
-  wizard.at === undefined ? undefined : wizard.at === TYPE_STEP ? 'taskType' : 'models',
-)
 // 끝날 때도 간다 — 완료 알림이 부르는 [결과 보기]가 거기 있다.
 watch(working, () => wizard.go(RUN_STEP))
 /** [학습하기]·[멈추기]가 서는가. 도는 동안에는 어느 스텝에서든 멈출 수 있어야 한다. */
@@ -640,9 +614,9 @@ async function startTraining(): Promise<void> {
     toasts.push('danger', TRAIN_REFUSAL_KEYS[refused])
     return
   }
-  // **유형이 빠진 파일은 잠그지 않고 누를 때 알린다** (open-decisions.md 60, §10.6). 조용히
-  // 돌아가면 켜진 버튼이 아무 일도 안 한다. 알림과 동작 바의 실패 줄은
-  // `option-cascade.spec.ts`의 *"유형이 빠진 파일에서 …"*가 문다.
+  // **보통은 여기까지 안 온다** — 유형이 없으면 라우터가 학습을 막는다(open-decisions.md 126). 그래도 조용히
+  // 돌아가면 켜진 버튼이 아무 일도 안 하므로 실패를 알린다(60). `option-cascade.spec.ts`의
+  // *"유형 없이 불리면 …"*이 직접 불러 문다.
   if (taskType === undefined) {
     failure.value = { key: 'train.noTaskTypeReason', params: {} }
     toasts.push('danger', 'train.noTaskTypeReason')
@@ -923,7 +897,6 @@ function leave(): void {
     <!-- 마치면 [다음]의 이름이 [결과 보기]다 — 완료 알림이 부르는 이름이다. -->
     <StepActionBar
       step="train"
-      :keeps-note="wizard.at === TYPE_STEP"
       :wizard="wizard"
       :end-is-next="endShown && !trained"
       :next-label="endShown && trained ? t('train.seeResults') : undefined"
@@ -1053,13 +1026,13 @@ function leave(): void {
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
-    <!-- 마법사에서는 학습 직전에 선다 — 유형 스텝에 두면 유형마다 칸의 수가 달라 누르던 카드가 밀린다. -->
+    <!-- 마법사에서는 학습 직전에 선다. -->
     <StepFacts v-if="wizard.shows(RUN_STEP)">
       <component :is="kind.trainContext" v-if="kind" />
     </StepFacts>
 
     <!--
-      **세 축이 한 카드 안에 있다** (§8.12) — 서로를 좁히는 것들이라 카드로 갈라 놓으면 이어져 있다는 것이
+      **두 축이 한 카드 안에 있다** (§8.12) — 서로를 좁히는 것들이라 카드로 갈라 놓으면 이어져 있다는 것이
       안 보인다. **담은 목록은 그 아래 카드다** (#52 목업): 학습이 도는 동안 상태판이 되는 것이라
       자기 카드와 자기 격자를 갖는다 (§8.10.1, §8.17).
     -->
@@ -1087,8 +1060,8 @@ function leave(): void {
       class="grid grid-cols-1 items-start gap-5"
       :class="wizard.step === undefined ? 'xl:grid-cols-2' : ''"
     >
-      <AppPanel v-show="wizard.shows(TYPE_STEP, MODEL_STEP)" class="min-w-0">
-        <div v-if="wizard.shows(MODEL_STEP)">
+      <AppPanel v-show="wizard.shows(MODEL_STEP)" class="min-w-0">
+        <div>
           <h3 v-if="wizard.step === undefined" class="text-xl leading-tight font-bold">
             {{ t('train.modelsTitle') }}
           </h3>
@@ -1107,13 +1080,12 @@ function leave(): void {
 
         <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
           <ModelAxes
-            :part="axesPart"
-            :task-types="taskTypes"
+            :tap="wizard.step !== undefined"
             :task-type="project.taskType"
             :options="options"
             :chosen="chosen"
             :preferred-runtime="settings.runtime"
-            @pick-task-type="pickTaskType"
+            @change-task-type="changeTaskType"
             @add="addModel"
             @remove="removeModel"
           />

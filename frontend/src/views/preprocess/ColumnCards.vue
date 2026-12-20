@@ -13,7 +13,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import { useFormat } from '@/composables/useFormat'
 import { WIZARD_COLUMN_SEARCH_FROM } from '@/limits'
-import { lockFor } from '@/locks'
+import { isLocked, lockFor, type Lock } from '@/locks'
 import { columnBlocks, columnNote, type ColumnPlan } from '@/ml/selection'
 
 const props = defineProps<{
@@ -22,6 +22,8 @@ const props = defineProps<{
   asking: 'target' | 'feature'
   /** 과제 유형이 타깃에 요구하는 것 (`ColumnPicker`와 같다). */
   targetRule?: 'TARGET_NOT_NUMERIC' | undefined
+  /** 타깃 칸의 잠금. 유형을 고르기 전이다 (`ColumnPicker`와 같다). */
+  targetLock?: Lock | undefined
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +60,12 @@ function toneOf(column: Column): string {
   return columnBlocks(column, props.asking) ? 'text-danger' : 'text-caution'
 }
 
+/** 카드의 모양(`pick-columns`). 잠긴 카드는 누를 수 있게 보이지 않는다. */
+function pickOf(column: Column): 'target' | 'open' {
+  const locked = props.asking === 'feature' ? column.role === 'target' : isLocked(props.targetLock)
+  return locked ? 'target' : 'open'
+}
+
 function onFeature(name: string, event: Event): void {
   emit('toggleFeature', name, (event.target as HTMLInputElement).checked)
 }
@@ -69,6 +77,10 @@ function onFeature(name: string, event: Event): void {
     <!-- 유형이 요구하는 것은 카드 위에 선다. 열이 많으면 아래는 안 읽힌다. -->
     <p v-if="props.asking === 'target' && props.targetRule" class="text-ink-soft">
       {{ t(`preprocess.tabular.targetRule.${props.targetRule}`) }}
+    </p>
+
+    <p v-if="props.asking === 'target' && isLocked(props.targetLock)" class="text-caution">
+      {{ t('tasks.lockedBy', { task: t('tasks.taskTypeChosen') }) }}
     </p>
 
     <label v-if="searchable" class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -100,13 +112,14 @@ function onFeature(name: string, event: Event): void {
       <label
         v-for="(column, index) in columns"
         :key="column.summary.name"
-        :data-pick="props.asking === 'feature' && column.role === 'target' ? 'target' : 'open'"
+        :data-pick="pickOf(column)"
         class="flex min-w-0 cursor-pointer flex-col gap-1"
       >
         <span class="flex items-start gap-3">
-          <input
+          <AppInput
             v-if="props.asking === 'target'"
             type="radio"
+            :lock="props.targetLock"
             :name="`${id}-target`"
             class="mt-0.5 size-5 shrink-0 accent-brand"
             :checked="column.role === 'target'"

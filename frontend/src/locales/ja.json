@@ -122,6 +122,7 @@
     "clustering": "クラスタリング(Clustering)"
   },
   "wizard": {
+    "rowsTitle": "データ量とテストデータの設定",
     "addPhotosFirst": "[前へ]を押して、先に写真を追加してください。",
     "columnSearch": "列名を検索",
     "columnSearchEmpty": "検索した名前の列はありません。",
@@ -139,7 +140,7 @@
       "predictPhotos": "予測する写真を追加して、[予測を実行]を押してください。",
       "dataPreview": "データが正しく読み込まれたか確認して、[次へ]を押してください。",
       "dataSummary": "データ型と欠損値の数を確認してください。列名を押すとグラフが開きます。",
-      "sample": "データをすべて使用するか、一部だけ使用するかを選択してください。",
+      "rows": "学習に使うデータの量と、テストに使うデータを選択してください。",
       "cleaning": "欠損値の処理、スケーリング、カテゴリエンコーディングの方法を選択してください。",
       "models": "モデルを押すと追加され、もう一度押すと除外されます。"
     }
@@ -155,7 +156,7 @@
     "title": "やること",
     "allDone": "このステップでやることはすべて完了しました。",
     "lockedBy": "先に\u200b済ませる\u200b作業が\u200bあります。\u200b({task})",
-    "taskTypeChosen": "機械学習の種類の選択",
+    "taskTypeChosen": "機械学習の\u200b種類の\u200b選択",
     "image": {
       "datasetReady": "写真の追加",
       "targetChosen": "クラスの\u200b指定"
@@ -201,13 +202,13 @@
     "preprocess": {
       "label": "前処理",
       "tabular": {
-        "purpose": "学習に使えるようにデータを整えます。",
+        "purpose": "機械学習の種類と目的変数、特徴量を選択し、データを整えます。",
         "locked": "先に\u200bデータを\u200b読み込んで\u200bください。",
         "emptyReason": "まだデータを読み込んでいません。",
         "emptyNext": "データのステップでファイルを読み込むと、ここで何を予測するかを選択できます。"
       },
       "image": {
-        "purpose": "追加した写真を学習にどう使うかを設定します。",
+        "purpose": "機械学習の種類を選択し、写真を学習にどう使うかを設定します。",
         "locked": "先に\u200b写真を\u200b追加して\u200bください。",
         "emptyReason": "まだ写真を追加していません。",
         "emptyNext": "データのステップで写真を追加すると、ここで学習の準備を整えられます。"
@@ -215,7 +216,7 @@
     },
     "train": {
       "label": "学習",
-      "purpose": "機械学習の種類とモデルを選択して学習します。"
+      "purpose": "モデルを選択して学習します。"
     },
     "results": {
       "label": "結果",
@@ -492,7 +493,7 @@
     "previewLead": "前処理の設定によってデータがどのように変換されるかを、訓練データの5行で示します。",
     "previewMoreFeatures": "ほか{count}列",
     "previewOriginal": "元の値",
-    "previewPending": "学習のステップで機械学習の種類を選択すると、ここに変換後の表が表示されます。",
+    "previewPending": "機械学習の種類を選択すると、ここに変換後の表が表示されます。",
     "previewRowNumber": "行番号",
     "previewTitle": "前処理のプレビュー",
     "previewValueCode": "数値に変換した値",
@@ -565,7 +566,7 @@
       "summaryFeatures": "学習に使う特徴量の数",
       "summaryFitNote": "補完した値とスケーリングの基準は、訓練データだけから求めます。",
       "summaryMissing": "欠損値の処理方法",
-      "summaryPending": "学習のステップで機械学習の種類を選択すると決まります。",
+      "summaryPending": "機械学習の種類を選択すると決まります。",
       "summaryRowUnit": "{count}行",
       "summarySampled": "抽出したデータの行数",
       "summaryScaling": "スケーリング(Scaling)の方法",
@@ -649,7 +650,6 @@
     "modelsLead": "機械学習の種類によって、選択できるモデルが変わります。複数のモデルを追加して一度に学習すると、結果を並べて比較できます。",
     "modelsTitle": "モデルの選択",
     "noModelChosen": "まだモデルを追加していません。",
-    "noTaskTypeNext": "上で機械学習の種類を選択すると、それに合うモデルが表示されます。",
     "noTaskTypeReason": "まだ機械学習の種類を選択していません。",
     "noTuning": "このモデルには変更できるハイパーパラメータがありません。",
     "nothingToTrain": "まだモデルを追加していないため、学習できません。",
@@ -672,6 +672,7 @@
     "stopStay": "学習を継続",
     "stopGo": "停止",
     "stop": "停止",
+    "changeTaskType": "種類を変更",
     "taskTitle": "機械学習の種類(Task Type)",
     "tuning": "ハイパーパラメータ(Hyperparameter)"
   },

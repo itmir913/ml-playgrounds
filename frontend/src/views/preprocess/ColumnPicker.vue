@@ -20,7 +20,7 @@ import AppTable from '@/components/AppTable.vue'
 import TermPopover from '@/components/TermPopover.vue'
 import { useFormat } from '@/composables/useFormat'
 import type { FittedColumn } from '@/ml/preprocess'
-import { lockFor } from '@/locks'
+import { isLocked, lockFor, type Lock } from '@/locks'
 import { columnBlocks, columnNote, type ColumnPlan } from '@/ml/selection'
 import type { Preprocessing } from '@/project/schema'
 
@@ -50,6 +50,8 @@ const props = defineProps<{
    * 화면이 틀렸다고 여긴다 — **둘이 같아지면 그때가 데이터 누수다.**
    */
   scaling: Preprocessing['scaling']
+  /** 타깃 칸의 잠금 (`@/locks`의 `targetRole`). 유형을 고르기 전이다. */
+  targetLock?: Lock | undefined
   /** 인코딩을 열마다 덮어쓴 열. 그 열의 전처리 칸에 [열별 인코딩]이라고 적는다. */
   overridden: ReadonlySet<string>
 }>()
@@ -157,6 +159,11 @@ function onFeature(name: string, event: Event): void {
       </AppButton>
     </div>
 
+    <!-- 이유 없이 회색이면 고장으로 본다. 푸는 카드가 바로 위에 있다. -->
+    <p v-if="isLocked(props.targetLock)" class="text-caution">
+      {{ t('tasks.lockedBy', { task: t('tasks.taskTypeChosen') }) }}
+    </p>
+
     <!--
       **높이 상한이 있다** (architecture.md §8.9). 표가 전체 폭을 갖게 되면서 열이 서른
       개일 때 아래 설정 셋이 한 화면 밖으로 밀린다. 1080p에서 쓸 수 있는 높이가 900px
@@ -227,11 +234,9 @@ function onFeature(name: string, event: Event): void {
         <tr v-for="column in props.plan.columns" :key="column.summary.name">
           <td v-if="props.plan.usesTarget">
             <!--
-              **잠그지 않는다. 사유는 고른 뒤에 줄이 말한다** (open-decisions.md "타깃의
-              자료형 문제는 고르는 것을 막지 않고 말한다"). 잠그면 회귀 + 수치 열 0개인
-              표에서 학생이 갇힌다 — 타깃을 못 고르고, 그래서 학습 화면이 안 열리고,
-              유형을 바꿀 곳은 그 학습 화면뿐이다 (V11 R2 감사 A-1).
-              거부는 학습이 한다 — `planRun`이 `TARGET_NOT_NUMERIC`으로 계획에서 막는다.
+              **열의 사정으로는 잠그지 않는다. 사유는 고른 뒤에 줄이 말한다** (open-decisions.md "타깃의
+              자료형 문제는 고르는 것을 막지 않고 말한다"). 잠기는 것은 유형을 고르기
+              전뿐이다(`open-decisions.md` 126). 거부는 학습이 한다 — `planRun`이 `TARGET_NOT_NUMERIC`으로 계획에서 막는다.
             -->
             <!--
               **누르는 자리는 상자가 아니라 칸이다** (2026-10-01 브라우저 실측). 입력은 16px인데
@@ -239,10 +244,11 @@ function onFeature(name: string, event: Event): void {
               갖고, 바깥 여백을 음수로 덜어 줄 높이는 그대로다. 사람 확인(브라우저).
             -->
             <label class="-m-2.5 flex size-11 cursor-pointer items-center justify-center">
-              <input
+              <AppInput
                 type="radio"
                 class="size-4 shrink-0 accent-brand"
                 :checked="column.role === 'target'"
+                :lock="props.targetLock"
                 :aria-label="column.summary.name"
                 @change="emit('pickTarget', column.summary.name)"
               />

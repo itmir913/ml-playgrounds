@@ -36,8 +36,8 @@ export interface TestSetBlock {
  * (CLAUDE.md §2, `ui-rules.spec.ts`). 표의 요약 카드가 `facts.isClustering`을 받아 쓰는
  * 것과 같은 모양이다.
  *
- * **아직 안 골랐으면 `true`다.** 유형은 학습 화면에서 고르므로 전처리에서는 비어 있는
- * 것이 정상이고, 그때 "안 쓰인다"고 말하면 고르지도 않은 것을 단정하게 된다.
+ * **아직 안 골랐으면 `true`다.** 새 프로젝트에는 유형이 비어 있는 것이
+ * 정상이고, 그때 "안 쓰인다"고 말하면 고르지도 않은 것을 단정하게 된다.
  */
 export function scoresWithTestImages(taskType: TaskType | undefined): boolean {
   // **사실은 하나다** — 나누지 않는 유형이면 올린 사진도 쓰이지 않는다. 그 판정을

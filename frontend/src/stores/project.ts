@@ -193,7 +193,7 @@ export const useProjectStore = defineStore('project', () => {
   /**
    * 지금 프로젝트의 기계학습 유형. 할 일 목록과 잠금이 이것으로 걸러진다 (steps.ts).
    *
-   * **없는 것이 정상 상태다.** 학습 화면에서 고르기 전까지는 아무것도 아니고, 그때는
+   * **없는 것이 정상 상태다.** 전처리에서 고르기 전까지는 아무것도 아니고, 그때는
    * 어떤 사실도 빠지지 않는다 (factAppliesTo).
    */
   const taskType = computed<TaskType | undefined>(() => file.value?.document.manifest.taskType)

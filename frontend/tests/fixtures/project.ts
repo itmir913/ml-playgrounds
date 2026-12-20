@@ -216,8 +216,8 @@ export function projectFileWithPredictDataset(overrides: Partial<ProjectFile> = 
 export function emptyProjectFile(): ProjectFile {
   return {
     document: {
-      // **유형도 아직 없다.** 학습 화면에서 고르는 것이라 새 프로젝트에는 없는 것이
-      // 맞다 (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+      // **유형도 아직 없다.** 전처리에서 고르는 것이라 새 프로젝트에는 없는 것이
+      // 맞다 (open-decisions.md 126).
       manifest: { ...fresh(manifest), taskType: undefined },
       // 전처리·분할·기본 실행 방법은 데이터가 없어도 고를 수 있는 값이라 남는다.
       // 열 이름을 아는 것들만 빈다 - 표를 봐야 정할 수 있기 때문이다.

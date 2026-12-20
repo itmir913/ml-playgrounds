@@ -37,17 +37,23 @@ export function factStep(fact: FactKey, hint: string | null, dataType?: DataType
 export const COMMON_WIZARD_STEPS: Readonly<
   Record<Exclude<StepId, KindWizardStage>, readonly WizardStepSpec[]>
 > = {
-  train: [
-    factStep('taskTypeChosen', null),
-    factStep('algorithmsChosen', 'wizard.hint.models'),
-    factStep('trainingDone', null),
-  ],
+  train: [factStep('algorithmsChosen', 'wizard.hint.models'), factStep('trainingDone', null)],
   results: [
     { key: 'results.experimentTitle', hint: null },
     { key: 'results.scoreTitle', hint: null },
     { key: 'results.model', hint: null },
   ],
   portfolio: [{ key: 'steps.portfolio.label', hint: null }],
+}
+
+/**
+ * 종류마다 화면이 다른 단계에도 **공통으로 먼저 서는 스텝.** 유형은 종류를 가리지 않고 전처리의 맨 앞이다
+ * (`open-decisions.md` 126) — 종류마다 적으면 새 종류가 빠뜨릴 수 있다.
+ */
+const STAGE_HEAD: Readonly<Record<KindWizardStage, readonly WizardStepSpec[]>> = {
+  data: [],
+  preprocess: [factStep('taskTypeChosen', null)],
+  predict: [],
 }
 
 function isKindStage(stage: StepId): stage is KindWizardStage {
@@ -60,7 +66,7 @@ export function wizardStepsFor(
   taskType?: TaskType,
 ): readonly WizardStepSpec[] {
   const declared = isKindStage(stage)
-    ? (kind?.wizardSteps[stage] ?? [])
+    ? [...STAGE_HEAD[stage], ...(kind?.wizardSteps[stage] ?? [])]
     : COMMON_WIZARD_STEPS[stage]
   return declared.filter(
     (one) => one.fact === undefined || factAppliesTo(one.fact, taskType, kind?.dataType),

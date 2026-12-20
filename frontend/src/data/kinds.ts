@@ -247,13 +247,12 @@ export function lockedNoticeFor(
 }
 
 /**
- * **잠긴 자리에 세울 문장을 만드는 유일한 입구.** 레일·홈·학습 화면의 유형 카드가 전부
- * 이것을 부른다 (architecture.md §10.5) — 같은 사실을 세 자리가 다른 글자로 말하면 학생은
- * 셋을 다른 일로 읽는다.
+ * **잠긴 자리에 세울 문장을 만드는 유일한 입구.** 레일·홈·마법사의 바닥 줄이 전부
+ * 이것을 부른다 — 같은 사실을 세 자리가 다른 글자로 말하면 학생은 셋을 다른 일로 읽는다.
  *
  * 판정(`lockedTextFor`)과 번역(`lockedSentence`)을 한 함수로 묶는 이유는, 둘을 따로
  * 내주면 **키를 문장인 줄 알고 넣는 화면이 다시 생기기 때문이다.** 2026-08-31에 둘,
- * 2026-09-02에 하나였다. `task-type-trap.spec.ts`가 학습 화면을 띄워 그 글자를 잰다.
+ * 2026-09-02에 하나였다.
  */
 export function lockedSentenceFor(
   kind: DataKind | undefined,
@@ -285,8 +284,7 @@ export const DATA_KINDS: readonly DataKind[] = [
       preprocess: [
         factStep('targetChosen', null, 'tabular'),
         factStep('featuresChosen', null, 'tabular'),
-        { key: 'preprocess.tabular.sampleTitle', hint: 'wizard.hint.sample' },
-        { key: 'preprocess.testDataTitle', hint: null },
+        { key: 'wizard.rowsTitle', hint: 'wizard.hint.rows' },
         { key: 'preprocess.tabular.cleaningTitle', hint: 'wizard.hint.cleaning' },
       ],
       predict: [

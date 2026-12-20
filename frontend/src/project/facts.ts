@@ -108,7 +108,7 @@ export function factsOf(file: ProjectFile | null): ProjectFacts {
     // 이미지는 사진과 범주로 같은 질문에 답한다 — 여기서 종류를 묻지 않는다.
     ...dataFactsOf(file),
     // 기본값이 없으므로 이건 진짜로 "학생이 골랐는가"다
-    // (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+    // (open-decisions.md 126).
     taskTypeChosen: file.document.manifest.taskType !== undefined,
     // **학습에 넘어가는 모델로 센다** (`open-decisions.md` 55, R38-D55 B-2). 유형에 안 맞는 줄은
     // 목록에 남지만 학습이 무시한다 — 그것만 담겼는데 체크하면 [학습하기]는 잠겼는데 체크리스트는

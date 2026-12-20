@@ -76,7 +76,7 @@ describe('올린 사진이 채점에 쓰이는가', () => {
     expect(scoresWithTestImages('regression')).toBe(true)
   })
 
-  /** 유형은 학습 화면에서 고른다. 전처리에서 비어 있는 것이 정상이고, 그때 단정하지 않는다. */
+  /** 새 프로젝트에는 유형이 비어 있는 것이 정상이고, 그때 단정하지 않는다. */
   it('아직 안 골랐으면 쓰인다고 본다', () => {
     expect(scoresWithTestImages(undefined)).toBe(true)
   })

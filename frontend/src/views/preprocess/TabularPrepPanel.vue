@@ -100,6 +100,8 @@ const props = defineProps<{
 
 const TARGET_STEP = factLabelKey('targetChosen', 'tabular')
 const FEATURE_STEP = factLabelKey('featuresChosen', 'tabular')
+/** 데이터 양과 테스트 데이터가 함께 서는 스텝. 둘 다 짧은 양자택일이다. */
+const ROWS_STEP = 'wizard.rowsTitle'
 
 /** 이 스텝에 서는 카드인가. 마법사가 아니면 늘 선다. */
 function inStep(...steps: readonly string[]): boolean {
@@ -217,8 +219,7 @@ const plan = computed(() => {
 })
 
 /**
- * 유형이 타깃에 요구하는 것. **아직 안 골랐으면 없다** — 그때는 어떤 열도 자격을 잃지
- * 않는다. 회귀를 고른 뒤 이 화면에 돌아오면 그때 문자 열의 타깃 칸이 꺼진다.
+ * 유형이 타깃에 요구하는 것. **아직 안 골랐으면 없다** — 그때는 타깃 칸이 통째로 잠겨 있다.
  */
 const targetRule = computed(() => requiredTargetKind(project.taskType)?.code)
 
@@ -281,7 +282,7 @@ const wizardNotes = computed<{ text: string; tone: string; value?: string; ghost
 )
 defineExpose({ wizardNotes })
 
-/** 나눈 행 수 — 테스트 데이터 스텝이 비율의 결과로 말한다. 계획이 서야 있다. */
+/** 나눈 행 수 — 데이터 양과 테스트 데이터 스텝이 비율의 결과로 말한다. 계획이 서야 있다. */
 const splitRows = computed(() => {
   const current = runPlan.value
   return current?.ok === true && !current.isClustering ? current : null
@@ -296,7 +297,11 @@ function now(): string {
   return new Date().toISOString()
 }
 
+/** 유형을 고르기 전에는 타깃을 못 고른다 (`open-decisions.md` 126). 잠금과 거절이 한 칸에서 나온다. */
+const targetLock = computed(() => lockFor('targetRole', { taskType: project.taskType }))
+
 function pickTarget(name: string): void {
+  if (refusalFor('targetRole', { taskType: project.taskType }).length > 0) return
   const file = project.file
   if (file) apply(withTarget(file.document, name, now()))
 }
@@ -409,13 +414,30 @@ const samplingInput = computed(() => ({ taskType: project.taskType, target: data
 const samplingLock = computed(() => lockFor('sampling', samplingInput.value))
 
 /**
+ * 타깃이 없어 잠긴 자리가 말할 것. **유형을 안 골랐으면 유형이 먼저다** (`open-decisions.md` 126) — 타깃은 그때 잠겨 있고,
+ * 군집화를 하려는 학생에게 "타깃을 먼저"는 거짓이다.
+ */
+function firstNeeded(key: string): { key: string; params: Record<string, string> } {
+  return project.taskType === undefined
+    ? { key: 'tasks.lockedBy', params: { task: t('tasks.taskTypeChosen') } }
+    : { key, params: {} }
+}
+const needs = (key: string): string => {
+  const first = firstNeeded(key)
+  return t(first.key, first.params)
+}
+const sampleNeeds = computed(() => needs('preprocess.tabular.sampleNeedsTarget'))
+const testDataNeeds = computed(() => needs('preprocess.tabular.testDataNeedsTarget'))
+
+/**
  * **잠금이 유일한 방어가 아니게 한다** (결정문 65 "구조 뒤 감사에서 더한 것"). 뽑기를 켜거나 수를
  * 고치는 자리가 **같은 칸으로 거절하고 이유를 알린다** — 잠금이 나중에 빠져도 파일 행 수가 표본
  * 수로 박히지 않는다. 거절하면 칸을 파일 값으로 되돌린다(§8.15.1).
  */
 function refuseSampling(): boolean {
   if (refusalFor('sampling', samplingInput.value).length === 0) return false
-  toasts.push('caution', 'preprocess.tabular.sampleNeedsTarget')
+  const first = firstNeeded('preprocess.tabular.sampleNeedsTarget')
+  toasts.push('caution', first.key, first.params)
   return true
 }
 
@@ -824,6 +846,7 @@ const encodingHelp = computed(() =>
         :plan="plan"
         :asking="asking"
         :target-rule="targetRule"
+        :target-lock="targetLock"
         @pick-target="pickTarget"
         @toggle-feature="toggleFeature"
         @set-all-features="setAllFeatures"
@@ -840,6 +863,7 @@ const encodingHelp = computed(() =>
         <ColumnPicker
           :plan="plan"
           :target-rule="targetRule"
+          :target-lock="targetLock"
           :fitted="fittedColumns"
           :scaling="data.preprocessing.scaling"
           :overridden="overriddenColumns"
@@ -876,10 +900,36 @@ const encodingHelp = computed(() =>
       class="grid gap-5"
       :class="props.step === undefined ? 'lg:grid-cols-2' : ''"
     >
-      <AppPanel v-if="inStep('preprocess.tabular.sampleTitle')" flow>
-        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+      <!-- 나눈 결과다. 다른 스텝의 숫자 칸처럼 위에 서고, 못 나눈 동안에도 자리를 지킨다. -->
+      <StepFacts v-if="props.step === ROWS_STEP && splitsHere">
+        <StepFact :label="t('preprocess.tabular.summaryTrain')">
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.trainIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+        <StepFact
+          :label="
+            splitRows?.testFromProvided
+              ? t('preprocess.tabular.summaryTestFile')
+              : t('preprocess.tabular.summaryTest')
+          "
+        >
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.testIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+      </StepFacts>
+      <AppPanel v-if="inStep(ROWS_STEP)" flow>
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
+        >
           {{ t('preprocess.tabular.sampleTitle') }}
-        </h2>
+        </component>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
@@ -927,7 +977,7 @@ const encodingHelp = computed(() =>
                 class="mt-1 text-caution"
                 :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
               >
-                {{ t('preprocess.tabular.sampleNeedsTarget') }}
+                {{ sampleNeeds }}
               </p>
 
               <div
@@ -991,33 +1041,13 @@ const encodingHelp = computed(() =>
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
-      <!-- 나눈 결과다. 다른 스텝의 숫자 칸처럼 위에 서고, 못 나눈 동안에도 자리를 지킨다. -->
-      <StepFacts v-if="props.step === 'preprocess.testDataTitle' && splitsHere">
-        <StepFact :label="t('preprocess.tabular.summaryTrain')">
-          {{
-            splitRows
-              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.trainIndices.length)
-              : t('meta.none')
-          }}
-        </StepFact>
-        <StepFact
-          :label="
-            splitRows?.testFromProvided
-              ? t('preprocess.tabular.summaryTestFile')
-              : t('preprocess.tabular.summaryTest')
-          "
+      <AppPanel v-if="inStep(ROWS_STEP)" flow second>
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
         >
-          {{
-            splitRows
-              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.testIndices.length)
-              : t('meta.none')
-          }}
-        </StepFact>
-      </StepFacts>
-      <AppPanel v-if="inStep('preprocess.testDataTitle')" flow>
-        <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
           {{ t('preprocess.testDataTitle') }}
-        </h2>
+        </component>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
           "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다. 이미지 판이 같은 것을
@@ -1107,7 +1137,7 @@ const encodingHelp = computed(() =>
               class="mt-1 text-caution"
               :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
             >
-              {{ t('preprocess.tabular.testDataNeedsTarget') }}
+              {{ testDataNeeds }}
             </p>
 
             <div
@@ -1229,7 +1259,12 @@ const encodingHelp = computed(() =>
           {{ t('preprocess.tabular.cleaningTitle') }}
         </component>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
-        <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
+        <!-- 마법사에서는 자리를 지킨다 — 고른 방법에 따라 계획이 서고 안 서는데, 줄이 빠지면 누르던 칸이 올라간다. -->
+        <p
+          v-if="props.step !== undefined || runPlan?.ok === true"
+          class="mt-1 text-ink-faint"
+          :class="runPlan?.ok === true ? '' : 'invisible'"
+        >
           {{ t('preprocess.tabular.summaryFitNote') }}
         </p>
 

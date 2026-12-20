@@ -82,6 +82,22 @@ const { t, locale } = useI18n()
 const project = useProjectStore()
 const format = useFormat()
 
+/** 유형을 고르는 단계인가. 좁은 폭에서 할 일이 한 줄에 하나씩 선다 — 이어 세우면 줄이 나뉘는 자리가 유형마다 달라진다. */
+const picksType = computed(() => tasks.value.some((task) => task.key === 'taskTypeChosen'))
+
+/**
+ * 유형 때문에 빠진 할 일 — **유형을 고르는 단계에서만, `md` 미만에서 자리로 남는다** (`open-decisions.md` 126). 목록이 유형의
+ * 카드 위에 있어, 군집화를 눌러 한 줄이 빠지면 누른 카드가 올라간다. 글자는 안 보이고 읽히지도 않는다. 자리의 크기는 사람
+ * 확인(브라우저).
+ */
+const dropped = computed(() => {
+  if (props.step === undefined || !picksType.value) return []
+  const kept = new Set(tasks.value.map((task) => task.key))
+  return stepTasks(props.step, project.facts, undefined, project.dataType).filter(
+    (task) => !kept.has(task.key),
+  )
+})
+
 const tasks = computed(() =>
   props.step === undefined
     ? []
@@ -465,6 +481,7 @@ onBeforeUnmount(() => {
     v-if="tasks.length > 0 && !guided"
     :aria-label="t('tasks.title')"
     class="flex flex-wrap gap-x-5 gap-y-1.5 px-1"
+    :class="picksType ? 'max-md:flex-col' : ''"
   >
     <li
       v-for="task in tasks"
@@ -473,6 +490,15 @@ onBeforeUnmount(() => {
       :class="task.done ? 'text-ink-faint line-through' : 'font-bold'"
     >
       <span aria-hidden="true">{{ task.done ? '☑' : '☐' }}</span>
+      {{ t(task.labelKey) }}
+    </li>
+    <li
+      v-for="task in dropped"
+      :key="task.key"
+      aria-hidden="true"
+      class="invisible flex items-center gap-1.5 font-bold md:hidden"
+    >
+      <span>☐</span>
       {{ t(task.labelKey) }}
     </li>
   </ul>

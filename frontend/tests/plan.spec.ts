@@ -75,7 +75,7 @@ function tableWithBlank(): Dataset {
 
 describe('아직 정할 수 없는 상태', () => {
   it('유형을 안 골랐으면 pending이다 - 실패가 아니다', () => {
-    // 유형은 학습 화면에서 고른다. 전처리 화면에서는 비어 있는 것이 정상이고,
+    // 전처리의 맨 위에서 고르기 전까지 비어 있고,
     // 그때는 분할이 어떻게 될지 말할 수 없다 - 군집은 분할하지 않는다.
     const plan = planRun({ dataset: irisDataset(), testDataset: null, settings: settingsFor() })
     expect(plan.ok).toBe(false)

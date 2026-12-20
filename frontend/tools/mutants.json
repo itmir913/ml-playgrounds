@@ -4,11 +4,11 @@
   "mutants": [
     {
       "file": "src/router/steps.ts",
-      "find": "chosenHere ? undefined : taskType",
-      "replace": "taskType",
+      "find": "    requires: ['datasetReady'],\n  },\n  train: {",
+      "replace": "    requires: ['datasetReady', 'targetChosen'],\n  },\n  train: {",
       "expect": "cries",
       "expectSpecs": ["tests/task-type-trap.spec.ts", "tests/steps.spec.ts"],
-      "loses": "분류를 고르는 순간 학습 화면이 잠겨 유형을 바꿀 손잡이가 그 안에 갇힌다 (R24 A-1)"
+      "loses": "분류를 고르는 순간 전처리 화면이 잠겨 유형을 바꿀 손잡이가 그 안에 갇힌다 (R24 A-1)"
     },
     {
       "file": "src/ml/training-source.ts",
@@ -307,9 +307,9 @@
       "loses": "유한차분 검사가 칸을 전부 건너뛰어 아무것도 안 재는데 초록이 된다 - checked>20 가드가 지킨다 (R25 T2)"
     },
     {
-      "file": "src/views/train/ModelAxes.vue",
-      "find": "    label: t(`taskTypes.${taskType}`),\n  })),",
-      "replace": "    label: t(`taskTypes.${taskType}`),\n    lock: lockFor('projectHome', { projectOpen: taskType !== 'classification' }),\n  })),",
+      "file": "src/views/preprocess/TaskTypeCard.vue",
+      "find": "    label: t(`taskTypes.${taskType}`),\n",
+      "replace": "    label: t(`taskTypes.${taskType}`),\n    lock: lockFor('projectHome', { projectOpen: taskType !== 'classification' }),\n",
       "expect": "cries",
       "expectSpecs": ["tests/task-type-trap.spec.ts"],
       "loses": "분류 카드가 다시 잠긴다 - 군집을 고른 학생의 화면에서 풀 방법 없이 잠긴다 (R25 R1)"
@@ -340,11 +340,19 @@
     },
     {
       "file": "src/router/steps.ts",
-      "find": "  const narrowed = chosenHere ? undefined : taskType",
-      "replace": "  const narrowed = taskType",
+      "find": "    requires: ['datasetReady', 'taskTypeChosen', 'targetChosen', 'featuresChosen'],",
+      "replace": "    requires: ['datasetReady', 'targetChosen', 'featuresChosen'],",
       "expect": "cries",
-      "expectSpecs": ["tests/steps.spec.ts", "tests/task-type-trap.spec.ts"],
-      "loses": "분류를 고르는 순간 학습 화면이 잠겨 유형을 바꿀 손잡이가 그 안에 갇힌다 (R24 [1] → R25 S1)"
+      "expectSpecs": ["tests/steps.spec.ts"],
+      "loses": "유형을 안 고른 채 학습에 들어가 고를 모델이 하나도 없는 화면을 본다 (결정문 126)"
+    },
+    {
+      "file": "src/locks.ts",
+      "find": "    input.taskType === undefined ? (['TASK_TYPE_NOT_CHOSEN'] as const) : [],",
+      "replace": "    input.taskType !== undefined ? (['TASK_TYPE_NOT_CHOSEN'] as const) : [],",
+      "expect": "cries",
+      "expectSpecs": ["tests/locks.spec.ts", "tests/step-wizard.spec.ts"],
+      "loses": "유형을 고르기 전에 타깃을 골라 군집화를 하려는 학생의 열이 특성에서 잠긴다 (결정문 126)"
     },
     {
       "file": "src/project/images.ts",

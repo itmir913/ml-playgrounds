@@ -50,7 +50,7 @@ const TARGET_KIND_REQUIRED: Partial<
 
 /**
  * 유형을 아직 안 골랐으면 **요구도 없다** - 무엇을 하려는지 모르는 채로 열을 거부할
- * 근거가 없다 (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+ * 근거가 없다 (open-decisions.md 126).
  */
 export function requiredTargetKind(
   taskType?: TaskType | undefined,
@@ -318,7 +318,7 @@ export interface ModelAxesInput {
 }
 
 /**
- * 학습 화면의 세 축이 서로를 좁힌 결과.
+ * 학습 화면의 두 축(모델·실행 방법)이 서로를 좁힌 결과.
  *
  * **판정을 새로 하지 않는다.** algorithmOptions와 runtimeOptions가 이미 낸 값을 축의
  * 모양으로 바꿔 놓을 뿐이다. 축마다 따로 판정하면 세 벌이 되고 반드시 어긋난다.
@@ -441,8 +441,7 @@ export function chosenModelBlocks(
  * - `NO_TRAINABLE_MODEL` — 담았는데 **전부** 지금 유형에 안 맞는다 (`open-decisions.md` 55).
  *   *"추가한 모델이 없다"*와 가른다 — 목록에 줄이 보이는 학생에게 그 말은 거짓이다.
  *
- * **유형이 빠진 것은 여기 없다** (`open-decisions.md` 60, architecture.md §10.6). 잠그지 않고
- * 누를 때 학습 화면이 실패를 알린다 — `option-cascade.spec.ts`의 *"유형이 빠진 파일에서 …"*.
+ * **유형이 빠진 것은 여기 없다.** 그때는 학습 단계가 통째로 잠긴다(`open-decisions.md` 126, `router/steps.ts`).
  */
 export type TrainBlock = 'NO_MODEL' | 'NO_TRAINABLE_MODEL'
 
@@ -555,8 +554,8 @@ const TARGET_MEANINGLESS: Partial<Record<TaskType, true>> = {
  * 잠그기만 하면 남아 있는 라디오가 "군집화에도 타깃이 있다"고 가르치고, 그냥 두면
  * 이름이 같은 열의 특성 체크박스가 계속 잠긴다 — 실제로 그 상태였다(전 경로 감사).
  *
- * **아직 안 골랐으면 참이다** — `splitsData`와 같은 이유다. 유형은 학습 화면에서
- * 고르므로 전처리에서 비어 있는 것이 정상이고, 그때 감추면 고르지도 않은 것을 단정한다.
+ * **아직 안 골랐으면 참이다** — `splitsData`와 같은 이유다. 고르기 전에
+ * 감추면 고르지도 않은 것을 단정한다.
  */
 export function usesTarget(taskType: TaskType | undefined): boolean {
   return taskType === undefined || !TARGET_MEANINGLESS[taskType]
@@ -586,8 +585,8 @@ export function featuresInUse(features: readonly string[], target: string | unde
  * `ui-rules.spec.ts`). 판이 둘인데 사실은 하나라서, 전처리의 표 판과 이미지 판이 같은
  * 이 함수를 본다 — 갈라 두면 한쪽만 고쳐진다.
  *
- * **아직 안 골랐으면 참이다.** 유형은 학습 화면에서 고르므로 전처리에서는 비어 있는
- * 것이 정상이고, 그때 "안 나눈다"고 말하면 고르지도 않은 것을 단정하게 된다
+ * **아직 안 골랐으면 참이다.** 새 프로젝트에는 유형이 비어 있는 것이
+ * 정상이고, 그때 "안 나눈다"고 말하면 고르지도 않은 것을 단정하게 된다
  * (`data/image/test-set.ts`의 `scoresWithTestImages`가 같은 이유로 같은 답을 낸다).
  */
 export function splitsData(taskType: TaskType | undefined): boolean {

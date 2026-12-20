@@ -54,6 +54,9 @@ import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 
+/** 마법사의 지금 스텝. 이 판이 서는 스텝은 하나라 안 가른다 — 화면이 모든 판에 같은 것을 준다. */
+defineProps<{ step?: string | undefined }>()
+
 const { t } = useI18n()
 
 /** 압축 파일 이름을 되살릴 때 쓰는 언어 (`data/zip-names.ts`). */
