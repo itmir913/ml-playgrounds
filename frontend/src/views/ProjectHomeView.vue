@@ -249,7 +249,7 @@ function lockedText(step: StepId): string {
       <!-- 이게 무슨 프로젝트인지 -->
       <aside v-if="project.file" class="min-w-0">
         <AppPanel :title="t('meta.title')">
-          <ProjectSummary :file="project.file" />
+          <ProjectSummary :file="project.file" with-name />
         </AppPanel>
       </aside>
     </div>

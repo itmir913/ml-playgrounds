@@ -3,7 +3,7 @@
  * 위 툴바 (architecture.md §8.6).
  *
  * **단계 이동은 여기 없다.** 왼쪽 레일이 쥔다 — 둘 다 두면 같은 것이 두 군데 있고,
- * 학생은 둘이 다른 것인 줄 안다. 여기 남는 것은 프로젝트 이름, 전역 동작, 상태 버튼이다.
+ * 학생은 둘이 다른 것인 줄 안다. 여기 남는 것은 프로젝트 이름과 전역 동작이다(`open-decisions.md` 127).
  *
  * 얇게 유지한다. 큰 배너나 히어로가 들어오면 그만큼 작업 공간이 줄어든다.
  */
@@ -12,9 +12,9 @@ import { useI18n } from 'vue-i18n'
 
 import ExportButton from '@/components/ExportButton.vue'
 import FlowButton from '@/components/FlowButton.vue'
+import FullscreenButton from '@/components/FullscreenButton.vue'
 import WizardSwitch from '@/components/WizardSwitch.vue'
 import ProjectName from '@/components/ProjectName.vue'
-import ProjectStatus from '@/components/ProjectStatus.vue'
 import { BRAND_ICON } from '@/icons'
 import { ROUTE_PROJECTS } from '@/router'
 import { useProjectStore } from '@/stores/project'
@@ -52,10 +52,10 @@ const project = useProjectStore()
     </template>
 
     <div class="ml-auto flex shrink-0 items-center gap-1">
-      <ProjectStatus v-if="project.projectId !== null" />
       <WizardSwitch v-if="project.projectId !== null" />
       <FlowButton v-if="project.projectId !== null" />
       <ExportButton v-if="project.projectId !== null" />
+      <FullscreenButton />
     </div>
   </header>
 </template>

@@ -32,10 +32,8 @@ import {
   FolderOpen,
   Gauge,
   ImagePlus,
-  Info,
   LayoutDashboard,
   Library,
-  ListChecks,
   Lock,
   Moon,
   Pencil,
@@ -48,7 +46,9 @@ import {
   Table2,
   Trash2,
   Maximize,
+  Minimize,
   Undo2,
+  WandSparkles,
   Workflow,
   X,
   ZoomIn,
@@ -93,7 +93,6 @@ export const ACTION_ICONS = {
   privacyLink: Shield,
   noticesLink: Scale,
   exportFile: Download,
-  showSummary: Info,
   /** 용어 설명을 여는 물음표. 눌러야 나온다는 것을 이 그림이 말한다 (§8.13). */
   explainTerm: CircleQuestionMark,
   // 스위치는 **바뀔 쪽**을 그린다. 지금 어두우면 해를 보여 준다 - 누르면 밝아진다는 뜻이다.
@@ -147,12 +146,15 @@ export const ACTION_ICONS = {
   limits: Gauge,
   /** 프로젝트 흐름도를 연다 (`architecture.md` §8.22). 가지가 갈라졌다 모이는 그림이다. */
   openFlow: Workflow,
-  /** 마법사 모드를 켜고 끈다 (open-decisions.md 125). `md` 미만에서는 이 그림만 남는다. */
-  wizard: ListChecks,
+  /** 마법사 모드를 켜고 끈다 (open-decisions.md 125). 상태 표시줄에서는 이 그림만 선다. */
+  wizard: WandSparkles,
   /** 흐름도 창의 확대·축소와 전체 보기. 글자 이름은 번역이 갖고 이 그림은 곁들임이다. */
   zoomIn: ZoomIn,
   zoomOut: ZoomOut,
   fitAll: Maximize,
+  /** 브라우저 전체 화면을 켜고 끝낸다 (open-decisions.md 127). 늘 이 그림만 선다. */
+  enterFullscreen: Maximize,
+  exitFullscreen: Minimize,
   /** 점검 화면의 마감을 정한다 (open-decisions.md 121). 날짜와 시각을 함께 고르는 일이다. */
   setDeadline: CalendarClock,
 } as const satisfies Record<string, LucideIcon>

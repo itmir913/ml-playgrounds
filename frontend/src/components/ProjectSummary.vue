@@ -3,7 +3,7 @@
  * 지금 이 프로젝트가 무엇인지. 언제 만들었고, 무슨 데이터가 몇 줄이고, 무엇을
  * 예측하려 하고, 모델이 몇 개 나왔는가.
  *
- * **두 곳이 같은 것을 본다** — 툴바의 팝오버(좁은 화면용)와 대시보드 오른쪽 열.
+ * **두 곳이 같은 것을 본다** — 대시보드 오른쪽 열과 점검 화면.
  * 한 벌로 두는 이유는 뻔하다. 두 벌이면 한쪽만 고쳐지고, 학생은 같은 프로젝트가
  * 자리마다 다르게 보이는 화면을 갖게 된다.
  *
@@ -76,7 +76,8 @@ const info = computed(() => {
 
 <template>
   <div>
-    <h2 v-if="props.withName" class="mb-3 truncate font-bold">{{ info.manifest.name }}</h2>
+    <!-- **자르지 않고 접는다.** 휴대폰의 툴바에서 잘린 이름을 끝까지 읽는 자리다 (`open-decisions.md` 127). -->
+    <h2 v-if="props.withName" class="mb-3 font-bold wrap-anywhere">{{ info.manifest.name }}</h2>
 
     <!--
       **이름은 한 줄, 값은 오른쪽이다.** 목록이 좁아지면 이름이 접히고 접힌 값만 왼쪽에
