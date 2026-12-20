@@ -223,7 +223,11 @@
 @utility toast-stack-top {
   top: 0;
   bottom: auto;
-  padding-top: --spacing(2);
+}
+
+/** 알림 글 칸의 높이 상한. 값은 `limits.ts`의 `TOAST_MAX_SCREEN_SHARE`가 `AppToast`를 거쳐 `--toast-max-h`로 준다. */
+@utility toast-text-cap {
+  max-height: var(--toast-max-h);
 }
 
 @utility toast-stack {
