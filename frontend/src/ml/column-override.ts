@@ -95,6 +95,18 @@ export function overrideSummaryColumns(
   ].map((column) => column.name)
 }
 
+/** 지금 설정에서 실제로 걸리는 덮어쓰기의 수. 전처리기가 아직 없으면(계획이 막혔으면) 고른 특성에서 센다. */
+export function overrideCountOf(
+  data: { readonly preprocessing: Preprocessing; readonly features: readonly string[] } | null,
+  preprocessor: Preprocessor | null,
+): number {
+  if (data === null) return 0
+  return effectiveOverrideCount(
+    data.preprocessing,
+    overrideSummaryColumns(preprocessor, data.features),
+  )
+}
+
 /**
  * 데이터에 있는데 지정한 순서에 없는 값. 있으면 학습이 거절한다(`FEATURE_CATEGORY_NOT_IN_ORDER`).
  * 화면은 앞의 `limit`개만 늘어놓고 나머지는 개수로 말한다(`STRAY_VALUE_PREVIEW_COUNT`).

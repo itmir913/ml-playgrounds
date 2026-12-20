@@ -25,9 +25,13 @@ import { useFormat } from '@/composables/useFormat'
 
 import TermPopover from '@/components/TermPopover.vue'
 import AppButton from '@/components/AppButton.vue'
+import SteadyText from '@/components/SteadyText.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppPanel from '@/components/AppPanel.vue'
+import StepFact from '@/components/StepFact.vue'
+import StepFacts from '@/components/StepFacts.vue'
+import { overrideCountOf } from '@/ml/column-override'
 import { useRadioGroupGuard } from '@/composables/useRadioGroupGuard'
 import { clearIfHeld, latestOnly, useWork } from '@/composables/useWork'
 import { summarizeColumns } from '@/data/columns'
@@ -75,12 +79,38 @@ import {
   withSplit,
   withTarget,
 } from '@/project/settings'
+import { factLabelKey } from '@/router/steps'
+import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
+import ColumnCards from './ColumnCards.vue'
 import ColumnEncodingDialog from './ColumnEncodingDialog.vue'
 import ColumnPicker from './ColumnPicker.vue'
 import TabularPrepSummary from './TabularPrepSummary.vue'
+import { own } from '@/records'
 import TabularPrepPreview from './TabularPrepPreview.vue'
+
+const props = defineProps<{
+  /**
+   * 마법사의 지금 스텝의 키 (`open-decisions.md` 125). 없으면 카드를 전부 세운다. 키는 `data/kinds.ts`의 `wizardSteps`다 —
+   * `step-wizard.spec.ts`의 *"스텝마다 그 제목의 카드가 선다"*가 문다.
+   */
+  step?: string | undefined
+}>()
+
+const TARGET_STEP = factLabelKey('targetChosen', 'tabular')
+const FEATURE_STEP = factLabelKey('featuresChosen', 'tabular')
+/** 데이터 양과 테스트 데이터가 함께 서는 스텝. 둘 다 짧은 양자택일이다. */
+const ROWS_STEP = 'wizard.rowsTitle'
+
+/** 이 스텝에 서는 카드인가. 마법사가 아니면 늘 선다. */
+function inStep(...steps: readonly string[]): boolean {
+  return props.step === undefined || steps.includes(props.step)
+}
+/** 마법사에서 지금 고르는 역할. 둘 다 아니면 undefined다. */
+const asking = computed(() =>
+  props.step === TARGET_STEP ? 'target' : props.step === FEATURE_STEP ? 'feature' : undefined,
+)
 
 const { t } = useI18n()
 const format = useFormat()
@@ -118,6 +148,12 @@ const trainRowUsage = computed(() => {
  * **학습 화면과 같은 계획이다** (`tabularPlanOf`) — 입력이 같으면 다시 짓지 않고 나눠 쓴다.
  */
 const runPlan = computed(() => tabularPlanOf(project.file))
+
+/** 계획이 섰거나, 다 골랐는데 처리 방법 때문에 안 선다. */
+const keepsFitNote = computed(() => {
+  const current = runPlan.value
+  return current !== null && (current.ok || current.reason.kind !== 'pending')
+})
 
 /**
  * 다듬기가 표를 어떻게 바꾸는가 (`ml/preview.ts`). **판이 지어서 내려준다** — 카드가
@@ -189,8 +225,7 @@ const plan = computed(() => {
 })
 
 /**
- * 유형이 타깃에 요구하는 것. **아직 안 골랐으면 없다** — 그때는 어떤 열도 자격을 잃지
- * 않는다. 회귀를 고른 뒤 이 화면에 돌아오면 그때 문자 열의 타깃 칸이 꺼진다.
+ * 유형이 타깃에 요구하는 것. **아직 안 골랐으면 없다** — 그때는 타깃 칸이 통째로 잠겨 있다.
  */
 const targetRule = computed(() => requiredTargetKind(project.taskType)?.code)
 
@@ -227,6 +262,38 @@ const featureSummary = computed(() => {
   }
 })
 
+/** 마법사의 바닥 줄에 설 말 — 고른 타깃의 이름이나 특성의 수다. 열이 많으면 고른 카드가 화면 밖에 있다. */
+const wizardNotes = computed<{ text: string; tone: string; value?: string; ghost?: boolean }[]>(
+  () => {
+    const target = data.value?.target
+    if (asking.value === 'target' && target !== undefined)
+      return [{ text: t('preprocess.tabular.roleTarget'), tone: 'text-ink-soft', value: target }]
+    if (asking.value !== 'feature') return []
+    const usage = trainRowUsage.value
+    const rows = dataset.value?.rows.length ?? 0
+    const none = (data.value?.features.length ?? 0) === 0
+    return [
+      { ...featureSummary.value, ghost: none },
+      // 빠지는 행이 없으면 자리만 지킨다 — 특성을 누를 때마다 바닥 줄의 높이가 달라지지 않게.
+      {
+        text: t(
+          'preprocess.tabular.rowsUsable',
+          usage ?? { total: rows, dropped: rows, usable: rows },
+        ),
+        tone: 'text-caution',
+        ghost: none || usage === null,
+      },
+    ]
+  },
+)
+defineExpose({ wizardNotes })
+
+/** 나눈 행 수 — 데이터 양과 테스트 데이터 스텝이 비율의 결과로 말한다. 계획이 서야 있다. */
+const splitRows = computed(() => {
+  const current = runPlan.value
+  return current?.ok === true && !current.isClustering ? current : null
+})
+
 function apply(next: ProjectDocument): void {
   const file = project.file
   if (file) project.update((live) => ({ ...live, document: next }))
@@ -236,7 +303,11 @@ function now(): string {
   return new Date().toISOString()
 }
 
+/** 유형을 고르기 전에는 타깃을 못 고른다 (`open-decisions.md` 126). 잠금과 거절이 한 칸에서 나온다. */
+const targetLock = computed(() => lockFor('targetRole', { taskType: project.taskType }))
+
 function pickTarget(name: string): void {
+  if (refusalFor('targetRole', { taskType: project.taskType }).length > 0) return
   const file = project.file
   if (file) apply(withTarget(file.document, name, now()))
 }
@@ -287,9 +358,26 @@ const encodingValues = computed(() => {
   return [...new Set(table.rows.map((row) => row[index] ?? '').filter((cell) => !isMissing(cell)))]
 })
 
+/** 마법사의 데이터 전처리 스텝이 말하는 수. 요약 카드의 줄과 같은 셈이다. */
+const overrideCount = computed(() =>
+  overrideCountOf(data.value, runPlan.value?.ok === true ? runPlan.value.preprocessor : null),
+)
+
 /** 덮어쓴 열. 표가 그 열의 [변경]을 굵게 한다. */
 const overriddenColumns = computed(
   () => new Set(Object.keys(data.value?.preprocessing.columns ?? {})),
+)
+
+/** 열마다 인코딩을 바꿀 수 있는 열 — 열 표의 [변경]이 서는 열과 같다(범주형 특성). */
+const encodable = computed(() =>
+  (plan.value?.columns ?? [])
+    .filter((column) => column.role === 'feature' && column.summary.kind === 'categorical')
+    .map(({ summary: { name } }) => ({
+      name,
+      encoding:
+        own(data.value?.preprocessing.columns ?? {}, name)?.categoricalEncoding ??
+        data.value?.preprocessing.categoricalEncoding,
+    })),
 )
 
 function applyEncoding(next: Preprocessing): void {
@@ -332,13 +420,30 @@ const samplingInput = computed(() => ({ taskType: project.taskType, target: data
 const samplingLock = computed(() => lockFor('sampling', samplingInput.value))
 
 /**
+ * 타깃이 없어 잠긴 자리가 말할 것. **유형을 안 골랐으면 유형이 먼저다** (`open-decisions.md` 126) — 타깃은 그때 잠겨 있고,
+ * 군집화를 하려는 학생에게 "타깃을 먼저"는 거짓이다.
+ */
+function firstNeeded(key: string): { key: string; params: Record<string, string> } {
+  return project.taskType === undefined
+    ? { key: 'tasks.lockedBy', params: { task: t('tasks.taskTypeChosen') } }
+    : { key, params: {} }
+}
+const needs = (key: string): string => {
+  const first = firstNeeded(key)
+  return t(first.key, first.params)
+}
+const sampleNeeds = computed(() => needs('preprocess.tabular.sampleNeedsTarget'))
+const testDataNeeds = computed(() => needs('preprocess.tabular.testDataNeedsTarget'))
+
+/**
  * **잠금이 유일한 방어가 아니게 한다** (결정문 65 "구조 뒤 감사에서 더한 것"). 뽑기를 켜거나 수를
  * 고치는 자리가 **같은 칸으로 거절하고 이유를 알린다** — 잠금이 나중에 빠져도 파일 행 수가 표본
  * 수로 박히지 않는다. 거절하면 칸을 파일 값으로 되돌린다(§8.15.1).
  */
 function refuseSampling(): boolean {
   if (refusalFor('sampling', samplingInput.value).length === 0) return false
-  toasts.push('caution', 'preprocess.tabular.sampleNeedsTarget')
+  const first = firstNeeded('preprocess.tabular.sampleNeedsTarget')
+  toasts.push('caution', first.key, first.params)
   return true
 }
 
@@ -741,14 +846,30 @@ const encodingHelp = computed(() =>
     라디오의 설명 줄이 글자마다 접힌다. 한 열로 쌓여도 위에서 아래가 곧 실행 순서다.
   -->
   <div v-if="settings && data && plan" class="flex flex-col gap-5">
-    <AppPanel flow class="min-w-0">
-      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.columnsTitle') }}</h2>
+    <AppPanel v-if="asking" class="min-w-0">
+      <ColumnCards
+        :key="asking"
+        :plan="plan"
+        :asking="asking"
+        :target-rule="targetRule"
+        :target-lock="targetLock"
+        @pick-target="pickTarget"
+        @toggle-feature="toggleFeature"
+        @set-all-features="setAllFeatures"
+      />
+    </AppPanel>
+
+    <AppPanel v-if="props.step === undefined" flow class="min-w-0">
+      <h2 class="text-xl leading-tight font-bold">
+        {{ t('preprocess.tabular.columnsTitle') }}
+      </h2>
       <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.columnsLead') }}</p>
 
       <div class="mt-3">
         <ColumnPicker
           :plan="plan"
           :target-rule="targetRule"
+          :target-lock="targetLock"
           :fitted="fittedColumns"
           :scaling="data.preprocessing.scaling"
           :overridden="overriddenColumns"
@@ -756,14 +877,6 @@ const encodingHelp = computed(() =>
           @toggle-feature="toggleFeature"
           @set-all-features="setAllFeatures"
           @edit-encoding="encodingColumn = $event"
-        />
-        <ColumnEncodingDialog
-          :open="encodingColumn !== null"
-          :column="encodingColumn ?? ''"
-          :values="encodingValues"
-          :preprocessing="data.preprocessing"
-          @close="encodingColumn = null"
-          @apply="applyEncoding"
         />
       </div>
 
@@ -778,88 +891,144 @@ const encodingHelp = computed(() =>
         {{ t('preprocess.tabular.rowsUsable', trainRowUsage) }}
       </p>
     </AppPanel>
+    <!-- 원래 화면의 열 표와 마법사의 데이터 전처리 스텝이 같은 창을 연다. -->
+    <ColumnEncodingDialog
+      :open="encodingColumn !== null"
+      :column="encodingColumn ?? ''"
+      :values="encodingValues"
+      :preprocessing="data.preprocessing"
+      @close="encodingColumn = null"
+      @apply="applyEncoding"
+    />
 
-    <div class="grid gap-5 lg:grid-cols-2">
-      <AppPanel flow>
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.sampleTitle') }}</h2>
+    <div
+      v-if="asking === undefined"
+      class="grid gap-5"
+      :class="props.step === undefined ? 'lg:grid-cols-2' : ''"
+    >
+      <!-- 나눈 결과다. 다른 스텝의 숫자 칸처럼 위에 서고, 못 나눈 동안에도 자리를 지킨다. -->
+      <StepFacts v-if="props.step === ROWS_STEP && splitsHere">
+        <StepFact :label="t('preprocess.tabular.summaryTrain')">
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.trainIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+        <StepFact
+          :label="
+            splitRows?.testFromProvided
+              ? t('preprocess.tabular.summaryTestFile')
+              : t('preprocess.tabular.summaryTest')
+          "
+        >
+          {{
+            splitRows
+              ? t('preprocess.tabular.summaryRowUnit', splitRows.split.testIndices.length)
+              : t('meta.none')
+          }}
+        </StepFact>
+      </StepFacts>
+      <AppPanel v-if="inStep(ROWS_STEP)" flow>
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
+        >
+          {{ t('preprocess.tabular.sampleTitle') }}
+        </component>
         <p class="mt-1 text-ink-soft">{{ t('preprocess.tabular.sampleLead') }}</p>
 
         <!-- 양자택일이다. 세 번째 상태가 없어야 "일부만 뽑는데 몇 행인지 모르는" 칸이
-             생기지 않는다 (아래 나누기 카드와 같은 규칙). -->
-        <div class="mt-3 flex flex-col gap-4">
-          <label class="flex cursor-pointer items-start gap-2">
-            <input
-              type="radio"
-              name="sampling"
-              class="mt-1 size-4 shrink-0 accent-brand"
-              :checked="nSamples === undefined"
-              @change="setSampling(undefined)"
-            />
-            <span class="flex flex-col">
-              <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
-              <span class="text-ink-faint">{{ t('preprocess.tabular.sampleAllNote') }}</span>
-            </span>
-          </label>
-
-          <div>
+             생기지 않는다 (아래 나누기 카드와 같은 규칙).
+             마법사에서는 둘이 나란히 서고 고른 것의 설정이 그 아래 온 폭을 쓴다 — 좁아도 선택지 사이에 끼지
+             않아 다른 것을 눌러도 누른 칸이 안 움직인다. -->
+        <div
+          class="mt-3 flex flex-col gap-4"
+          :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
+        >
+          <div :class="wizardTitle === undefined ? 'flex flex-col gap-4' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
-              <AppInput
+              <input
                 type="radio"
                 name="sampling"
                 class="mt-1 size-4 shrink-0 accent-brand"
-                :checked="nSamples !== undefined"
-                :lock="samplingLock"
-                @change="startSampling($event.target as HTMLInputElement)"
+                :checked="nSamples === undefined"
+                @change="setSampling(undefined)"
               />
               <span class="flex flex-col">
-                <span class="font-bold">{{ t('preprocess.tabular.samplePart') }}</span>
-                <span class="text-ink-faint">{{ t('preprocess.tabular.samplePartNote') }}</span>
+                <span class="font-bold">{{ t('preprocess.tabular.sampleAll') }}</span>
+                <span class="text-ink-faint">{{ t('preprocess.tabular.sampleAllNote') }}</span>
               </span>
             </label>
 
-            <!-- **이유 없이 회색이면 고장으로 본다** (architecture.md §8.2). -->
-            <p v-if="isLocked(samplingLock)" class="mt-1 ml-6 text-caution">
-              {{ t('preprocess.tabular.sampleNeedsTarget') }}
-            </p>
-
-            <div v-if="sampleSummary" class="mt-3 ml-6">
-              <label class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span class="font-bold text-ink-soft">{{
-                  t('preprocess.tabular.sampleRows')
-                }}</span>
-                <input
-                  type="number"
-                  class="w-28 rounded border border-line bg-surface px-2 py-1 text-right tabular-nums"
-                  :min="MIN_SPLIT_ROWS"
-                  :max="usableRowCount"
-                  :value="sampleSummary.used"
-                  @change="setSampleRows($event.target as HTMLInputElement)"
+            <div :class="wizardTitle === undefined ? '' : 'contents'">
+              <label class="flex cursor-pointer items-start gap-2">
+                <AppInput
+                  type="radio"
+                  name="sampling"
+                  class="mt-1 size-4 shrink-0 accent-brand"
+                  :checked="nSamples !== undefined"
+                  :lock="samplingLock"
+                  @change="startSampling($event.target as HTMLInputElement)"
                 />
+                <span class="flex flex-col">
+                  <span class="font-bold">{{ t('preprocess.tabular.samplePart') }}</span>
+                  <span class="text-ink-faint">{{ t('preprocess.tabular.samplePartNote') }}</span>
+                </span>
               </label>
-              <!-- **조용히 일부만 쓰지 않는다** - 안 쓰는 행이 몇 행인지 말한다
-                   (architecture.md §8.9, §8.13.2의 산점도 상한과 같은 규칙). -->
-              <p class="mt-1.5 text-caution">
-                {{ t('preprocess.tabular.sampleSummary', sampleSummary) }}
+
+              <!-- **이유 없이 회색이면 고장으로 본다** (architecture.md §8.2). -->
+              <p
+                v-if="isLocked(samplingLock)"
+                class="mt-1 text-caution"
+                :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+              >
+                {{ sampleNeeds }}
               </p>
 
-              <!--
+              <div
+                v-if="sampleSummary"
+                class="mt-3"
+                :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+              >
+                <label class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span class="font-bold text-ink-soft">{{
+                    t('preprocess.tabular.sampleRows')
+                  }}</span>
+                  <input
+                    type="number"
+                    class="w-28 rounded border border-line bg-surface px-2 py-1 text-right tabular-nums"
+                    :min="MIN_SPLIT_ROWS"
+                    :max="usableRowCount"
+                    :value="sampleSummary.used"
+                    @change="setSampleRows($event.target as HTMLInputElement)"
+                  />
+                </label>
+                <!-- **조용히 일부만 쓰지 않는다** - 안 쓰는 행이 몇 행인지 말한다
+                   (architecture.md §8.9, §8.13.2의 산점도 상한과 같은 규칙). -->
+                <p class="mt-1.5 text-caution">
+                  {{ t('preprocess.tabular.sampleSummary', sampleSummary) }}
+                </p>
+
+                <!--
                 **따로 받은 테스트 데이터면 층화는 뽑기의 손잡이다** (`open-decisions.md` 55,
                 R38-D55 B-6). 나누지 않으므로 옆 카드의 ①이 접혀 그 체크박스가 안 보이는데,
                 뽑기에는 여전히 걸린다 — 안 그리면 켜져 있는지도 왜 잠겼는지도 학생이 모른다.
                 ①이면 옆 카드에 서므로 여기서는 안 그린다(한 값에 칸이 둘이면 안 된다).
               -->
-              <div v-if="stratifyOnSampleCard" class="mt-3">
-                <label class="flex cursor-pointer items-center gap-2">
-                  <AppInput
-                    type="checkbox"
-                    class="size-4 shrink-0 accent-brand"
-                    :checked="settings.split.stratify"
-                    :lock="stratifyLock"
-                    @change="onStratify"
-                  />
-                  <span class="font-bold">{{ t('preprocess.stratify') }}</span>
-                </label>
-                <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
+                <div v-if="stratifyOnSampleCard" class="mt-3">
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <AppInput
+                      type="checkbox"
+                      class="size-4 shrink-0 accent-brand"
+                      :checked="settings.split.stratify"
+                      :lock="stratifyLock"
+                      @change="onStratify"
+                    />
+                    <span class="font-bold">{{ t('preprocess.stratify') }}</span>
+                  </label>
+                  <p v-if="stratifyReason" class="mt-1 ml-6 text-caution">{{ stratifyReason }}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -878,8 +1047,13 @@ const encodingHelp = computed(() =>
       **테스트 데이터를 어디서 받나는 종류별이다** (architecture.md 9.1.1). 표는 파일
       하나이고 이미지는 폴더나 zip이 된다. 얼마나 나눌 것인가만 공통이라 슬롯으로 온다.
     -->
-      <AppPanel flow>
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
+      <AppPanel v-if="inStep(ROWS_STEP)" flow second>
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
+        >
+          {{ t('preprocess.testDataTitle') }}
+        </component>
         <!--
           **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
           "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다. 이미지 판이 같은 것을
@@ -895,8 +1069,12 @@ const encodingHelp = computed(() =>
              **군집화면 갈래 자체가 없다** — 나누지 않으므로 비율도 층화도 별도 파일도
              아무 일을 안 한다. 요약 카드가 같은 사실을 한 번 더 말하지만, 그건 두 칸
              아래라 여기서 켜진 손잡이가 먼저 거짓말을 하고 있었다. -->
-        <div v-if="splitsHere" class="mt-3 flex flex-col gap-4">
-          <div>
+        <div
+          v-if="splitsHere"
+          class="mt-3 flex flex-col gap-4"
+          :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
+        >
+          <div :class="wizardTitle === undefined ? '' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
               <input
                 :ref="testChoiceRadios.register('holdout')"
@@ -914,7 +1092,11 @@ const encodingHelp = computed(() =>
               </span>
             </label>
 
-            <div v-if="testChoice === 'holdout'" class="mt-3 ml-6 flex flex-col gap-4">
+            <div
+              v-if="testChoice === 'holdout'"
+              class="mt-3 flex flex-col gap-4"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+            >
               <!--
               **비율은 공통이라 슬롯으로 온다** (architecture.md 9.1.2). 층화만 여기 있는
               이유는 잠기는지와 왜 잠기는지가 이 종류의 라벨 분포에 달려 있어서다 -
@@ -939,7 +1121,7 @@ const encodingHelp = computed(() =>
             </div>
           </div>
 
-          <div>
+          <div :class="wizardTitle === undefined ? '' : 'contents'">
             <label class="flex cursor-pointer items-start gap-2">
               <input
                 :ref="testChoiceRadios.register('provided')"
@@ -956,13 +1138,18 @@ const encodingHelp = computed(() =>
                 }}</span>
               </span>
             </label>
-            <p v-if="!targetChosen" class="mt-1 ml-6 text-caution">
-              {{ t('preprocess.tabular.testDataNeedsTarget') }}
+            <p
+              v-if="!targetChosen"
+              class="mt-1 text-caution"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+            >
+              {{ testDataNeeds }}
             </p>
 
             <div
               v-if="testChoice === 'provided'"
-              class="mt-3 ml-6 flex flex-col gap-3"
+              class="mt-3 flex flex-col gap-3"
+              :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
               @dragover.prevent="testDragging = true"
               @dragleave="testDragging = false"
               @drop.prevent="onTestDrop"
@@ -1065,10 +1252,25 @@ const encodingHelp = computed(() =>
           />
         </div>
       </AppPanel>
-      <AppPanel flow class="lg:col-span-2">
-        <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.tabular.cleaningTitle') }}</h2>
+      <AppPanel
+        v-if="inStep('preprocess.tabular.cleaningTitle')"
+        flow
+        :class="props.step === undefined ? 'lg:col-span-2' : ''"
+      >
+        <!-- 마법사에서도 선다 — 아래 미리보기에 제목이 있어, 없으면 이 묶음만 이름이 없다. -->
+        <component
+          :is="wizardTitle === undefined ? 'h2' : 'h3'"
+          class="text-xl leading-tight font-bold"
+        >
+          {{ t('preprocess.tabular.cleaningTitle') }}
+        </component>
         <!-- 데이터 누수를 말하는 자리다 — 계획이 섰을 때만, 카드 제목 바로 아래에 선다(요약 카드에서 옮겨 왔다). -->
-        <p v-if="runPlan?.ok === true" class="mt-1 text-ink-faint">
+        <!-- 고를 것을 다 고른 뒤에는 자리를 지킨다 — 처리 방법에 따라 계획이 안 서기도 하는데, 줄이 빠지면 누르던 칸이 올라간다. -->
+        <p
+          v-if="props.step !== undefined || keepsFitNote"
+          class="mt-1 text-ink-faint"
+          :class="runPlan?.ok === true ? '' : 'invisible'"
+        >
           {{ t('preprocess.tabular.summaryFitNote') }}
         </p>
 
@@ -1085,7 +1287,10 @@ const encodingHelp = computed(() =>
             </h3>
             <!-- 설명은 제목 바로 아래 — 선택지를 고르기 전에 읽힌다 (redesign-candidates/APPROVED.md 2026-12-17). -->
             <p class="mt-1 text-ink-faint">{{ t('preprocess.tabular.missingNote') }}</p>
-            <div class="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+            <div
+              class="mt-1.5"
+              :class="wizardTitle === undefined ? 'flex flex-wrap gap-x-5 gap-y-2' : 'pick-tiles'"
+            >
               <label
                 v-for="strategy in MISSING_STRATEGIES"
                 :key="strategy"
@@ -1101,6 +1306,15 @@ const encodingHelp = computed(() =>
                 {{ t(`missingStrategy.${strategy}`) }}
               </label>
             </div>
+            <!-- 마법사에서는 고른 방법이 무엇을 하는지 바로 아래에 편다. 원래 화면은 물음표가 연다. -->
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(MISSING_STRATEGIES.map((one) => [one, t(`missingHelp.${one}`)]))
+              "
+              :selected="data.preprocessing.missing"
+            />
           </div>
 
           <div>
@@ -1112,7 +1326,10 @@ const encodingHelp = computed(() =>
                 side="bottom"
               />
             </h3>
-            <div class="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+            <div
+              class="mt-1.5"
+              :class="wizardTitle === undefined ? 'flex flex-wrap gap-x-5 gap-y-2' : 'pick-tiles'"
+            >
               <label
                 v-for="method in SCALING_METHODS"
                 :key="method"
@@ -1128,6 +1345,14 @@ const encodingHelp = computed(() =>
                 {{ t(`scalingMethod.${method}`) }}
               </label>
             </div>
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(SCALING_METHODS.map((one) => [one, t(`scalingHelp.${one}`)]))
+              "
+              :selected="data.preprocessing.scaling"
+            />
           </div>
 
           <div>
@@ -1139,7 +1364,10 @@ const encodingHelp = computed(() =>
                 side="bottom"
               />
             </h3>
-            <div class="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+            <div
+              class="mt-1.5"
+              :class="wizardTitle === undefined ? 'flex flex-wrap gap-x-5 gap-y-2' : 'pick-tiles'"
+            >
               <label
                 v-for="encoding in CATEGORICAL_ENCODINGS"
                 :key="encoding"
@@ -1155,6 +1383,44 @@ const encodingHelp = computed(() =>
                 {{ t(`categoricalEncoding.${encoding}`) }}
               </label>
             </div>
+            <SteadyText
+              v-if="props.step !== undefined"
+              class="mt-3 text-ink-soft"
+              :texts="
+                Object.fromEntries(
+                  CATEGORICAL_ENCODINGS.map((one) => [one, t(`encodingHelp.${one}`)]),
+                )
+              "
+              :selected="data.preprocessing.categoricalEncoding"
+            />
+            <!-- 열마다 바꾸는 것은 접어 둔다 — 모두가 할 일은 아니지만, 켜고 끄는 것으로 할 수 있는 설정이 갈리면 안 된다. -->
+            <details v-if="props.step !== undefined && encodable.length > 0" class="mt-3">
+              <summary class="cursor-pointer font-bold">
+                {{ t('preprocess.tabular.columnOverrides') }}
+                <span v-if="overrideCount > 0" class="ml-2 font-normal text-caution">
+                  {{ t('preprocess.tabular.columnOverridesCount', overrideCount) }}
+                </span>
+              </summary>
+              <ul class="mt-2 flex flex-col gap-2">
+                <li v-for="one in encodable" :key="one.name" class="flex items-center gap-3">
+                  <span class="flex min-w-0 grow flex-col">
+                    <span class="font-bold wrap-anywhere">{{ one.name }}</span>
+                    <span class="text-ink-soft">{{
+                      one.encoding === 'none'
+                        ? t('encodingBasis.none')
+                        : t(`categoricalEncoding.${one.encoding}`)
+                    }}</span>
+                  </span>
+                  <AppButton
+                    class="shrink-0"
+                    variant="secondary"
+                    @click="encodingColumn = one.name"
+                  >
+                    {{ t('preprocess.tabular.changeEncoding') }}
+                  </AppButton>
+                </li>
+              </ul>
+            </details>
           </div>
         </div>
       </AppPanel>
@@ -1172,14 +1438,18 @@ const encodingHelp = computed(() =>
       어느 한쪽에 붙이면 카드의 자리가 데이터에 따라 움직인다 — 열이 40개면 왼쪽이 길고
       8개면 오른쪽이 길다. 카드 안에서 다시 두 열로 갈라 넓은 화면을 쓴다.
     -->
-    <TabularPrepSummary :plan="runPlan" />
+    <TabularPrepSummary v-if="props.step === undefined" :plan="runPlan" />
 
     <!--
       **미리보기는 요약 아래에 온다** (open-decisions.md "전처리 미리보기"). 요약이
       숫자로 말한 것을 표로 확인하는 순서다 — 반대로 두면 학생이 표를 먼저 읽고 나서
       "그래서 몇 행이 남았지"를 다시 찾는다.
     -->
-    <TabularPrepPreview :preview="preview" :empty-key="previewEmptyKey" />
+    <TabularPrepPreview
+      v-if="inStep('preprocess.tabular.cleaningTitle')"
+      :preview="preview"
+      :empty-key="previewEmptyKey"
+    />
   </div>
 
   <!--

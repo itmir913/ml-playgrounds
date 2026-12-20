@@ -604,6 +604,11 @@ describe('프런트엔드 전용 코드', () => {
       .filter((key) => key.startsWith('taskTypes.'))
       .map((key) => key.slice('taskTypes.'.length))
     expect(used.filter((key) => !declared.has(key))).toEqual([])
+    for (const strings of [english, korean]) {
+      expect(['target', 'feature'].filter((one) => !strings.has(`columnHelp.${one}`))).toEqual([])
+      const help = [...strings.keys()].filter((key) => key.startsWith('wizard.taskType.')).sort()
+      expect(help).toEqual(TASK_TYPES.map((one) => `wizard.taskType.${one}`).sort())
+    }
   })
 
   it('단계마다 탭에 쓸 이름이 있다', () => {
@@ -899,6 +904,7 @@ describe('화면이 부르는 키가 로케일에 있다', () => {
     'runtimes.', //   〃
     'hyperparams.', // 손잡이마다 이름이 있다
     'taskTypes.', // 과제 유형마다 이름이 있고 남는 것이 없다
+    'wizard.taskType.', //   〃 (마법사의 한 줄 설명)
     'tasks.', // 체크리스트 항목마다 문구가 있다
     'steps.', // 단계마다 탭에 쓸 이름이 있다 (label만 조립한다 - ui-rules가 나머지를 막는다)
     'errors.', // 공유 코드는 errors.* 에서 찾는다
@@ -919,6 +925,7 @@ describe('화면이 부르는 키가 로케일에 있다', () => {
     'categoricalEncoding.', //   〃
     'data.charts.', // 시각화 도구마다 이름이 있고 남는 것이 없다
     'data.charts.blocked.', // 그림이 잠기는 이유마다 문구가 있고 남는 것이 없다
+    'columnHelp.', // 마법사의 타깃·특성 스텝이 설명을 부른다 (`ColumnCards`의 `asking`)
     'columnKind.', // 열 자료형·내보내기 상태·언어·포트폴리오 문항마다 이름이 있다
     'save.', //   〃
     'language.', //   〃

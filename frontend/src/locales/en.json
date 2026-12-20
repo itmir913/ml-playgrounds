@@ -121,6 +121,30 @@
     "regression": "Regression",
     "clustering": "Clustering"
   },
+  "wizard": {
+    "rowsTitle": "Set the data amount and test data",
+    "addPhotosFirst": "Press [Previous] and add photos first.",
+    "columnSearch": "Search column names",
+    "columnSearchEmpty": "No column has that name.",
+    "filter": "Choose which results to show",
+    "elsewhere": "Some models were added with another training environment. ({models})",
+    "name": "Wizard mode",
+    "taskType": {
+      "classification": "Predicts which class the data belongs to.",
+      "regression": "Predicts a number instead of a class.",
+      "clustering": "Sorts similar data into clusters, with no answers to learn from."
+    },
+    "hint": {
+      "categories": "Create a category for each thing you want to tell apart. You can skip this if you only want clustering.",
+      "photos": "Add your photos. Press a photo to select it and move it to another category.",
+      "predictPhotos": "Add the photos you want predictions for, then press [Predict].",
+      "dataPreview": "Check that your data loaded correctly, then press [Next].",
+      "dataSummary": "Check the types and missing values. Press a column name for its chart.",
+      "rows": "Choose how much data to train with and which data to test with.",
+      "cleaning": "Choose how to handle missing values, scaling, and categorical encoding.",
+      "models": "Press a model to add it. Press it again to remove it."
+    }
+  },
   "tasks": {
     "datasetReady": "Load your data",
     "targetChosen": "Select the target",
@@ -178,13 +202,13 @@
     "preprocess": {
       "label": "Pre\u00adpro\u00adcess\u00ading",
       "tabular": {
-        "purpose": "Shape the data so it is ready for training.",
+        "purpose": "Choose the task type, the target, and the features, then get the data ready for training.",
         "locked": "Load your data first.",
         "emptyReason": "No data yet.",
         "emptyNext": "Load a file in the data step and you can choose what to predict here."
       },
       "image": {
-        "purpose": "Set how your photos are used for training.",
+        "purpose": "Choose the task type and set how your photos are used for training.",
         "locked": "Add your photos first.",
         "emptyReason": "No photos yet.",
         "emptyNext": "Add photos in the data step and you can finish getting ready to train here."
@@ -192,7 +216,7 @@
     },
     "train": {
       "label": "Train\u00ading",
-      "purpose": "Choose the task type and the models, then train them."
+      "purpose": "Choose the models, then train them."
     },
     "results": {
       "label": "Results",
@@ -469,7 +493,7 @@
     "previewLead": "Shows how your preprocessing settings transform the data, using five rows of the training data.",
     "previewMoreFeatures": "{count} more",
     "previewOriginal": "Original",
-    "previewPending": "Choose a task type in the training step and the transformed table appears here.",
+    "previewPending": "Choose a task type and the transformed table appears here.",
     "previewRowNumber": "Row",
     "previewTitle": "Preprocessing preview",
     "previewValueCode": "As a number",
@@ -542,7 +566,7 @@
       "summaryFeatures": "Number of features going into training",
       "summaryFitNote": "Filled-in values and scaling are worked out from the training data only.",
       "summaryMissing": "Missing value handling method",
-      "summaryPending": "This is set once you choose a task type in the training step.",
+      "summaryPending": "This is set once you choose a task type.",
       "summaryRowUnit": "{count} row | {count} rows",
       "summarySampled": "Data rows drawn",
       "summaryScaling": "Scaling method",
@@ -626,7 +650,6 @@
     "modelsLead": "The task type decides which models you can choose. Add several to train them at once and compare the results.",
     "modelsTitle": "Model selection",
     "noModelChosen": "No model added yet.",
-    "noTaskTypeNext": "Choose a task type above and the models that fit will show up.",
     "noTaskTypeReason": "No task type chosen yet.",
     "noTuning": "This model has no hyperparameters you can change.",
     "nothingToTrain": "Nothing to train yet — no models have been added.",
@@ -649,6 +672,7 @@
     "stopStay": "Keep training",
     "stopGo": "Stop",
     "stop": "Stop",
+    "changeTaskType": "Change task type",
     "taskTitle": "Task type",
     "tuning": "Change the hyperparameters"
   },

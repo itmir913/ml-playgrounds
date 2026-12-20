@@ -220,6 +220,7 @@ const CASES: {
     locked: { row: { algorithm: 'linear_regression' }, taskType: 'classification' },
     open: { row: { algorithm: 'linear_regression' }, taskType: 'regression' },
   },
+  targetRole: { locked: { taskType: undefined }, open: { taskType: 'clustering' } },
   featureRole: {
     locked: {
       column: {

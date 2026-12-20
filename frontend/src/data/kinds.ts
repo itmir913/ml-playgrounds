@@ -15,6 +15,7 @@ import { IMAGE_ACCEPT } from '@/data/image/upload'
 import { TABULAR_ACCEPT } from '@/data/table-accept'
 import type { DataType } from '@/project/schema'
 import type { EngineState } from '@/ml/backend'
+import { factStep, type KindWizardSteps } from '@/wizard-steps'
 import {
   DERIVED_LOCK_TEXT,
   factLabelKey,
@@ -66,6 +67,11 @@ export interface DataKind {
    * (architecture.md §9.3.2).
    */
   readonly prepContext: Component
+  /**
+   * 마법사 모드의 스텝 (`wizard-steps.ts`). 화면이 종류마다 다른 단계를 **전부** 적는다 — 하나라도 빠지면 컴파일이 깨진다.
+   * 판이 이 키로 무엇을 세울지 정한다. 하나뿐이면 번호 줄 없이 이전·다음만 선다.
+   */
+  readonly wizardSteps: KindWizardSteps
   /**
    * 학습 화면 **머리**의 문맥. `prepContext`와 같은 사정이다 — 거기 있던 "타깃"과
    * "특성 n개"는 표에만 있는 말이고, 이미지에는 타깃 열이 없다.
@@ -241,13 +247,12 @@ export function lockedNoticeFor(
 }
 
 /**
- * **잠긴 자리에 세울 문장을 만드는 유일한 입구.** 레일·홈·학습 화면의 유형 카드가 전부
- * 이것을 부른다 (architecture.md §10.5) — 같은 사실을 세 자리가 다른 글자로 말하면 학생은
- * 셋을 다른 일로 읽는다.
+ * **잠긴 자리에 세울 문장을 만드는 유일한 입구.** 레일·홈·마법사의 바닥 줄이 전부
+ * 이것을 부른다 — 같은 사실을 세 자리가 다른 글자로 말하면 학생은 셋을 다른 일로 읽는다.
  *
  * 판정(`lockedTextFor`)과 번역(`lockedSentence`)을 한 함수로 묶는 이유는, 둘을 따로
  * 내주면 **키를 문장인 줄 알고 넣는 화면이 다시 생기기 때문이다.** 2026-08-31에 둘,
- * 2026-09-02에 하나였다. `task-type-trap.spec.ts`가 학습 화면을 띄워 그 글자를 잰다.
+ * 2026-09-02에 하나였다.
  */
 export function lockedSentenceFor(
   kind: DataKind | undefined,
@@ -271,6 +276,22 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/TabularPanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/TabularPrepContext.vue')),
+    wizardSteps: {
+      data: [
+        { key: 'data.tabular.previewTitle', hint: 'wizard.hint.dataPreview' },
+        { key: 'data.tabular.inspector', hint: 'wizard.hint.dataSummary' },
+      ],
+      preprocess: [
+        factStep('targetChosen', null, 'tabular'),
+        factStep('featuresChosen', null, 'tabular'),
+        { key: 'wizard.rowsTitle', hint: 'wizard.hint.rows' },
+        { key: 'preprocess.tabular.cleaningTitle', hint: 'wizard.hint.cleaning' },
+      ],
+      predict: [
+        { key: 'predict.tabular.inputTitle', hint: null },
+        { key: 'predict.answerTitle', hint: null },
+      ],
+    },
     trainContext: defineAsyncComponent(() => import('@/views/train/TabularTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/TabularPredictPanel.vue')),
     // **표도 자기 문장을 선언한다.** 이걸 비워 두고 `steps.*`에 표의 문장을 두었더니
@@ -295,6 +316,18 @@ export const DATA_KINDS: readonly DataKind[] = [
     panel: defineAsyncComponent(() => import('@/views/data/ImagePanel.vue')),
     prepPanel: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepPanel.vue')),
     prepContext: defineAsyncComponent(() => import('@/views/preprocess/ImagePrepContext.vue')),
+    wizardSteps: {
+      // 범주가 먼저다 — 사진은 범주마다 추가한다.
+      data: [
+        factStep('targetChosen', 'wizard.hint.categories', 'image'),
+        factStep('datasetReady', 'wizard.hint.photos', 'image'),
+      ],
+      preprocess: [{ key: 'preprocess.testDataTitle', hint: null }],
+      predict: [
+        { key: factLabelKey('datasetReady', 'image'), hint: 'wizard.hint.predictPhotos' },
+        { key: 'predict.answerTitle', hint: null },
+      ],
+    },
     trainContext: defineAsyncComponent(() => import('@/views/train/ImageTrainContext.vue')),
     predictPanel: defineAsyncComponent(() => import('@/views/predict/ImagePredictPanel.vue')),
     stepText: {

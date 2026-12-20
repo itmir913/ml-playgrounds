@@ -2,10 +2,10 @@
 /**
  * train 단계 — **모델 얘기만 한다.**
  *
- * 세 축(기계학습 유형 → 모델 → 실행 방법)이 **한 카드 안에** 있다. 서로를 좁히는 것들을
+ * 두 축(모델 → 실행 방법)이 **한 카드 안에** 있다. 서로를 좁히는 것들을
  * 카드로 갈라 놓으면 이어져 있다는 것이 안 보인다 (architecture.md §8.12).
  * **기본값이 없으므로 아무것도 안 골라진 채로 시작한다** — 학생이 고른 분류와 아무도 안
- * 고른 분류는 다르다 (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+ * 고른 분류는 다르다 (open-decisions.md 126).
  *
  * 타깃과 특성은 여기 없다. 그건 데이터의 성질이라 전처리에서 이미 정해졌다.
  *
@@ -31,7 +31,7 @@ import { useFormat } from '@/composables/useFormat'
 import { useTraining } from '@/composables/useTraining'
 import { useWork, type Job } from '@/composables/useWork'
 import { isClientError, toMessage } from '@/errors'
-import { algorithmOptions, supportedTaskTypes } from '@/ml/algorithms'
+import { algorithmOptions } from '@/ml/algorithms'
 import { calibrateDevice } from '@/ml/worker/client'
 import {
   factorFrom,
@@ -56,7 +56,7 @@ import {
   type EngineState,
   type RuntimeContext,
 } from '@/ml/backend'
-import { lockFor, lockReasons, refusalFor, useGate } from '@/locks'
+import { anyLock, lockFor, lockReasons, refusalFor, useGate } from '@/locks'
 import {
   byChosenRow,
   modelAxes,
@@ -72,13 +72,10 @@ import { spawnTrainingWorker } from '@/ml/worker/spawn'
 import { applyExperiment } from '@/project/attach'
 import { requireRoomForTraining } from '@/project/format'
 import { dataKindFor, DEFAULT_DATA_TYPE } from '@/data/kinds'
-import type { ProjectDocument, TaskType } from '@/project/schema'
-import {
-  withHyperparameter,
-  withRuntime,
-  withSelectedAlgorithms,
-  withTaskType,
-} from '@/project/settings'
+import type { ProjectDocument } from '@/project/schema'
+import { withHyperparameter, withRuntime, withSelectedAlgorithms } from '@/project/settings'
+import { factLabelKey } from '@/router/steps'
+import { goToWizardStep, useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ChosenModels from './train/ChosenModels.vue'
@@ -199,12 +196,6 @@ const columns = computed(() => plannedColumnsOf(project.file))
 const context = computed<RuntimeContext>(() => runtimeContextFor(project.file, DEFAULT_DATA_TYPE))
 
 /**
- * 고를 수 있는 유형. **데이터 종류가 좁힌다** - 이미지에 회귀는 성립하지 않는다.
- * 표를 안 올렸으면 종류를 모르므로 좁히지 않는다 (ml/algorithms.ts).
- */
-const taskTypes = computed(() => supportedTaskTypes(project.file?.document.manifest.dataType))
-
-/**
  * 지금 고를 수 있는 모델들. **유형을 안 골랐으면 빈 목록이다.**
  *
  * `algorithmOptions`에 유형을 선택 인자로 열지 않는다 - 유형 없이 판정하면 모든 모델이
@@ -318,9 +309,8 @@ const estimates = computed<Estimate[]>(() => {
 /**
  * 지금 고른 유형에서 타깃이 성립하지 않으면 그 사유.
  *
- * **전처리에서 고른 타깃을 여기서 되돌리지 않는다** (mlpx-spec.md §0.1). 유형이 나중에
- * 정해지므로 학생이 방금 한 선택의 옆이 여기이고, 할 말은 "이 조합으로는 답이 나오지
- * 않는다"뿐이다. 고칠 방법은 둘 다 열려 있다 — 유형을 바꾸거나 타깃을 바꾸거나.
+ * **전처리에서 고른 것을 여기서 되돌리지 않는다** (mlpx-spec.md §0.1). 타깃 옆에서 이미 말했지만, 그대로 건너온
+ * 학생에게 이 조합으로는 답이 나오지 않는다고 한 번 더 말한다. 유형도 타깃도 전처리에서 바꾼다.
  */
 const targetIssue = computed(() => {
   const target = settings.value?.data.target
@@ -341,19 +331,10 @@ function now(): string {
   return new Date().toISOString()
 }
 
-/**
- * 기계학습 유형을 바꾼다.
- *
- * **다른 것은 아무것도 안 건드린다** (`open-decisions.md` 55 *"끄지 않고 잠근다"*). 전에는
- * 뜻을 잃은 모델 선택을 지우고 알렸는데, **유형을 되돌려도 안 돌아와** 학생이 다시 담아야
- * 했다. 이제 그 줄은 목록에 남아 이유와 함께 잠기고(`chosenBlocks`), 학습에는
- * `trainingSourceOf`가 거른 것만 간다. 층화도 같은 규칙이다 — 학습이 무시하고 전처리
- * 화면이 잠근다.
- */
-function pickTaskType(taskType: TaskType): void {
-  const file = project.file
-  if (!file || file.document.manifest.taskType === taskType) return
-  apply(withTaskType(file.document, taskType, now()))
+/** 유형을 바꾸러 전처리의 그 카드로 간다 (`open-decisions.md` 126). 마법사에서는 그 스텝이 열린다. */
+function changeTaskType(): void {
+  goToWizardStep('preprocess', project.projectId, factLabelKey('taskTypeChosen'))
+  void router.push({ name: 'preprocess', params: { projectId: project.projectId } })
 }
 
 /**
@@ -540,6 +521,36 @@ onBeforeUnmount(() => {
 const working = computed(() => training.running.value || preparing.value !== null || starting.value)
 
 /**
+ * 마법사 (`open-decisions.md` 125). **학습이 시작되면 마지막 스텝으로 간다** — 도는 동안 그 목록이 상태판이다(§8.17).
+ * 카드는 감추기만 한다(`v-show`): 내리면 고르던 모델과 펼쳐 둔 하이퍼파라미터가 처음으로 돌아간다.
+ */
+const MODEL_STEP = factLabelKey('algorithmsChosen')
+const RUN_STEP = factLabelKey('trainingDone')
+const wizard = useStepWizard('train')
+// 끝날 때도 간다 — 완료 알림이 부르는 [결과 보기]가 거기 있다.
+watch(working, () => wizard.go(RUN_STEP))
+/** [학습하기]·[멈추기]가 서는가. 도는 동안에는 어느 스텝에서든 멈출 수 있어야 한다. */
+const endShown = computed(() => wizard.shows(RUN_STEP) || working.value)
+/** 지금 유형으로 학습할 수 있는 줄의 수. 유형을 바꾸면 추가해 둔 모델이 남은 채로 뜻을 잃는다. */
+const trainable = computed(() =>
+  project.taskType === undefined ? 0 : trainableSelections(chosen.value, project.taskType).length,
+)
+/** 학습할 모델이 없는가. 모델을 고르는 스텝에서 바로 말한다 — 추가하면 같은 줄이 수로 바뀌어 바닥 줄의 높이가 그대로다. */
+const noneTrainable = computed(
+  () => wizard.at === MODEL_STEP && project.taskType !== undefined && trainable.value === 0,
+)
+/** 못 누르는 이유. [학습하기]가 없는 스텝에서는 이유가 아니라 남은 할 일이 선다(`WizardTask`). */
+const blockLine = computed(() =>
+  endShown.value || noneTrainable.value ? trainBlockKey.value : null,
+)
+/** 마지막 학습의 요약이 서는가. 마법사에서는 [학습하기]가 선 스텝의 말이다 — 고르는 스텝에서는 남은 할 일을 가린다. */
+const lastLine = computed(() => lastRun.value !== null && endShown.value)
+/** 모델을 고르는 스텝에서 담긴 수를 말하는가. */
+const addedLine = computed(() => wizard.at === MODEL_STEP && !endShown.value && trainable.value > 0)
+/** 학습을 마쳤는가. 마친 뒤에 칠하는 것은 [학습하기]가 아니라 결과로 가는 [다음]이다. */
+const trained = computed(() => project.facts.trainingDone && !working.value)
+
+/**
  * 모델 축을 멈추는 잠금. **`working`과 같은 창이다** — 학습과 준비는 둘 다 [학습하기]의 작업
  * (`startingLock`) 안에서만 돈다(`startTraining`이 잡고 `finally`가 놓는다). 축이 받는 값은 작업
  * 상태에서 온 잠금뿐이다(결정문 65 ③).
@@ -557,6 +568,9 @@ const {
   reasons: trainBlocks,
   refuse: refuseTraining,
 } = useGate('train', () => ({ taskType: project.taskType, chosen: chosen.value }))
+
+/** [학습하기]의 잠금. **도는 중도 넣는다** — 단추가 다시 마운트되면(학습 도중 마법사를 켬) 제 진행 중 상태를 잃고 열린다. */
+const startLock = computed(() => anyLock<string>(trainLock.value, workingLock.value))
 
 /** 이유 코드 → 문구 키. **키를 조립하지 않는다** — 정적 키라야 로케일 검사가 짝을 센다. */
 const TRAIN_BLOCK_KEYS = {
@@ -600,9 +614,9 @@ async function startTraining(): Promise<void> {
     toasts.push('danger', TRAIN_REFUSAL_KEYS[refused])
     return
   }
-  // **유형이 빠진 파일은 잠그지 않고 누를 때 알린다** (open-decisions.md 60, §10.6). 조용히
-  // 돌아가면 켜진 버튼이 아무 일도 안 한다. 알림과 동작 바의 실패 줄은
-  // `option-cascade.spec.ts`의 *"유형이 빠진 파일에서 …"*가 문다.
+  // **보통은 여기까지 안 온다** — 유형이 없으면 라우터가 학습을 막는다(open-decisions.md 126). 그래도 조용히
+  // 돌아가면 켜진 버튼이 아무 일도 안 하므로 실패를 알린다(60). `option-cascade.spec.ts`의
+  // *"유형 없이 불리면 …"*이 직접 불러 문다.
   if (taskType === undefined) {
     failure.value = { key: 'train.noTaskTypeReason', params: {} }
     toasts.push('danger', 'train.noTaskTypeReason')
@@ -869,40 +883,58 @@ function leave(): void {
 </script>
 
 <template>
-  <div v-if="settings" class="flex flex-col gap-5 p-4 sm:p-5">
+  <div
+    v-if="settings"
+    class="flex flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'min-h-full max-md:fill-shell'"
+  >
     <StepHeader :title="t('steps.train.label')" :purpose="t('steps.train.purpose')" />
 
     <!--
       **할 일 카드이자 이 단계의 동작 자리다** (§8.13.1). 넓은 폭에서는 카드가 붙고, 좁은 폭에서는 단추가
       엄지 바에 선다(`open-decisions.md` 59). 상태와 진행은 `below` 한 자리다 — 잠김 이유, 진행 문장, 게이지.
     -->
-    <StepActionBar step="train">
+    <!-- 마치면 [다음]의 이름이 [결과 보기]다 — 완료 알림이 부르는 이름이다. -->
+    <StepActionBar
+      step="train"
+      :wizard="wizard"
+      :end-is-next="endShown && !trained"
+      :next-label="endShown && trained ? t('train.seeResults') : undefined"
+    >
       <!-- [결과 보기]는 본문의 몫이다 — 좁은 폭의 엄지 바에는 [학습하기]·[취소]·[멈추기]만 선다. -->
-      <template v-if="hasResults && !training.running.value" #more>
+      <template v-if="hasResults && !training.running.value && wizard.step === undefined" #more>
         <AppButton variant="secondary" @click="goResults">
           {{ t('train.seeResults') }}
         </AppButton>
       </template>
-      <template #end>
+      <!-- 마법사에서 [학습하기]는 마지막 스텝의 결론이다. 고르는 스텝에서 할 일은 [다음]이다. -->
+      <template v-if="endShown" #end>
         <!--
           **준비 중에는 [취소]다** (architecture.md §8.10.4, 코드 소유자 결정 11). 백본을 받는 동안
           멈출 길이 떠나기뿐이었다. 끊으면 아무것도 안 남으므로 묻지 않는다 — [멈추기]가 묻는 것은
           끝난 모델이 남기 때문이다.
         -->
-        <AppButton v-if="preparingJob" variant="secondary" @click="cancelPreparing">
-          {{ t('common.cancel') }}
-        </AppButton>
         <AppButton v-if="training.running.value" variant="secondary" @click="askStop">
           {{ t('train.stop') }}
         </AppButton>
-        <AppButton v-else :lock="trainLock" :action="startTraining">
+        <AppButton v-else-if="preparingJob" variant="secondary" @click="cancelPreparing">
+          {{ t('common.cancel') }}
+        </AppButton>
+        <!-- 마법사에서는 도는 동안에도 제자리에 남는다 — 연달아 누르던 자리에 [멈추기]가 들어서지 않는다. -->
+        <AppButton
+          v-if="!training.running.value || wizard.step !== undefined"
+          :variant="wizard.step !== undefined && trained ? 'secondary' : 'primary'"
+          :lock="startLock"
+          :busy="working"
+          :action="startTraining"
+        >
           {{ t('train.start') }}
         </AppButton>
       </template>
 
       <!-- 말할 것이 있을 때만 선다 — 늘 서면 빈 칸이 자리를 잡는다(`empty:hidden`이 안 먹는다). -->
       <template
-        v-if="preparing || training.running.value || trainBlockKey || failure || lastRun"
+        v-if="preparing || training.running.value || addedLine || blockLine || failure || lastLine"
         #below
       >
         <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -915,9 +947,13 @@ function leave(): void {
           <p v-else-if="training.running.value" class="min-w-0 font-bold" role="status">
             {{ progressText }}
           </p>
+          <!-- 추가한 모델의 목록은 다음 스텝에 있다. 카드를 누른 자리에서 몇 개인지 보여야 한다. -->
+          <p v-else-if="addedLine" class="min-w-0 font-bold text-positive" role="status">
+            {{ t('train.modelSummary', trainable) }}
+          </p>
           <!-- 이유 없이 꺼진 버튼은 학생에게 고장으로 보인다. -->
-          <p v-else-if="trainBlockKey" class="min-w-0 text-ink-soft">
-            {{ t(trainBlockKey) }}
+          <p v-else-if="blockLine" class="min-w-0 text-ink-soft">
+            {{ t(blockLine) }}
           </p>
 
           <!--
@@ -952,7 +988,7 @@ function leave(): void {
             [결과 보기]가 바로 옆에 있다.
           -->
           <div
-            v-else-if="lastRun"
+            v-else-if="lastRun && lastLine"
             class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
             role="status"
           >
@@ -990,12 +1026,13 @@ function leave(): void {
       **무엇을 셀지 이 화면이 모른다** (architecture.md §9.3.2). 여기 "타깃"과 "특성 n개"가
       박혀 있었는데 이미지에는 타깃 열이 없다 — 종류별 문맥은 등록부가 갖는다. 칸은 `StepFact`다.
     -->
-    <StepFacts>
+    <!-- 마법사에서는 학습 직전에 선다. -->
+    <StepFacts v-if="wizard.shows(RUN_STEP)">
       <component :is="kind.trainContext" v-if="kind" />
     </StepFacts>
 
     <!--
-      **세 축이 한 카드 안에 있다** (§8.12) — 서로를 좁히는 것들이라 카드로 갈라 놓으면 이어져 있다는 것이
+      **두 축이 한 카드 안에 있다** (§8.12) — 서로를 좁히는 것들이라 카드로 갈라 놓으면 이어져 있다는 것이
       안 보인다. **담은 목록은 그 아래 카드다** (#52 목업): 학습이 도는 동안 상태판이 되는 것이라
       자기 카드와 자기 격자를 갖는다 (§8.10.1, §8.17).
     -->
@@ -1019,30 +1056,44 @@ function leave(): void {
       **넓으면 고르는 카드와 담은 카드가 나란히 선다** (코드 소유자 결정, redesign-candidates/APPROVED.md
       2026-12-17). 위아래로만 쌓으면 넓은 화면의 옆자리가 빈다. 담은 카드 안의 두 열은 그대로다.
     -->
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-      <AppPanel class="min-w-0">
+    <div
+      class="grid grid-cols-1 items-start gap-5"
+      :class="wizard.step === undefined ? 'xl:grid-cols-2' : ''"
+    >
+      <AppPanel v-show="wizard.shows(MODEL_STEP)" class="min-w-0">
         <div>
-          <h3 class="text-xl leading-tight font-bold">{{ t('train.modelsTitle') }}</h3>
+          <h3 v-if="wizard.step === undefined" class="text-xl leading-tight font-bold">
+            {{ t('train.modelsTitle') }}
+          </h3>
           <p class="text-ink-soft">{{ t('train.modelsLead') }}</p>
         </div>
 
         <!-- 유형과 타깃이 안 맞는다. 둘 다 고칠 수 있으므로 어느 쪽도 되돌리지 않는다. -->
-        <p v-if="targetIssue" class="font-bold text-danger">{{ targetIssue }}</p>
+        <!-- 마법사에서는 카드 아래다 — 위에서 펴지면 누르던 카드가 밀려난다. -->
+        <p
+          v-if="targetIssue"
+          class="font-bold text-danger"
+          :class="wizard.step === undefined ? '' : 'order-1'"
+        >
+          {{ targetIssue }}
+        </p>
 
         <AppLockZone class="min-w-0 transition-opacity" :lock="workingLock">
           <ModelAxes
-            :task-types="taskTypes"
+            :tap="wizard.step !== undefined"
             :task-type="project.taskType"
             :options="options"
             :chosen="chosen"
             :preferred-runtime="settings.runtime"
-            @pick-task-type="pickTaskType"
+            @change-task-type="changeTaskType"
             @add="addModel"
+            @remove="removeModel"
           />
         </AppLockZone>
       </AppPanel>
 
       <ChosenModels
+        v-show="wizard.shows(RUN_STEP)"
         :chosen="chosen"
         :values="settings.hyperparameters"
         :locks="chosenLocks"
@@ -1097,5 +1148,8 @@ function leave(): void {
     </AppDialog>
   </div>
 
-  <AppEmpty v-else :reason="t('train.emptyReason')" :next="t('train.emptyNext')" />
+  <div v-else class="flex min-h-full flex-col gap-5">
+    <AppEmpty :reason="t('train.emptyReason')" :next="t('train.emptyNext')" />
+    <StepActionBar v-if="wizard.step !== undefined" :wizard="wizard" end-is-next />
+  </div>
 </template>

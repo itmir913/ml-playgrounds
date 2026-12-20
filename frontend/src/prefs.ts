@@ -25,6 +25,8 @@ export const VIEW_FLAGS = {
   resultsHistoryOpen: 'results-history-open',
   /** 사진 예측의 `모델 카드 표시`가 켜져 있는가 (architecture.md §8.13.4). */
   predictCardsOpen: 'predict-cards-open',
+  /** 마법사 모드가 켜져 있는가 (open-decisions.md 125, `step-wizard.ts`). */
+  wizard: 'wizard',
 } as const
 
 export type ViewFlag = keyof typeof VIEW_FLAGS

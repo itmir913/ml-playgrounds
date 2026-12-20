@@ -35,8 +35,7 @@ beforeEach(async () => {
 
 describe('표 예측 xl 배치', () => {
   it('뿌리가 xl에서만 두 칸 두 줄 격자다', () => {
-    const root =
-      /<div\s+class="(flex min-h-0 flex-1 flex-col gap-5[^"]*)"\s*>/.exec(template)?.[1] ?? ''
+    const root = /:class="wizard\.step === undefined \? '([^']*)' : ''"/.exec(template)?.[1] ?? ''
     const classes = root.split(/\s+/)
     expect(classes).toContain('xl:grid')
     expect(classes).toContain('xl:grid-cols-5')
@@ -46,9 +45,10 @@ describe('표 예측 xl 배치', () => {
   })
 
   it('선택 카드는 첫 줄 왼쪽 칸이고 붙지 않는다', () => {
-    const open = /<AppPanel class="([^"]*)">\s*<div class="grid gap-4 md:grid-cols-2">/.exec(
-      template,
-    )
+    const open =
+      /<AppPanel\s+v-if="wizard\.shows\('predict\.tabular\.inputTitle'\)"\s+class="([^"]*)"\s*>\s*<div class="grid gap-4 md:grid-cols-2">/.exec(
+        template,
+      )
     expect(open, 'choice card panel not found').not.toBeNull()
     const classes = open![1]!.split(/\s+/)
     expect(classes).toEqual(
@@ -59,7 +59,7 @@ describe('표 예측 xl 배치', () => {
 
   it('나머지 본문은 한 상자로 둘째 줄 전체 폭이다', () => {
     const lower =
-      /<div\s+class="(flex min-h-0 flex-1 flex-col gap-5 xl:[^"]*)"\s+data-kind="predict-body"\s*>/.exec(
+      /<div\s+class="(flex min-h-0 flex-col gap-5 xl:[^"]*)"\s+:class="wizard\.step === undefined \? 'flex-1' : ''"\s+data-kind="predict-body"\s*>/.exec(
         template,
       )
     expect(lower, 'lower body wrapper not found').not.toBeNull()
@@ -106,9 +106,12 @@ describe('표 예측 xl 배치', () => {
   })
 
   it('표 예측의 두 바가 모두 beside를 준다', () => {
-    const tags = [...template.matchAll(/<StepActionBar\b[^>]*>/g)].map((one) => one[0])
+    const tags = [...template.matchAll(/<StepActionBar\b[^>]*>/g)]
+      .map((one) => one[0])
+      // 모델이 없을 때의 줄은 마법사의 것이라 바닥에 선다.
+      .filter((one) => !one.includes('models.length === 0'))
     expect(tags).toHaveLength(2)
-    for (const tag of tags) expect(tag).toMatch(/\sbeside\b/)
+    for (const tag of tags) expect(tag).toMatch(/\s(?:beside|:beside="wizard\.step === undefined")/)
     expect(classesOf(tags[0]!)).toEqual([])
   })
 })

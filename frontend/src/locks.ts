@@ -557,6 +557,9 @@ const GATES = {
     readonly split: StratifySplit
   }) =>
     stratifyReasons(stratifyBlockFor(input.taskType, input.labels, input.nSamples, input.split)),
+  /** 타깃 칸. **유형을 고르기 전뿐이다** (`open-decisions.md` 126) — 타깃이 있는지부터 유형이 정하고, 유형의 카드가 바로 위에 있다. */
+  targetRole: (input: { readonly taskType: TaskType | undefined }) =>
+    input.taskType === undefined ? (['TASK_TYPE_NOT_CHOSEN'] as const) : [],
   /** 특성 칸. **타깃 역할뿐이다** (결정문 55의 둘째 줄, 결정문 65 ④ — 결측으로는 잠그지 않는다). */
   featureRole: (input: { readonly column: ColumnChoice }) =>
     featureLocked(input.column) ? (['TARGET_ROLE'] as const) : [],

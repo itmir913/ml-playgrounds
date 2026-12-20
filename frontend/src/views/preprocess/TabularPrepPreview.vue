@@ -14,6 +14,7 @@
 import { useI18n } from 'vue-i18n'
 
 import AppPanel from '@/components/AppPanel.vue'
+import { wizardTitle } from '@/step-wizard'
 import AppTable from '@/components/AppTable.vue'
 import TermPopover from '@/components/TermPopover.vue'
 import { useFormat } from '@/composables/useFormat'
@@ -91,9 +92,14 @@ function cellText(
 </script>
 
 <template>
-  <AppPanel flow>
+  <AppPanel flow second>
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.previewTitle') }}</h2>
+      <component
+        :is="wizardTitle === undefined ? 'h2' : 'h3'"
+        class="text-xl leading-tight font-bold"
+      >
+        {{ t('preprocess.previewTitle') }}
+      </component>
       <!--
         **문장이 아니라 라벨이다.** "훈련 데이터에서만 구한다"는 이 도구가 가르칠 수 있는
         것 중 값진 축인데, 문장으로 얹으면 화면이 무거워진다. 눌러서 여는 설명은 결과

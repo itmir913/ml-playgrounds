@@ -217,7 +217,7 @@ export const manifestSchema = z.looseObject({
    *
    * **기본값을 두지 않는다.** 두면 학생이 고른 분류와 아무도 안 고른 분류가 파일에서
    * 구분되지 않고, 그건 "자동으로 판정하지 않는다"를 지킨다고 해 놓고 몰래 하나를 골라
-   * 두는 것이다 (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+   * 두는 것이다 (open-decisions.md 126).
    *
    * **필수 → 선택은 읽기 호환이라 FORMAT_VERSION이 오르지 않는다.** `settings.data.dataset`을
    * 선택으로 내렸을 때와 같다. **반대 방향은 오른다** — 그 판정을 `tests/schema-structure.spec.ts`가

@@ -54,7 +54,11 @@ const props = defineProps<{
   models: ReadonlyMap<string, Uint8Array>
   /** 사진·임베딩이 필요한 패널의 재료 (`PanelInput.file`). 여기도 나르기만 한다. */
   file: ProjectFile
+  /** 마법사의 한 스텝만 세운다 (`open-decisions.md` 125). 없으면 전부다 — 점검 화면은 늘 전부다. */
+  part?: 'scores' | 'run' | undefined
 }>()
+
+const emit = defineEmits<{ openRun: [] }>()
 
 const { t, te } = useI18n()
 const format = useFormat()
@@ -116,6 +120,10 @@ const runDetailEl = ref<HTMLElement | null>(null)
 
 function pickRun(runId: string): void {
   openedRun.value = runId
+  if (props.part !== undefined) {
+    emit('openRun')
+    return
+  }
   void nextTick(() => {
     runDetailEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
@@ -186,7 +194,7 @@ function failureDetailOf(run: Run): string | null {
     </div>
 
     <!-- 바뀐 것. 첫 실험에는 직전이 없고, 아무것도 안 바꾼 재학습도 있다. -->
-    <section class="flex flex-col gap-1.5">
+    <section v-if="props.part !== 'run'" class="flex flex-col gap-1.5">
       <h3 class="font-bold text-ink-soft">{{ t('results.changeTitle') }}</h3>
       <!--
         **줄 전체가 문구인 것도 배지다** (§8.13). 그 자리에 있는 것이 값이 아니라 상태의
@@ -200,8 +208,14 @@ function failureDetailOf(run: Run): string | null {
       <ChangeList v-else :changes="changes" />
     </section>
 
-    <section v-if="succeeded.length > 0" class="flex min-w-0 flex-col gap-1.5">
-      <h3 class="font-bold text-ink-soft">{{ t('results.scoreTitle') }}</h3>
+    <section
+      v-if="succeeded.length > 0"
+      v-show="props.part !== 'run'"
+      class="flex min-w-0 flex-col gap-1.5"
+    >
+      <h3 v-if="props.part !== 'scores'" class="font-bold text-ink-soft">
+        {{ t('results.scoreTitle') }}
+      </h3>
       <!--
         **안내는 제목 바로 아래다.** 표를 지나 아래에 두면 눌러도 된다는 것을 표를
         다 읽은 뒤에야 알게 된다.
@@ -237,7 +251,15 @@ function failureDetailOf(run: Run): string | null {
             :class="run.id === openedRun ? 'bg-brand-soft font-bold' : ''"
             @click="pickRun(run.id)"
           >
-            <th class="text-left">{{ t(`algorithms.${run.algorithm}`) }}</th>
+            <!-- 줄 전체가 눌리지만 키보드는 줄에 못 선다. 마법사에서는 이름이 그 손잡이이고 클릭은 줄로 올라간다. -->
+            <th class="text-left">
+              <template v-if="props.part === undefined">{{
+                t(`algorithms.${run.algorithm}`)
+              }}</template>
+              <button v-else type="button" class="cursor-pointer text-left">
+                {{ t(`algorithms.${run.algorithm}`) }}
+              </button>
+            </th>
             <!--
               **학습한 곳은 한 줄이다.** 짧은 값이라 접히면 `ml.js ·` / `내 컴퓨터`로 갈려 한
               이름이 두 칸처럼 읽힌다. 줄을 바꾸는 것은 모델 이름 쪽이다 - 몸통의 `<th>`는 줄을
@@ -281,7 +303,7 @@ function failureDetailOf(run: Run): string | null {
       **값은 블록을 쌓는 `gap-5`와 같다.** 스크롤이 멎은 자리가 위 블록과 벌어진 만큼만
       벌어져서, 도착한 화면이 평소의 세로 리듬 그대로 보인다.
     -->
-    <div v-if="opened" ref="runDetailEl" class="scroll-below-shell">
+    <div v-if="opened && props.part !== 'scores'" ref="runDetailEl" class="scroll-below-shell">
       <RunDetail
         :run="opened"
         :experiment="props.experiment"
@@ -295,7 +317,10 @@ function failureDetailOf(run: Run): string | null {
     </div>
 
     <!-- 실패한 모델. 접어 둔다 — 학생이 먼저 볼 것은 나온 점수다. -->
-    <details v-if="failed.length > 0" class="rounded-panel border border-line bg-surface">
+    <details
+      v-if="failed.length > 0 && props.part !== 'run'"
+      class="rounded-panel border border-line bg-surface"
+    >
       <summary class="cursor-pointer px-4 py-2.5 font-bold text-ink-soft">
         {{ t('results.failedTitle', failed.length) }}
       </summary>

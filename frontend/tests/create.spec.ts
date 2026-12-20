@@ -91,7 +91,7 @@ describe('새 프로젝트', () => {
 
   it('기계학습 유형이 없는 상태로 시작한다', () => {
     // **기본값을 두면 학생이 고른 분류와 아무도 안 고른 분류가 파일에서 구분되지 않는다**
-    // (open-decisions.md "기계학습 유형은 모델을 고르는 자리에서 고른다").
+    // (open-decisions.md 126).
     expect(newProjectDocument(input, seed).manifest.taskType).toBeUndefined()
     // 그래도 스키마는 통과한다 - 선택 항목이다.
     expect(() => parseProjectDocument(newProjectDocument(input, seed))).not.toThrow()

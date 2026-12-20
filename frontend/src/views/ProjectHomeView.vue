@@ -35,6 +35,7 @@ import StepActionBar from '@/components/StepActionBar.vue'
 import StepFact from '@/components/StepFact.vue'
 import StepFacts from '@/components/StepFacts.vue'
 import StepHeader from '@/components/StepHeader.vue'
+import WizardSwitch from '@/components/WizardSwitch.vue'
 import { useFormat } from '@/composables/useFormat'
 import { dataKindFor, lockedSentenceFor, stepTextKey } from '@/data/kinds'
 import { STEP_ICONS } from '@/icons'
@@ -142,6 +143,9 @@ function lockedText(step: StepId): string {
       한 문장은 한 키다 (docs/i18n.md 규칙 3) - 조각으로 이으면 어순이 다른 언어에서 무너진다.
     -->
     <StepHeader :title="t('project.dashboard')" :purpose="t('project.homeLead')" />
+
+    <!-- 처음 온 학생이 휴대폰에서 마법사를 찾는 자리다. 상태 표시줄의 그림만으로는 못 찾는다. -->
+    <WizardSwitch home />
 
     <StepActionBar v-if="now !== null" :current="{ number: nowNumber, labelKey: now.labelKey }">
       <AppButton @click="go(now.step)">

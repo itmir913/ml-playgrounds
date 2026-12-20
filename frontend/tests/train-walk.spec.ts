@@ -2,8 +2,8 @@
 /**
  * **학생이 실제로 밟는 걸음** (2026-09-03 R25 C-1·C-3).
  *
- * 유형 카드의 잠금을 걷어내면서(`86058ad`) **못 하는 조합이 [학습하기]까지 간다.** 거절은
- * 거기서 사유와 함께 서야 한다. 그 길의 조각은 셋 다 검사가 있었다 — 단계 판정
+ * 못 하는 조합은 둘로 갈린다 — **빠진 것**(타깃·범주)은 학습 단계가 잠기고 유형을 바꾸면 풀리며, **안 맞는 것**은
+ * [학습하기]가 사유와 함께 거절한다(`open-decisions.md` 126). 그 길의 조각은 셋 다 검사가 있었다 — 단계 판정
  * (`steps.spec`) · 계획 거절(`plan.spec`) · 워커의 실패 전달(`worker.spec`) — **그런데 한
  * 줄로 잇는 검사가 없었다.** 조각마다 초록인데 길이 끊겨 있을 수 있다는 것이 이 저장소가
  * R10에서 배운 것이다.
@@ -18,7 +18,7 @@
 
 import 'fake-indexeddb/auto'
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -32,11 +32,12 @@ import { newProjectDocument } from '../src/project/create'
 import type { ProjectFile } from '../src/project/format'
 import { addImages } from '../src/project/images'
 import { DATA_TYPES, TASK_TYPES, type Settings, type TaskType } from '../src/project/schema'
+import { withTarget } from '../src/project/settings'
 import { closeStorage, saveProject } from '../src/project/storage'
 import { router } from '../src/router'
 import { NO_FACTS, STEP_IDS, stepBlockers, type ProjectFacts } from '../src/router/steps'
 import { useProjectStore } from '../src/stores/project'
-import { irisDataset, IRIS_FEATURE_COLUMNS } from './fixtures/iris'
+import { irisDataset, IRIS_FEATURE_COLUMNS, IRIS_TARGET_COLUMN } from './fixtures/iris'
 import { resetImageWorkers, stubDialogElement } from './fixtures/image-workers'
 import { resetDatabase } from './fixtures/database'
 
@@ -197,63 +198,66 @@ async function trainAndReadFailure(
   return `${wrapper.text()}${document.body.textContent ?? ''}`
 }
 
-describe('못 하는 조합이 [학습하기]에서 사유와 함께 선다', { timeout: 30_000 }, () => {
-  /**
-   * **사진: 범주가 없다.** 거절은 임베딩 **전에** 주 스레드에서 난다
-   * (`IMAGE_TOO_FEW_CATEGORIES`) — 백본 12.4MB를 안 받는다.
-   */
-  it('범주 없는 사진: 분류 → 모델 추가 → [학습하기] → 실패와 범주 문장', async () => {
-    const { wrapper, buttons, card } = await trainScreen(unlabeledPhotos(6))
-    expect(String(router.currentRoute.value.name)).toBe('train')
+/** 전처리의 유형 카드를 누른다 (`open-decisions.md` 126). */
+async function pickType(card: (label: string) => DOMWrapper<Element> | undefined, label: string) {
+  await vi.waitFor(() => expect(card(label), label).toBeDefined())
+  await card(label)!.trigger('click')
+  await settle()
+}
 
-    await card('분류')?.trigger('click')
-    await settle()
+async function askForTrain(): Promise<string> {
+  await router.push(`/project/${PROJECT_ID}/train`)
+  await settle()
+  return String(router.currentRoute.value.name)
+}
+
+describe('못 하는 조합은 학습 앞에서 서고, 유형을 바꾸면 풀린다', { timeout: 30_000 }, () => {
+  it.each([
+    ['범주 없는 사진', () => unlabeledPhotos(6)],
+    ['타깃 없는 표', tableWithoutTarget],
+  ])('%s: 분류면 학습이 잠기고, 전처리에서 군집화로 바꾸면 열린다', async (_, project) => {
+    const { wrapper, card } = await trainScreen(project())
+    expect(String(router.currentRoute.value.name)).toBe('preprocess')
+
+    await pickType(card, '분류')
     expect(useProjectStore().taskType).toBe('classification')
+    expect(await askForTrain()).toBe('preprocess')
 
-    const add = buttons().find((one) => one.text() === i18n.global.t('train.addModel'))
-    expect(add?.attributes('disabled')).toBeUndefined()
-    await add?.trigger('click')
-    await settle()
-
-    // **문장을 통째로 못 박는다.** 범주 수까지 들어간 그 문장이어야 한다.
-    expect(await trainAndReadFailure(wrapper, buttons)).toContain(
-      i18n.global.t('client.IMAGE_TOO_FEW_CATEGORIES', { categories: 0 }),
-    )
+    await pickType(card, '군집')
+    expect(useProjectStore().taskType).toBe('clustering')
+    expect(await askForTrain()).toBe('train')
     wrapper.unmount()
   })
 
-  /**
-   * **표: 타깃을 안 골랐다.** 이쪽 거절은 **워커 안**이다(`planRunOrThrow`의
-   * `TARGET_NOT_SELECTED`). 목이 진짜 로직을 태우므로 그 사유가 실제로 거기서 나온다.
-   */
-  it('타깃 없는 표: 같은 걸음에서 실패가 화면까지 온다', async () => {
-    const { wrapper, buttons, card } = await trainScreen(tableWithoutTarget())
-    expect(String(router.currentRoute.value.name)).toBe('train')
-
-    await card('분류')?.trigger('click')
-    await settle()
-
+  /** **고른 조합이 안 맞는 것은 막지 않고 학습이 사유와 함께 거절한다.** 목이 진짜 로직을 태운다. */
+  it('문자 타깃에 회귀: 모델 추가 → [학습하기] → 실패와 그 문장', async () => {
+    const base = tableWithoutTarget()
+    const { wrapper, buttons, card } = await trainScreen({
+      ...base,
+      document: withTarget(base.document, IRIS_TARGET_COLUMN, '2026-09-03T09:00:00.000Z'),
+    })
+    await pickType(card, '회귀')
+    expect(await askForTrain()).toBe('train')
+    await vi.waitFor(() =>
+      expect(buttons().find((one) => one.text() === i18n.global.t('train.addModel'))).toBeDefined(),
+    )
     const add = buttons().find((one) => one.text() === i18n.global.t('train.addModel'))
     expect(add?.attributes('disabled')).toBeUndefined()
     await add?.trigger('click')
     await settle()
-
     expect(await trainAndReadFailure(wrapper, buttons)).toContain(
-      i18n.global.t('errors.TARGET_NOT_SELECTED'),
+      i18n.global.t('errors.TARGET_NOT_NUMERIC', { target: IRIS_TARGET_COLUMN }),
     )
     wrapper.unmount()
   })
 })
 
 /**
- * **`targetChosen`은 어느 단계도 안 막는다** — `router/steps.ts`의 단정을 표 전체로 잰다.
- *
- * 그 주석이 *"그 사실을 `requires`에 든 단계가 `train` 하나이고 거기가 유형을 고르는
- * 자리이기 때문"*이라고 이유까지 적는다. **이유가 아니라 결론을 잰다** — 단계·종류·유형을
- * 전부 돌려 막는 조합이 하나도 없어야 한다.
+ * **`targetChosen`은 학습만, 타깃을 쓰는 유형에서만 막는다** — `router/steps.ts`의 표 전체로 잰다. 전처리를 막으면 유형을
+ * 바꿀 손잡이가 갇히고, 군집화를 막으면 필요 없는 일을 시킨다.
  */
-describe('targetChosen은 어느 단계도 안 막는다', () => {
-  it('6단계 × 2종류 × (3유형 + 미정)에서 그 사실 하나로 막히는 조합이 없다', () => {
+describe('targetChosen은 타깃을 쓰는 유형의 학습만 막는다', () => {
+  it('6단계 × 2종류 × (3유형 + 미정)에서 그 사실 하나로 막히는 조합은 그것뿐이다', () => {
     const allButTarget: ProjectFacts = {
       ...NO_FACTS,
       datasetReady: true,
@@ -276,6 +280,11 @@ describe('targetChosen은 어느 단계도 안 막는다', () => {
         }
       }
     }
-    expect(offenders).toEqual([])
+    expect(offenders).toEqual([
+      'train/tabular/classification: targetChosen',
+      'train/tabular/regression: targetChosen',
+      'train/image/classification: targetChosen',
+      'train/image/regression: targetChosen',
+    ])
   })
 })

@@ -7,7 +7,7 @@
  * 범주 칸들이 세로로 늘어선다 — 학생이 하는 일이 "이 사진을 어느 칸에 넣을까"라서다.
  *
  * **유형(분류·군집)을 여기서 묻지 않는다** (open-decisions.md "이미지 프로젝트의 데이터
- * 화면"). 라벨을 붙이는 자리가 여기이고, 유형은 학습 화면에서 고른다 — 업로드에서 못
+ * 화면"). 라벨을 붙이는 자리가 여기이고, 유형은 전처리에서 고른다 — 업로드에서 못
  * 박으면 군집으로 시작한 학생이 분류로 갈 때 사진을 다시 올려야 한다.
  *
  * **읽기·굽기·앉히기는 전부 이 파일 밖에 있다** — 압축 파일을 읽는 것은
@@ -67,6 +67,8 @@ import {
   testCountByCategory,
 } from '@/project/images'
 import { dataSettings } from '@/project/schema'
+import { factLabelKey } from '@/router/steps'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore, type ProjectRevision } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import ImageGrid from './ImageGrid.vue'
@@ -686,11 +688,22 @@ async function commitRemoveCategory(): Promise<void> {
   retagPending(name, IMAGE_UNLABELED)
   removingCategory.value = null
 }
+/** 마법사 (`open-decisions.md` 125). 범주를 만든 뒤 사진을 추가한다. */
+const PHOTO_STEP = factLabelKey('datasetReady', 'image')
+const wizard = useStepWizard('data')
+const part = computed(() =>
+  wizard.step === undefined ? undefined : wizard.at === PHOTO_STEP ? 'photos' : 'category',
+)
+// 판이 어디서나 사진을 받으므로, 읽은 묶음을 확인하는 자리로 데려간다.
+watch(shownBatch, (batch) => {
+  if (batch !== null) wizard.go(PHOTO_STEP)
+})
 </script>
 
 <template>
   <div
     class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="onDrop"
@@ -712,7 +725,12 @@ async function commitRemoveCategory(): Promise<void> {
 
       **아무것도 없을 때는 단추가 안 선다** (카드만 선다). 그때 동작의 유일한 출처는 화면 가운데 빈 상태다.
     -->
-    <StepActionBar step="data">
+    <StepActionBar
+      step="data"
+      :wizard="wizard"
+      :end-is-next="shownBatch !== null"
+      :end-is-tool="!shownBatch"
+    >
       <!--
         **단추는 한 사슬이다.** 읽은 묶음이 서 있으면 [취소]·[이 사진 사용]이고, 아니면 [범주 만들기]·[사진 추가]다
         — 둘이 한꺼번에 서지 않는다. main의 바깥 조건(`pending || entries || categories`)과 `shownBatch`를 한 사슬로 합쳤다.
@@ -730,8 +748,23 @@ async function commitRemoveCategory(): Promise<void> {
           </AppButton>
           <AppButton :lock="busyLock" :action="bake">{{ t('data.image.use') }}</AppButton>
         </template>
-        <template v-else-if="!shownBatch && (entries.length > 0 || categories.length > 0)">
-          <AppButton @click="naming = { mode: 'create', from: '', value: '' }">
+        <!-- 범주가 없는 동안에는 가운데의 단추가 유일한 출처다. -->
+        <AppButton
+          v-else-if="part === 'category' && categories.length > 0"
+          variant="secondary"
+          @click="naming = { mode: 'create', from: '', value: '' }"
+        >
+          {{ t('data.image.newCategory') }}
+        </AppButton>
+        <template
+          v-else-if="
+            part !== 'category' && !shownBatch && (entries.length > 0 || categories.length > 0)
+          "
+        >
+          <AppButton
+            v-if="part === undefined"
+            @click="naming = { mode: 'create', from: '', value: '' }"
+          >
             {{ t('data.image.newCategory') }}
           </AppButton>
           <!-- [사진 추가]·[폴더에서 추가] 둘이 메뉴 하나가 되었다(open-decisions.md 67 결정 1). -->
@@ -787,8 +820,35 @@ async function commitRemoveCategory(): Promise<void> {
       </StepFact>
     </StepFacts>
 
+    <!-- 마법사에서는 제목 아래의 안내가 할 일을 말하므로 누를 것 하나만 선다. -->
     <div
-      v-if="entries.length === 0 && categories.length === 0"
+      v-if="
+        part === 'category'
+          ? categories.length === 0
+          : part === 'photos' && entries.length === 0 && categories.length === 0
+      "
+      class="grid min-h-64 place-items-center rounded-card border-2 border-dashed p-5 transition-colors"
+      :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
+    >
+      <AppButton
+        v-if="part === 'category'"
+        size="lg"
+        @click="naming = { mode: 'create', from: '', value: '' }"
+      >
+        {{ t('data.image.newCategory') }}
+      </AppButton>
+      <ImageSourceMenu
+        v-else
+        size="lg"
+        variant="primary"
+        :label="t('data.image.add')"
+        :context="sources"
+        :pick="pickUnlabeled"
+        :lock="busyLock"
+      />
+    </div>
+    <div
+      v-else-if="entries.length === 0 && categories.length === 0"
       class="grid min-h-96 flex-1 place-items-center rounded-card border-2 border-dashed transition-colors"
       :class="dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface'"
     >
@@ -841,6 +901,7 @@ async function commitRemoveCategory(): Promise<void> {
           :key="category"
           :label="category"
           :entries="entriesOf(category)"
+          :part="part"
           :urls="urls"
           :selected="selected"
           :sources="sources"
@@ -859,7 +920,7 @@ async function commitRemoveCategory(): Promise<void> {
         학생에게 빈 칸이 남아 있을 이유가 없다.
       -->
       <ImageGrid
-        v-if="(counts.get(IMAGE_UNLABELED) ?? 0) > 0"
+        v-if="part !== 'category' && (counts.get(IMAGE_UNLABELED) ?? 0) > 0"
         :label="t('meta.image.unlabeled')"
         :entries="unlabeled"
         :urls="urls"
@@ -886,10 +947,13 @@ async function commitRemoveCategory(): Promise<void> {
       `fixed`로 붙이면 그 위에 겹친다.
     -->
     <div
-      v-if="selected.size > 0"
+      v-if="selected.size > 0 && part !== 'category'"
       class="sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-line-strong bg-surface px-4 py-2.5 shadow-card stick-above-thumb"
     >
-      <span class="font-bold">{{ t('data.image.selected', selected.size) }}</span>
+      <!-- 마법사에서는 수가 제 줄에 선다 — 옆에 두면 고를 때마다 수의 폭만큼 나머지가 밀린다. -->
+      <span class="font-bold" :class="part === undefined ? '' : 'basis-full'">
+        {{ t('data.image.selected', selected.size) }}
+      </span>
       <!--
         **목록 칸이 막대 폭을 넘지 않는다.** `<select>`는 가장 긴 선택지만큼 넓어지는데
         선택지가 학생의 범주 이름이라, 긴 이름 하나로 휴대폰 문서가 옆으로 부푼다. 줄은 막대

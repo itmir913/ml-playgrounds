@@ -16,6 +16,7 @@ import { useI18n } from 'vue-i18n'
 import AppEmpty from '@/components/AppEmpty.vue'
 import StepHeader from '@/components/StepHeader.vue'
 import { dataKindFor, stepTextKey } from '@/data/kinds'
+import { shownWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 
 const { t } = useI18n()
@@ -29,7 +30,10 @@ const purpose = computed(() => stepTextKey(kind.value, 'predict', 'purpose'))
 
 <template>
   <!-- `min-h-full`인 이유는 `views/data/TabularPanel.vue`에 적어 두었다. -->
-  <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
+  <div
+    class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="shownWizard === undefined ? '' : 'max-md:fill-shell'"
+  >
     <!--
       **머리도 종류를 안다.** 설명문이 종류마다 갈리므로(`KIND_SPECIFIC_STEP_TEXT`)
       등록부에 줄이 없으면 부를 문장이 없다 - 밖에 두었더니 종류를 모르는 동안

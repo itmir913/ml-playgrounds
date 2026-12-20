@@ -35,8 +35,9 @@ describe('결과 화면의 겉', () => {
     expect(facts).not.toMatch(/metrics\.|headline|accuracy|silhouette/)
   })
 
-  it('이 단계에는 할 일 카드도 동작 바도 단추 줄도 없다', () => {
-    expect(results).not.toContain('StepActionBar')
+  it('이 단계에는 할 일 카드도 동작 바도 단추 줄도 없다 — 마법사의 이전·다음만 예외다', () => {
+    expect(results.match(/<StepActionBar\b/g)).toHaveLength(1)
+    expect(results).toMatch(/<StepActionBar v-if="wizard\.step !== undefined" :wizard="wizard" \/>/)
   })
 
   it('실험 기록과 고른 실험은 각자 AppPanel이고 가름 점선과 카드 클래스를 베끼지 않는다', () => {
@@ -47,16 +48,14 @@ describe('결과 화면의 겉', () => {
   })
 
   it('접으면 상세가 전폭이 되는 두 모양은 그대로다', () => {
-    expect(results).toContain("historyOpen ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''")
-    expect(results).toContain(
-      "historyOpen ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''",
-    )
+    expect(results).toContain("beside ? 'lg:grid lg:grid-cols-3 lg:items-start' : ''")
+    expect(results).toContain("beside ? 'lg:col-span-1 lg:sticky lg:z-10 lg:stick-task-card' : ''")
     expect(results).toContain('lg:stick-fit-list')
-    expect(results).toContain("historyOpen ? 'lg:col-span-2' : ''")
+    expect(results).toContain("beside ? 'lg:col-span-2' : ''")
   })
 
   it('기록의 접이 머리글은 접힘 상태에 따라 위 여백을 맞춘다', () => {
-    expect(results).toContain(":class=\"historyOpen ? '-mt-1' : '-my-1'\"")
+    expect(results).toContain("expanded ? '-mt-1' : '-my-1',")
   })
 
   it('머리에는 맥락 슬롯이 없다 — 쓰는 화면이 없어 StepHeader가 슬롯을 지웠고 어느 화면도 #context를 안 쓴다', () => {

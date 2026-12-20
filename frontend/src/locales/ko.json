@@ -121,6 +121,30 @@
     "regression": "회귀(Regression)",
     "clustering": "군집화(Clustering)"
   },
+  "wizard": {
+    "rowsTitle": "데이터 양과 테스트 데이터 설정하기",
+    "addPhotosFirst": "[이전]을 눌러 사진을 먼저 추가하세요.",
+    "columnSearch": "열 이름 검색",
+    "columnSearchEmpty": "검색한 이름의 열이 없습니다.",
+    "filter": "표시할 결과 선택",
+    "elsewhere": "다른 학습 환경에서 추가한 모델이 있습니다. ({models})",
+    "name": "마법사 모드",
+    "taskType": {
+      "classification": "데이터가 정해진 범주 중 어느 범주에 속하는지 예측합니다.",
+      "regression": "범주가 아니라 수치를 예측합니다.",
+      "clustering": "정답 없이 비슷한 데이터를 여러 군집으로 구분합니다."
+    },
+    "hint": {
+      "categories": "구분하고 싶은 것마다 범주를 만드세요. 군집화만 할 때는 만들지 않아도 됩니다.",
+      "photos": "사진을 추가하세요. 사진을 눌러 선택하면 다른 범주로 이동할 수 있습니다.",
+      "predictPhotos": "예측할 사진을 추가하고 [예측하기]를 누르세요.",
+      "dataPreview": "데이터를 바르게 불러왔는지 확인하고 [다음]을 누르세요.",
+      "dataSummary": "열마다 자료형과 결측치 개수를 확인하세요. 열 이름을 누르면 그래프가 열립니다.",
+      "rows": "학습에 사용할 데이터 양과 테스트에 사용할 데이터를 선택하세요.",
+      "cleaning": "결측치 처리, 스케일링, 범주형 인코딩 방법을 선택하세요.",
+      "models": "모델을 누르면 추가되고, 한 번 더 누르면 제거됩니다."
+    }
+  },
   "tasks": {
     "datasetReady": "데이터 불러오기",
     "targetChosen": "타깃\u200b(Target) 선택하기",
@@ -178,13 +202,13 @@
     "preprocess": {
       "label": "전처리",
       "tabular": {
-        "purpose": "학습에 사용할 수 있도록 데이터를 정제합니다.",
+        "purpose": "기계학습 유형과 타깃, 특성을 선택하고 데이터를 정제합니다.",
         "locked": "데이터를 먼저 불러와 주세요.",
         "emptyReason": "아직 불러온 데이터가 없습니다.",
         "emptyNext": "데이터 단계에서 파일을 불러오면 여기에서 무엇을 예측할지 선택할 수 있습니다."
       },
       "image": {
-        "purpose": "추가한 사진을 학습에 어떻게 사용할지 설정합니다.",
+        "purpose": "기계학습 유형을 선택하고 사진을 학습에 어떻게 사용할지 설정합니다.",
         "locked": "사진을 먼저 추가해 주세요.",
         "emptyReason": "아직 추가한 사진이 없습니다.",
         "emptyNext": "데이터 단계에서 사진을 추가하면 여기에서 학습 준비를 마칠 수 있습니다."
@@ -192,7 +216,7 @@
     },
     "train": {
       "label": "학습",
-      "purpose": "기계학습 유형과 모델을 선택하고 학습합니다."
+      "purpose": "모델을 선택하고 학습합니다."
     },
     "results": {
       "label": "결과",
@@ -469,7 +493,7 @@
     "previewLead": "전처리 설정에 따라 데이터가 어떻게 변환되는지 훈련 데이터 다섯 행으로 보여 줍니다.",
     "previewMoreFeatures": "외 {count}개",
     "previewOriginal": "원래 값",
-    "previewPending": "학습 단계에서 기계학습 유형을 선택하면 여기에 변환된 표가 나옵니다.",
+    "previewPending": "기계학습 유형을 선택하면 여기에 변환된 표가 나옵니다.",
     "previewRowNumber": "번호",
     "previewTitle": "전처리 미리보기",
     "previewValueCode": "숫자로 바꾼 값",
@@ -542,7 +566,7 @@
       "summaryFeatures": "학습에 들어가는 특성 수",
       "summaryFitNote": "대체한 값과 스케일링 기준은 훈련 데이터에서만 구합니다.",
       "summaryMissing": "결측치 처리 방법",
-      "summaryPending": "학습 단계에서 기계학습 유형을 선택하면 정해집니다.",
+      "summaryPending": "기계학습 유형을 선택하면 정해집니다.",
       "summaryRowUnit": "{count}행",
       "summarySampled": "추출한 데이터 행 개수",
       "summaryScaling": "스케일링(Scaling) 방법",
@@ -626,7 +650,6 @@
     "modelsLead": "기계학습 유형에 따라 선택할 수 있는 모델이 달라집니다. 여러 개를 추가해 한 번에 학습하면 결과를 나란히 비교할 수 있습니다.",
     "modelsTitle": "모델 선택",
     "noModelChosen": "아직 추가한 모델이 없습니다.",
-    "noTaskTypeNext": "위에서 기계학습 유형을 선택하면 그에 맞는 모델이 나옵니다.",
     "noTaskTypeReason": "아직 기계학습 유형을 선택하지 않았습니다.",
     "noTuning": "이 모델에는 바꿀 수 있는 하이퍼파라미터가 없습니다.",
     "nothingToTrain": "아직 추가한 모델이 없어 학습할 수 없습니다.",
@@ -649,6 +672,7 @@
     "stopStay": "계속 학습",
     "stopGo": "멈추기",
     "stop": "멈추기",
+    "changeTaskType": "유형 변경",
     "taskTitle": "기계학습 유형(Task Type)",
     "tuning": "하이퍼파라미터(Hyperparameter)"
   },

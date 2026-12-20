@@ -24,6 +24,7 @@ import { SCROLL_TOP_DURATION_MS } from '@/limits'
 import AppStatusBar from '@/components/AppStatusBar.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
 import StepRail from '@/components/StepRail.vue'
+import { shownWizard } from '@/step-wizard'
 
 /**
  * 레일에서 단계를 옮기면 작업 공간을 맨 위로 되돌린다. 안 그러면 직전 단계에서
@@ -76,12 +77,14 @@ function scrollToTopFast(el: HTMLElement): void {
   requestAnimationFrame(step)
 }
 
+// 마법사의 스텝도 화면이 통째로 바뀌는 자리라 함께 본다.
 watch(
-  () => route.name,
+  [() => route.name, () => shownWizard.value?.at],
   () => {
     const el = scroller()
     if (el) scrollToTopFast(el)
   },
+  { flush: 'post' },
 )
 </script>
 

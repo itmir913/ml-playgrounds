@@ -31,6 +31,7 @@ import type { ChosenModel } from '@/ml/selection'
 import { elapsedOf, type Elapsed, type Estimate } from '@/ml/estimate'
 import type { ModelStatus } from '@/ml/training-status'
 import type { Settings } from '@/project/schema'
+import { wizardTitle } from '@/step-wizard'
 
 const props = defineProps<{
   chosen: readonly ChosenModel[]
@@ -292,7 +293,9 @@ function onParam(row: ChosenModel, spec: HyperparameterSpec, event: Event): void
   -->
   <AppPanel class="min-w-0">
     <div class="flex flex-wrap items-center justify-between gap-3 card-head">
-      <h3 class="text-xl leading-tight font-bold">{{ t('train.chosenTitle') }}</h3>
+      <h3 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+        {{ t('train.chosenTitle') }}
+      </h3>
       <span v-if="props.chosen.length > 0" class="-my-1 text-ink-soft">{{
         t('train.modelSummary', props.chosen.length)
       }}</span>

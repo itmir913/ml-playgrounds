@@ -15,7 +15,7 @@
  * 이 컴포넌트가 알기 시작하면 다른 축에 다시 쓸 수 없다.
  */
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { LOCKED_FACE } from '@/components/locked-face'
 import { splitLabel } from '@/i18n'
@@ -36,6 +36,8 @@ defineOptions({ inheritAttrs: false })
 export type Choice = {
   readonly id: string
   readonly label: string
+  /** 이름 아래 한 줄. 이름만으로는 고를 근거가 없는 축에만 온다. */
+  readonly note?: string
 } & (
   | { readonly lock?: undefined; readonly reason?: undefined }
   | {
@@ -61,6 +63,8 @@ const props = defineProps<{
   items: readonly Choice[]
   /** 지금 골라진 칸. 아무것도 안 골랐으면 undefined다 — 기본값을 지어내지 않는다. */
   selected?: string | undefined
+  /** 여러 개가 함께 눌려 있는 축이면 그 칸들. 있으면 `selected` 대신 본다(마법사의 모델 카드). */
+  pressed?: readonly string[] | undefined
   /**
    * 칸을 **한 줄에 다** 세우는가. **기본은 받은 폭에 따라 두 열·세 열로 접힌다** (아래 격자).
    *
@@ -79,6 +83,11 @@ const props = defineProps<{
    * `app-choices.spec.ts`의 "축 이름을 화면에서만 숨기면"이 문다.
    */
   hideLabel?: boolean
+  /**
+   * 사유가 사실이 아니게 되어도 **그 줄의 자리는 남기는가.** 아래에 있는 다른 축을 눌러 사유가 사라지면, 그 축이 누르는
+   * 중에 위로 올라온다(마법사의 모델 카드와 학습 환경).
+   */
+  steady?: boolean
 }>()
 
 defineSlots<{
@@ -103,6 +112,12 @@ const reason = computed(() => {
   return item && isLocked(item.lock) ? item.reason : undefined
 })
 
+/** 남겨 둔 자리의 글. 안 보이고 안 읽힌다. */
+const held = ref('')
+watch(reason, (now) => {
+  if (now !== undefined) held.value = now
+})
+
 function press(item: Choice): void {
   if (isLocked(item.lock)) {
     opened.value = item.id
@@ -125,9 +140,15 @@ const STATES = {
   off: `cursor-not-allowed ${LOCKED_FACE}`,
 } as const
 
+function isOn(item: Choice): boolean {
+  return props.pressed?.includes(item.id) ?? props.selected === item.id
+}
+/** 칸마다 설명이 딸린 축은 문장이라 좁으면 한 줄에 하나다. 몇 칸에만 붙은 표시는 배치를 안 바꾼다. */
+const noted = computed(() => props.items.every((item) => item.note !== undefined))
+
 function stateOf(item: Choice): string {
   if (isLocked(item.lock)) return STATES.off
-  return props.selected === item.id ? STATES.selected : STATES.idle
+  return isOn(item) ? STATES.selected : STATES.idle
 }
 
 /**
@@ -178,7 +199,11 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
     <div
       class="grid auto-rows-fr gap-2"
       :class="[
-        props.row ? 'grid-flow-col auto-cols-fr' : 'grid-cols-2 @md:grid-cols-3',
+        props.row
+          ? 'grid-flow-col auto-cols-fr'
+          : noted
+            ? 'grid-cols-1 @2xl:grid-cols-3'
+            : 'grid-cols-2 @md:grid-cols-3',
         props.hideLabel && !props.hint ? '' : 'mt-1.5',
       ]"
       role="group"
@@ -190,7 +215,7 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
         type="button"
         class="min-w-0 rounded-control border px-3 py-2 text-center font-bold break-keep transition-colors"
         :class="[stateOf(cell.item), props.row ? 'whitespace-nowrap' : '']"
-        :aria-pressed="props.selected === cell.item.id"
+        :aria-pressed="isOn(cell.item)"
         :aria-disabled="isLocked(cell.item.lock)"
         @click="press(cell.item)"
       >
@@ -220,11 +245,14 @@ const cells = computed(() => props.items.map((item) => ({ item, parts: splitLabe
             />{{ part.head }}<span v-if="part.term" class="inline-block">{{ part.term }}</span
             >{{ part.tail }}</span
           >{{ part.gap }}</template
-        >
+        ><span v-if="cell.item.note" class="mt-1 block font-normal">{{ cell.item.note }}</span>
       </button>
     </div>
 
     <!-- 이유 없이 회색이면 학생은 고장으로 본다. 누른 칸의 사유가 여기 뜬다. -->
     <p v-if="reason" role="status" class="mt-1.5 text-caution">{{ reason }}</p>
+    <p v-else-if="props.steady && opened !== null" aria-hidden="true" class="invisible mt-1.5">
+      {{ held }}
+    </p>
   </div>
 </template>

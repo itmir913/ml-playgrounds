@@ -186,9 +186,19 @@ describe('유형을 바꿔도 모델 선택이 남는다', { timeout: 30_000 }, 
   }
 
   async function pickTaskType(wrapper: VueWrapper, label: string): Promise<void> {
-    const card = wrapper.findAll('button').find((one) => one.text().startsWith(label))
-    expect(card, label).toBeDefined()
-    await card!.trigger('click')
+    // 유형의 카드는 전처리에 있다 (`open-decisions.md` 126). [유형 변경]으로 갔다가 돌아온다.
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text() === t('train.changeTaskType'))!
+      .trigger('click')
+    const card = () => wrapper.findAll('button').find((one) => one.text().startsWith(label))
+    await vi.waitFor(() => expect(card(), label).toBeDefined())
+    expect(String(router.currentRoute.value.name)).toBe('preprocess')
+    await card()!.trigger('click')
+    await settle()
+    const { projectId } = router.currentRoute.value.params
+    await router.push({ name: 'train', params: { projectId: String(projectId) } })
+    await vi.waitFor(() => expect(wrapper.findAll('li').length).toBeGreaterThan(0))
     await settle()
   }
 
@@ -291,31 +301,48 @@ describe('유형을 바꿔도 모델 선택이 남는다', { timeout: 30_000 }, 
     wrapper.unmount()
   })
 
+  it('유형 없이 불리면 시작하지 않고 실패를 알린다 — 라우터 뒤의 겹 방어다', async () => {
+    const wrapper = await trainScreen(await irisProject(['decision_tree']))
+    const view = wrapper.findComponent(TrainView).vm as unknown as {
+      startTraining: () => Promise<void>
+    }
+    const project = useProjectStore()
+    const manifest = { ...project.file!.document.manifest }
+    delete manifest.taskType
+    project.update((live) => ({ ...live, document: { ...live.document, manifest } }))
+    const before = spawned.count
+    void view.startTraining()
+    await settle()
+    const alerts = useToastStore().items.filter((one) => one.tone === 'danger')
+    expect(alerts.map((one) => one.key)).toEqual(['train.noTaskTypeReason'])
+    expect(wrapper.findComponent(StepActionBar).text()).toContain(t('train.failedHere'))
+    expect(spawned.count).toBe(before)
+    wrapper.unmount()
+  })
+
   /**
-   * **유형 없이 모델이 담긴 파일에서 [학습하기]는 켜져 있고, 누르면 실패를 알린다**
-   * (`open-decisions.md` 60, architecture.md §10.6). 스키마에 유형·모델 교차 제약이 없어 이런
-   * 파일이 열린다. 잠그지 않되 **조용히 아무 일도 안 하면 안 된다** — 알림이 뜨고, 동작 바에
-   * 실패가 남고, 학습은 시작하지 않는다.
+   * **유형 없이 모델이 담긴 파일은 전처리에 앉는다** (`open-decisions.md` 126). 스키마에 유형·모델 교차 제약이 없어 이런
+   * 파일이 열린다. 유형을 고르면 담긴 모델이 그대로 남은 채 학습이 열린다.
    */
-  it('유형이 빠진 파일에서 [학습하기]가 켜져 있고, 누르면 알림이 뜨고 워커는 안 뜬다', async () => {
+  it('유형이 빠진 파일은 전처리에 앉고, 유형을 고르면 담긴 모델 그대로 학습이 열린다', async () => {
     const file = await irisProject(['decision_tree'])
     const manifest = { ...file.document.manifest }
     delete manifest.taskType
-    const wrapper = await trainScreen({ ...file, document: { ...file.document, manifest } })
-    expect(useProjectStore().taskType).toBeUndefined()
-
-    const start = wrapper.findAll('button').find((one) => one.text() === t('train.start'))
-    expect(start?.attributes('disabled')).toBeUndefined()
-    const before = spawned.count
-    await start!.trigger('click')
+    await saveProject({ ...file, document: { ...file.document, manifest } })
+    const wrapper = mount(Host, { global: { plugins: [i18n, router] } })
+    await router.push('/')
+    await router.isReady()
+    await router.push(`/project/${file.document.manifest.projectId}/train`)
     await settle()
-
-    const alerts = useToastStore().items.filter((one) => one.tone === 'danger')
-    expect(alerts.map((one) => one.key)).toContain('train.noTaskTypeReason')
-    // 알림은 사라져도 실패는 동작 바에 남는다(학습의 다른 실패와 같은 자리).
-    expect(wrapper.findComponent(StepActionBar).text()).toContain(t('train.failedHere'))
-    expect(spawned.count).toBe(before)
-    expect(useProjectStore().file?.document.runs.experiments).toHaveLength(0)
+    expect(String(router.currentRoute.value.name)).toBe('preprocess')
+    const card = () => wrapper.findAll('button').find((one) => one.text().startsWith('분류'))
+    await vi.waitFor(() => expect(card()).toBeDefined())
+    await card()!.trigger('click')
+    await settle()
+    await router.push(`/project/${file.document.manifest.projectId}/train`)
+    await settle()
+    expect(String(router.currentRoute.value.name)).toBe('train')
+    expect(useProjectStore().file?.document.settings.selectedAlgorithms).toHaveLength(1)
     wrapper.unmount()
   })
 

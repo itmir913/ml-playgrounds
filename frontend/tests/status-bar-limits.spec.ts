@@ -13,6 +13,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import AppStatusBar from '../src/components/AppStatusBar.vue'
 import { i18n, setLocale, SUPPORTED_LOCALES } from '../src/i18n'
@@ -29,6 +30,7 @@ import { emptyProjectFile } from './fixtures/project'
  */
 /** 마운트한 것들. **끝나면 걷어낸다** — 안 그러면 `document` 리스너가 호출마다 쌓인다. */
 const mounted: { unmount: () => void }[] = []
+const router = createRouter({ history: createMemoryHistory(), routes: [] })
 
 afterEach(() => {
   // **`document.body`를 비우는 것으로는 부족하다** (2026-09-01 감사 C-3). 인스턴스와
@@ -41,7 +43,7 @@ afterEach(() => {
 async function panelText(off: boolean): Promise<string> {
   applyLimitsOff(off)
   document.body.innerHTML = ''
-  const view = mount(AppStatusBar, { global: { plugins: [i18n] }, attachTo: document.body })
+  const view = mount(AppStatusBar, { global: { plugins: [i18n, router] }, attachTo: document.body })
   mounted.push(view)
   /**
    * **이름으로 찾되 두 이름을 다 받는다** (2026-09-01 감사 B-4). 해제 상태의 접근 가능한
@@ -167,7 +169,10 @@ describe('상한 칩의 이름이 상태를 말한다', () => {
   async function triggerLabel(off: boolean): Promise<string> {
     applyLimitsOff(off)
     document.body.innerHTML = ''
-    const view = mount(AppStatusBar, { global: { plugins: [i18n] }, attachTo: document.body })
+    const view = mount(AppStatusBar, {
+      global: { plugins: [i18n, router] },
+      attachTo: document.body,
+    })
     mounted.push(view)
     const names = [i18n.global.t('shell.limits'), i18n.global.t('shell.limitsOpenName')]
     const trigger = view

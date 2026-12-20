@@ -45,14 +45,15 @@ beforeEach(async () => {
 })
 
 describe('R24 B-8: "all done" means all of them', () => {
-  it('one of two done: the list stands and nothing says it is finished', () => {
+  it('two of three done: the list stands and nothing says it is finished', () => {
     const wrapper = mountChecklist(tabularWith({ features: [] }))
 
     // 이름에는 대시보드 잠김 칸을 위한 폭 없는 공백이 있다(`locales.spec.ts` "잠김 이유는 끊을 자리…").
     const shown = wrapper.text().replaceAll('\u200b', '')
+    expect(shown).toContain('기계학습 유형 선택하기')
     expect(shown).toContain('타깃(Target) 선택하기')
     expect(shown).toContain('특성(Feature) 선택하기')
-    // 끝난 것 하나에 체크가 있고, 안 끝난 것 하나에 빈 칸이 있다.
+    // 끝난 것 둘에 체크가 있고, 안 끝난 것 하나에 빈 칸이 있다.
     expect(wrapper.text()).toContain('☑')
     expect(wrapper.text()).toContain('☐')
     expect(wrapper.text()).not.toContain(ALL_DONE)
@@ -60,11 +61,26 @@ describe('R24 B-8: "all done" means all of them', () => {
     const card = wrapper.find('[data-kind="task-card"]')
     expect(card.text().replaceAll('\u200b', '')).toContain('특성(Feature) 선택하기')
     expect(card.text()).not.toContain('타깃')
-    expect(card.find('[aria-hidden="true"]').text()).toBe('2')
+    expect(card.find('[aria-hidden="true"]').text()).toBe('3')
     expect(card.classes()).not.toContain('border-positive')
   })
 
-  it('both done: it says so', () => {
+  /** 목록이 유형의 카드 위에 있어, 한 줄이 빠지면 좁은 화면에서 누른 카드가 올라간다 (`open-decisions.md` 126). */
+  it('clustering keeps the place of the dropped target, but not its words', () => {
+    const base = tabularWith({ features: ['꽃받침'] })
+    const { document } = base
+    const wrapper = mountChecklist({
+      ...base,
+      document: { ...document, manifest: { ...document.manifest, taskType: 'clustering' } },
+    })
+    const [held, ...rest] = wrapper.findAll('li[aria-hidden="true"]')
+    expect(rest).toHaveLength(0)
+    expect(wrapper.find('ul').classes()).toContain('max-md:flex-col')
+    expect(held!.classes()).toEqual(expect.arrayContaining(['invisible', 'md:hidden']))
+    expect(wrapper.findAll('li:not([aria-hidden])')).toHaveLength(2)
+  })
+
+  it('all done: it says so', () => {
     const wrapper = mountChecklist(tabularWith({ features: ['꽃받침'] }))
 
     expect(wrapper.text()).not.toContain('☐')
@@ -73,6 +89,6 @@ describe('R24 B-8: "all done" means all of them', () => {
     expect(card.find('[aria-hidden="true"]').text()).toBe('✓')
     expect(card.classes()).toContain('border-positive')
     // 끝난 일은 목록에 남는다 - 무엇을 마쳤는지가 보인다.
-    expect(wrapper.findAll('li')).toHaveLength(2)
+    expect(wrapper.findAll('li')).toHaveLength(3)
   })
 })

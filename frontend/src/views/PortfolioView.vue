@@ -53,6 +53,7 @@ import {
 } from '@/project/portfolio'
 import type { Portfolio } from '@/project/schema'
 import { growToFit, nearestScrollport, stickyCover } from '@/screen'
+import { useStepWizard } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
 import OrphanAnswers from './portfolio/OrphanAnswers.vue'
@@ -427,18 +428,27 @@ function remove(): void {
   const next = withSectionRemoved(portfolio.value, id)
   apply(next, undefined, releasedBytes(next))
 }
+
+/** 마법사 (`open-decisions.md` 125). 글을 쓰는 자리라 나누지 않는다. */
+const wizard = useStepWizard('portfolio')
 </script>
 
 <template>
-  <div class="flex min-h-full flex-col gap-5 p-4 sm:p-5">
+  <div
+    class="flex min-h-full flex-col gap-5 p-4 sm:p-5"
+    :class="wizard.step === undefined ? '' : 'max-md:fill-shell'"
+  >
     <StepHeader :title="t('steps.portfolio.label')" :purpose="t('steps.portfolio.purpose')" />
+
+    <!-- 마법사 모드에서는 순서의 끝이다. 시작하기 전에도 되돌아갈 [이전]이 있어야 한다. -->
+    <StepActionBar v-if="!started && wizard.step !== undefined" :wizard="wizard" end-is-next />
 
     <template v-if="started">
       <!--
         **바가 비어 있으면 안 된다** (architecture.md §8.18). 왼쪽은 누를 것(가져오기,
         문항 추가), 오른쪽은 지금 무슨 일이 있는지(담긴 양)와 결론이다.
       -->
-      <StepActionBar>
+      <StepActionBar :wizard="wizard" end-is-next>
         <!--
           **좁은 화면에서는 글자를 접고 그림만 남긴다** (§8.18). 바가 두 줄이 되면 그만큼
           아래 글 칸이 줄어든다 - 읽을 이름은 `label`이 갖는다.
@@ -467,7 +477,12 @@ function remove(): void {
           세로가 곧 아래 글 칸의 높이다.
         -->
         <template #end>
-          <SizeMeter class="max-md:hidden" :used="usedBytes" :limit="maxPortfolioBytes()" />
+          <!-- 마법사의 바닥 줄은 [이전]과 거드는 단추까지 한 줄이다. `xl` 미만에서 이것까지 서면 영어의 결론 단추가 잘린다. -->
+          <SizeMeter
+            :class="wizard.step === undefined ? 'max-md:hidden' : 'max-xl:hidden'"
+            :used="usedBytes"
+            :limit="maxPortfolioBytes()"
+          />
 
           <!-- 결론은 이 화면에서도 primary다 (§8.13.1) - 왼쪽의 거드는 단추들과 무게가 다르다. -->
           <AppButton @click="preview = !preview">

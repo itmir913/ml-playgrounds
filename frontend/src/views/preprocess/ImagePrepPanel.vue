@@ -50,8 +50,12 @@ import {
   trainedCategories,
 } from '@/project/images'
 import { withSplit } from '@/project/settings'
+import { wizardTitle } from '@/step-wizard'
 import { useProjectStore } from '@/stores/project'
 import { useToastStore } from '@/stores/toasts'
+
+/** 마법사의 지금 스텝. 이 판이 서는 스텝은 하나라 안 가른다 — 화면이 모든 판에 같은 것을 준다. */
+defineProps<{ step?: string | undefined }>()
 
 const { t } = useI18n()
 
@@ -572,7 +576,9 @@ function onStratify(event: Event): void {
       항목이 되고, 그건 학생에게 아무것도 안 알려 준다.
     -->
     <AppPanel flow>
-      <h2 class="text-xl leading-tight font-bold">{{ t('preprocess.testDataTitle') }}</h2>
+      <h2 v-if="wizardTitle === undefined" class="text-xl leading-tight font-bold">
+        {{ t('preprocess.testDataTitle') }}
+      </h2>
       <!--
         **머리말이 상태를 따라간다.** 군집화는 나누지 않으므로(architecture.md §3.6)
         "점수는 이 데이터로 매깁니다"가 그 자리에서 거짓이 된다.
@@ -598,8 +604,12 @@ function onStratify(event: Event): void {
         **군집화면 이 갈래 자체가 없다** — 나누지 않으므로 어느 쪽도 뜻이 없고, 그
         사실은 위 머리말이 말한다.
       -->
-      <div v-if="scored" class="mt-3 flex flex-col gap-4">
-        <div>
+      <div
+        v-if="scored"
+        class="mt-3 flex flex-col gap-4"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
+      >
+        <div :class="wizardTitle === undefined ? '' : 'contents'">
           <label class="flex cursor-pointer items-start gap-2">
             <input
               :ref="testChoiceRadios.register('holdout')"
@@ -615,7 +625,11 @@ function onStratify(event: Event): void {
             </span>
           </label>
 
-          <div v-if="splitsByRatio" class="mt-3 ml-6 flex flex-col gap-4">
+          <div
+            v-if="splitsByRatio"
+            class="mt-3 flex flex-col gap-4"
+            :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+          >
             <slot name="split-ratio" />
 
             <div>
@@ -635,7 +649,7 @@ function onStratify(event: Event): void {
           </div>
         </div>
 
-        <div>
+        <div :class="wizardTitle === undefined ? '' : 'contents'">
           <label class="flex cursor-pointer items-start gap-2">
             <input
               :ref="testChoiceRadios.register('provided')"
@@ -651,7 +665,11 @@ function onStratify(event: Event): void {
             </span>
           </label>
 
-          <div v-if="testChoice === 'provided'" class="mt-3 ml-6">
+          <div
+            v-if="testChoice === 'provided'"
+            class="mt-3"
+            :class="wizardTitle === undefined ? 'ml-6' : 'order-1 lg:col-span-2'"
+          >
             <template v-if="testPhotos > 0">
               <p class="text-ink-soft">
                 {{ t('preprocess.testImagesUsing', { count: testPhotos }) }}
@@ -740,7 +758,10 @@ function onStratify(event: Event): void {
         </AppButton>
       </div>
 
-      <div class="mt-4">
+      <div
+        class="mt-4"
+        :class="wizardTitle === undefined ? '' : 'lg:grid lg:grid-cols-2 lg:gap-x-4'"
+      >
         <slot />
       </div>
     </AppPanel>

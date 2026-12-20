@@ -43,6 +43,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
 import AppPopover from '@/components/AppPopover.vue'
+import WizardSwitch from '@/components/WizardSwitch.vue'
 import { exportStateOf } from '@/project/export-state'
 import { needsSizeWarning } from '@/project/file-size'
 import { PROJECT_FILE_WARN_BYTES } from '@/limits'
@@ -350,6 +351,8 @@ const limitsLabel = computed(() =>
         {{ limitsOff ? t('shell.limitsRestore') : t('shell.limitsRelease') }}
       </AppButton>
     </AppPopover>
+
+    <WizardSwitch v-if="project.projectId !== null" bar />
 
     <!--
       배색 스위치. **글자 없이 아이콘 하나다** - 상태 표시줄은 좁고, 여기서 폭을 먹으면

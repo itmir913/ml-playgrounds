@@ -20,7 +20,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppPanel from '@/components/AppPanel.vue'
 import { errorMessageKey } from '@/errors'
-import { effectiveOverrideCount, overrideSummaryColumns } from '@/ml/column-override'
+import { overrideCountOf } from '@/ml/column-override'
 import type { RunPlan } from '@/ml/plan'
 import { usesTarget } from '@/ml/selection'
 import { readDataset } from '@/project/dataset'
@@ -52,15 +52,9 @@ const plan = computed(() => props.plan)
  * (`effectiveOverrideCount`) — 저장된 키를 세면 무시되는 덮어쓰기까지 들어간다. 셀 열은
  * `overrideSummaryColumns`가 정한다. 계획이 막혀도 줄은 남는다.
  */
-const overrideCount = computed(() => {
-  const current = data.value
-  if (!current) return 0
-  const preprocessor = plan.value?.ok === true ? plan.value.preprocessor : null
-  return effectiveOverrideCount(
-    current.preprocessing,
-    overrideSummaryColumns(preprocessor, current.features),
-  )
-})
+const overrideCount = computed(() =>
+  overrideCountOf(data.value, plan.value?.ok === true ? plan.value.preprocessor : null),
+)
 
 /**
  * 타깃 줄을 그리는가. **판정은 `usesTarget` 하나다** — 열 표가 타깃 칸을 그리는

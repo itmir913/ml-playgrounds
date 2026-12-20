@@ -27,12 +27,12 @@ function vueFiles(dir: string): string[] {
 describe('동작 바의 상태 줄', () => {
   const bar = source('components/StepActionBar.vue')
 
-  it('넓은 폭의 카드·줄과 좁은 폭의 엄지 바 모두 below-trim으로 끝 여백을 맞춘다', () => {
+  it('넓은 폭의 카드·줄, 좁은 폭의 엄지 바, 마법사의 바닥 줄 모두 below-trim으로 끝 여백을 맞춘다', () => {
     const rows = bar
       .split(/(?=data-bar-below)/)
       .slice(1)
       .map((part) => part.slice(0, 80))
-    expect(rows.length, 'three below rows').toBe(3)
+    expect(rows.length, 'below rows: two in the wizard bar, three without it').toBe(5)
     expect(rows.filter((row) => !row.includes('below-trim'))).toEqual([])
   })
 
@@ -46,7 +46,7 @@ describe('동작 바의 상태 줄', () => {
 
   it('학습 화면은 말할 것이 있을 때만 #below를 세운다', () => {
     expect(source('views/TrainView.vue')).toMatch(
-      /<template\s+v-if="preparing \|\| training\.running\.value \|\| trainBlockKey \|\| failure \|\| lastRun"\s+#below\s*>/,
+      /<template\s+v-if="preparing \|\| training\.running\.value \|\| addedLine \|\| blockLine \|\| failure \|\| lastLine"\s+#below\s*>/,
     )
   })
 })

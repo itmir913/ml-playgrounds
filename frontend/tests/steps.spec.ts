@@ -27,8 +27,9 @@ import {
   STEP_IDS,
   type FactKey,
   type ProjectFacts,
+  wizardTask,
 } from '../src/router/steps'
-import { TASK_TYPES, type Portfolio } from '../src/project/schema'
+import { DATA_TYPES, TASK_TYPES, type Portfolio } from '../src/project/schema'
 import { PREFERRED_CANONICAL_FORMAT } from '../src/data/image/formats'
 import { imageEntryPath } from '../src/data/image/canonical'
 import { factsOf } from '../src/project/facts'
@@ -137,54 +138,53 @@ describe('잠금 해제', () => {
     expect(isStepUnlocked('preprocess', facts({ datasetReady: true }))).toBe(true)
   })
 
-  it('학습은 타깃과 특성이 정해지면 열린다', () => {
+  it('학습은 유형과 타깃과 특성이 정해지면 열린다', () => {
     // 모델을 고르는 것은 학습 화면 안의 할 일이다. 그것까지 요구하면 학생이 들어갈 수 없다.
-    const ready = facts({ datasetReady: true, targetChosen: true, featuresChosen: true })
+    const ready = facts({
+      datasetReady: true,
+      taskTypeChosen: true,
+      targetChosen: true,
+      featuresChosen: true,
+    })
+    expect(isStepUnlocked('train', { ...ready, taskTypeChosen: false })).toBe(false)
     expect(isStepUnlocked('train', ready)).toBe(true)
     expect(ready.algorithmsChosen).toBe(false)
   })
 
   /**
-   * **유형을 고르는 화면은 그 선택으로 안 잠긴다** (architecture.md §10.5,
-   * 2026-09-02 교실 보고). 전에는 분류에서 `false`였고, 그래서 분류를 누른 학생이
-   * **유형을 바꿀 손잡이가 있는 화면에서 쫓겨났다.**
-   *
-   * 잠금이 사라진 것이 아니라 **카드로 옮겼다** — 못 하는 유형은 `ModelAxes`의 축에서
-   * 이유와 함께 꺼진다(§9.4).
+   * **유형을 고르는 화면은 그 선택으로 안 잠긴다** (architecture.md §10.5, 2026-09-02 교실 보고). 유형을 학습에서 고르던
+   * 때는 분류를 누른 학생이 유형을 바꿀 손잡이가 있는 화면에서 쫓겨났다. 유형의 자리를 옮기거나 그 단계의 조건을 더하는
+   * 사람은 여기서 걸린다.
    */
-  it('학습 화면은 어떤 유형을 골랐든 그 선택으로 안 잠긴다', () => {
-    const ready = facts({ datasetReady: true, featuresChosen: true })
+  it('유형을 고르는 단계의 잠금은 유형과 무관하다', () => {
+    for (const dataType of DATA_TYPES) {
+      const home = STEP_IDS.find((step) =>
+        stepTasks(step, NO_FACTS, undefined, dataType).some(
+          (task) => task.key === 'taskTypeChosen',
+        ),
+      )
+      expect(home, dataType).toBe('preprocess')
+      for (const state of everyCombination()) {
+        const free = stepBlockers(home!, state, undefined, dataType)
+        expect(free.includes('taskTypeChosen')).toBe(false)
+        for (const taskType of TASK_TYPES)
+          expect(stepBlockers(home!, state, taskType, dataType)).toEqual(free)
+      }
+    }
+  })
+
+  /** 타깃이 없는 분류는 학습에 못 들어간다. 유형은 전처리에서 바꾸므로 갇히지 않는다 (`open-decisions.md` 126). */
+  it('학습은 고른 유형이 요구하는 것을 본다 - 군집화만 타깃 없이 열린다', () => {
+    const ready = facts({ datasetReady: true, taskTypeChosen: true, featuresChosen: true })
     expect(isStepUnlocked('train', ready, 'clustering')).toBe(true)
-    expect(isStepUnlocked('train', ready, 'classification')).toBe(true)
+    expect(stepBlockers('train', ready, 'classification')).toEqual(['targetChosen'])
+    expect(stepBlockers('train', ready, 'regression')).toEqual(['targetChosen'])
   })
 
-  /**
-   * **한때 순환이었다** (2026-08-15). 유형은 학습 화면에서 고르는데 그 화면이 유형별
-   * 사실을 요구했다 - 타깃을 면제받는 군집화는 영원히 고를 수 없었다. 잠금이 묻는 것은
-   * "지금 유형에서 필요한가"가 아니라 **"어떤 유형으로도 못 하는가"**다.
-   */
-  it('유형을 고르기 전에는 한 유형이라도 면제하는 사실이 안 막는다', () => {
+  /** 면제받는 유형이 있는 사실로 막으면, 그 유형을 고르려는 학생에게 안 해도 될 일을 시킨다. */
+  it('유형을 고르기 전에 학습을 막는 것은 유형이고, 타깃은 막지 않는다', () => {
     const ready = facts({ datasetReady: true, featuresChosen: true })
-    expect(isStepUnlocked('train', ready)).toBe(true)
-  })
-
-  /**
-   * **고른 뒤에도 안 막힌다** (§10.5). 여기가 갇힘이 나던 자리다 — `manifest.taskType`이
-   * 파일에 남으므로 분류를 한 번 누르면 다시 열 수 없었다.
-   *
-   * **다른 단계는 그대로 유형을 본다.** 완화는 그 축을 **고르는 단계**에만 걸린다.
-   */
-  it('유형을 고른 뒤에도 학습 화면은 열려 있다', () => {
-    const ready = facts({ datasetReady: true, featuresChosen: true })
-    expect(isStepUnlocked('train', ready, 'classification')).toBe(true)
-    expect(isStepUnlocked('train', ready, 'regression')).toBe(true)
-  })
-
-  it('완화는 유형을 고르는 단계에만 걸린다 - 전처리는 그대로 유형을 본다', () => {
-    const ready = facts({ datasetReady: true })
-    expect(stepBlockers('preprocess', ready, 'classification')).toEqual([])
-    // 전처리의 잠금 조건은 데이터뿐이라 유형과 무관하다. 완화가 새 문을 열지 않았다.
-    expect(stepBlockers('preprocess', facts({}), 'clustering')).toEqual(['datasetReady'])
+    expect(stepBlockers('train', ready)).toEqual(['taskTypeChosen'])
   })
 
   /** 어느 유형도 면제하지 않는 사실은 유형이 없어도 그대로 막는다. */
@@ -257,7 +257,7 @@ describe('체크리스트', () => {
     )
     expect(keys).not.toContain('featuresChosen')
 
-    const ready = facts({ datasetReady: true, targetChosen: true })
+    const ready = facts({ datasetReady: true, taskTypeChosen: true, targetChosen: true })
     expect(isStepUnlocked('train', ready, 'classification', 'image')).toBe(true)
     // 표에서는 여전히 필요하다. 축을 더한 것이지 규칙을 무르게 한 것이 아니다.
     expect(isStepUnlocked('train', ready, 'classification', 'tabular')).toBe(false)
@@ -336,18 +336,22 @@ describe('지금 할 일', () => {
     const uploaded = facts({ datasetReady: true })
     expect(currentTask(uploaded, TASK)).toEqual({
       step: 'preprocess',
-      key: 'targetChosen',
-      labelKey: 'tasks.targetChosen',
+      key: 'taskTypeChosen',
+      labelKey: 'tasks.taskTypeChosen',
     })
   })
 
-  it('전처리를 마치면 학습의 첫 일은 유형 고르기다', () => {
-    // 모델 목록이 유형에서 나오므로 유형이 먼저다 (TrainView).
-    const ready = facts({ datasetReady: true, targetChosen: true, featuresChosen: true })
+  it('전처리를 마치면 학습의 첫 일은 모델 고르기다', () => {
+    const ready = facts({
+      datasetReady: true,
+      taskTypeChosen: true,
+      targetChosen: true,
+      featuresChosen: true,
+    })
     expect(currentTask(ready, TASK)).toEqual({
       step: 'train',
-      key: 'taskTypeChosen',
-      labelKey: 'tasks.taskTypeChosen',
+      key: 'algorithmsChosen',
+      labelKey: 'tasks.algorithmsChosen',
     })
   })
 
@@ -430,6 +434,34 @@ describe('지금 할 일', () => {
   })
 })
 
+describe('마법사의 바닥 줄이 말할 할 일', () => {
+  const photos = facts({ datasetReady: true, featuresChosen: true, taskTypeChosen: true })
+  const at = 'preprocess.testDataTitle'
+
+  it('범주 없는 사진에서 분류를 고르면 전처리가 데이터 단계의 할 일을 말한다', () => {
+    expect(wizardTask('preprocess', at, photos, 'classification', 'image')).toEqual({
+      labelKey: 'tasks.image.targetChosen',
+      earlier: true,
+    })
+    expect(wizardTask('preprocess', at, photos, 'clustering', 'image')).toBeUndefined()
+  })
+
+  it('유형을 고르기 전에는 앞 단계가 아니라 유형을 말한다', () => {
+    const fresh = { ...photos, taskTypeChosen: false }
+    expect(wizardTask('preprocess', at, fresh, undefined, 'image')).toEqual({
+      labelKey: 'tasks.taskTypeChosen',
+      earlier: false,
+    })
+  })
+
+  it('지금 스텝의 할 일이 같은 화면의 다른 할 일보다 먼저다', () => {
+    const table = facts({ datasetReady: true, taskTypeChosen: true })
+    expect(
+      wizardTask('preprocess', 'tasks.featuresChosen', table, 'regression', 'tabular')?.labelKey,
+    ).toBe('tasks.featuresChosen')
+  })
+})
+
 describe('잠긴 단계를 요청했을 때', () => {
   it('열려 있으면 그대로 보낸다', () => {
     for (const step of STEP_IDS) {
@@ -443,7 +475,12 @@ describe('잠긴 단계를 요청했을 때', () => {
     expect(
       resolveStep(
         'results',
-        facts({ datasetReady: true, targetChosen: true, featuresChosen: true }),
+        facts({
+          datasetReady: true,
+          taskTypeChosen: true,
+          targetChosen: true,
+          featuresChosen: true,
+        }),
       ),
     ).toBe('train')
     expect(resolveStep('train', facts({ datasetReady: true }))).toBe('preprocess')
@@ -629,8 +666,10 @@ describe('할 일의 자리는 데이터 종류가 정한다', () => {
    * **사진만 올린 학생이 갇혔다** (2026-08-15). 범주를 하나도 안 나눈 학생 - 즉 군집만
    * 하고 싶은 학생 - 이 학습 단계에 영원히 못 들어갔다.
    */
-  it('사진만 올려도 학습 단계에 들어간다', () => {
-    expect(isStepUnlocked('train', photosOnly, undefined, 'image')).toBe(true)
+  it('사진만 올려도 군집화를 고르면 학습 단계에 들어간다', () => {
+    const picked = { ...photosOnly, taskTypeChosen: true }
+    expect(isStepUnlocked('train', picked, 'clustering', 'image')).toBe(true)
+    expect(stepBlockers('train', picked, 'classification', 'image')).toEqual(['targetChosen'])
   })
 
   /**
@@ -643,17 +682,18 @@ describe('할 일의 자리는 데이터 종류가 정한다', () => {
   })
 
   /**
-   * **비어 있는 것이 맞다.** 거기서 정하는 테스트 데이터는 언제나 선택이라 할 일이 아니다
+   * **유형 하나뿐인 것이 맞다.** 거기서 정하는 테스트 데이터는 언제나 선택이라 할 일이 아니다
    * (`open-decisions.md` - 테스트용 zip이 와도 부활시키지 마라).
    */
-  it('이미지 전처리에는 할 일이 없다', () => {
-    expect(stepTasks('preprocess', photosOnly, undefined, 'image')).toEqual([])
+  it('이미지 전처리의 할 일은 유형뿐이다', () => {
+    const keys = stepTasks('preprocess', photosOnly, undefined, 'image').map((one) => one.key)
+    expect(keys).toEqual(['taskTypeChosen'])
   })
 
   /** 표는 안 바뀐다 - 거기서는 타깃과 특성을 정말 전처리에서 고른다. */
   it('표는 그대로 전처리에서 고른다', () => {
     const tabular = stepTasks('preprocess', photosOnly, undefined, 'tabular').map((one) => one.key)
-    expect(tabular).toEqual(['targetChosen', 'featuresChosen'])
+    expect(tabular).toEqual(['taskTypeChosen', 'targetChosen', 'featuresChosen'])
     expect(stepTasks('data', photosOnly, undefined, 'tabular').map((one) => one.key)).toEqual([
       'datasetReady',
     ])
@@ -693,11 +733,10 @@ describe('무엇이 이 단계를 막는가', () => {
    * **순서도 함께 못 박는다.** `requires`의 순서이고, 앞엣것이 지금 할 수 있는 일이다.
    */
   it('막는 사실을 전부, 순서대로 준다', () => {
-    // **`targetChosen`이 빠진 것이 맞다.** 학습 단계는 유형을 고르는 자리라 유형으로
-    // 자기를 안 잠그고(§10.5), 유형 미정의 규칙("한 유형이라도 면제하면 안 막는다")이
-    // 그대로 걸린다 — 군집이 타깃을 면제한다. 그 유형은 카드가 잠근다.
     expect(stepBlockers('train', NO_FACTS, 'classification', 'tabular')).toEqual([
       'datasetReady',
+      'taskTypeChosen',
+      'targetChosen',
       'featuresChosen',
     ])
   })

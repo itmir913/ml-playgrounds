@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import WizardSteps from '@/components/WizardSteps.vue'
+import { useFormat } from '@/composables/useFormat'
+import { STEP_ICONS } from '@/icons'
+import { WIZARD_BESIDE_MAX_STEPS } from '@/limits'
+import { focusWaits, shownWizard, wizardHint, wizardTitle } from '@/step-wizard'
+
 /**
  * 작업 공간의 머리 (architecture.md §8.9).
  *
@@ -17,6 +26,9 @@
  *
  * **동작 슬롯을 쓰는 것은 대시보드의 [바로가기] 하나뿐이다** (§8.9). 단계 화면의 머리에는
  * 버튼이 없다 — 동작은 본문에 서고, 자리는 무엇에 걸리는 동작인가가 정한다.
+ *
+ * **마법사 모드의 스텝에서는 스텝의 이름이 화면 제목이다** (`open-decisions.md` 125). 단계의 이름은 그 위 작은 줄로 물러나고
+ * 안내문은 빠진다. 무엇을 하면 되는지 본문이 말하지 않는 스텝에는 제목 아래에 한 문장이 선다(`wizardHint`). 오른쪽(좁으면 맨 위)에 번호 줄이 선다.
  */
 defineProps<{
   title: string
@@ -27,10 +39,57 @@ defineProps<{
    */
   note?: string
 }>()
+
+const { t } = useI18n()
+const format = useFormat()
+/** 번호 줄의 이름이 많아 `lg`에서는 제목 옆에 안 들어가는가. */
+const crowded = computed(() => (shownWizard.value?.steps.length ?? 0) > WIZARD_BESIDE_MAX_STEPS)
+
+/** 단계를 넘어온 초점은 번호 줄(`WizardSteps`)이 받는다. 그것이 없거나 늦게 서는 화면에서는 Tab이 제목 다음부터 걷게 자리만 옮긴다. */
+const head = ref<HTMLElement | null>(null)
+onMounted(() => {
+  const name = head.value?.querySelector('h2')
+  if (focusWaits() && name) document.getSelection()?.collapse(name, 0)
+})
 </script>
 
 <template>
-  <header class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+  <header v-if="shownWizard && wizardTitle" ref="head" class="flex flex-col gap-2">
+    <div
+      class="flex min-h-14 flex-col gap-2 lg:gap-3"
+      :class="
+        crowded
+          ? '2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-8'
+          : 'lg:flex-row lg:items-center lg:justify-between lg:gap-4 xl:gap-8'
+      "
+    >
+      <WizardSteps
+        :wizard="shownWizard"
+        :class="crowded ? 'max-2xl:lg:-ml-2 2xl:order-1 2xl:-mr-2' : 'lg:order-1 lg:-mr-2'"
+      />
+      <div aria-live="polite" :class="crowded ? '2xl:shrink-0' : 'lg:shrink-0'">
+        <p class="flex items-center gap-1.5 leading-tight font-bold text-brand">
+          <component :is="STEP_ICONS[shownWizard.screen]" :size="18" aria-hidden="true" />
+          {{ title }}
+          <span class="ml-auto tabular-nums lg:hidden">
+            {{ format.count((shownWizard.step ?? 0) + 1) }} /
+            {{ format.count(shownWizard.steps.length) }}
+          </span>
+        </p>
+        <h2 class="mt-1 text-2xl leading-tight font-bold tracking-tight">
+          {{ t(wizardTitle) }}
+        </h2>
+      </div>
+    </div>
+    <p v-if="wizardHint" data-kind="wizard-hint" class="text-lg leading-snug">
+      {{ t(wizardHint) }}
+    </p>
+  </header>
+  <header
+    v-else
+    ref="head"
+    class="flex min-h-14 flex-wrap items-start justify-between gap-x-6 gap-y-2"
+  >
     <div class="min-w-0">
       <h2 class="text-2xl leading-tight font-bold tracking-tight">{{ title }}</h2>
       <p class="mt-0.5 text-base leading-normal text-ink-soft">{{ purpose }}</p>

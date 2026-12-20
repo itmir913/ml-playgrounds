@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 학습할 것을 고르는 **세 축** — 기계학습 유형 · 모델 · 실행 방법 (architecture.md §8.12).
+ * 학습할 것을 고르는 **두 축** — 모델 · 실행 방법 (architecture.md §8.12). 기계학습 유형은 전처리에서 고르고
+ * (`open-decisions.md` 126) 여기서는 지금 유형과 바꾸러 가는 길만 보인다.
  *
  * **축들은 서로를 좁힌다.** 회귀를 고르면 분류 모델이 꺼지고, 그 실행 방법에 구현이 없는
  * 모델은 그 축에서 꺼진다. 판정은 `ml/selection.ts`의 `modelAxes` 하나가 하고 여기서는
@@ -20,8 +21,8 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/components/AppButton.vue'
 import AppChoices, { type Choice } from '@/components/AppChoices.vue'
+import { nameList } from '@/data/columns'
 import { formatBytes } from '@/composables/useFormat'
-import AppEmpty from '@/components/AppEmpty.vue'
 import type { AlgorithmOption } from '@/ml/algorithms'
 import { lockFor } from '@/locks'
 import { reasonParams } from '@/ml/backend'
@@ -29,7 +30,6 @@ import { modelAxes, type AxisChoice, type ChosenModel } from '@/ml/selection'
 import type { TaskType } from '@/project/schema'
 
 const props = defineProps<{
-  taskTypes: readonly TaskType[]
   /** 아직 아무도 안 골랐으면 undefined다. 기본값이 없다. */
   taskType?: TaskType | undefined
   /** 유형을 안 골랐으면 빈 목록이다 — 그때는 아래 두 축이 뜻이 없다. */
@@ -37,11 +37,17 @@ const props = defineProps<{
   chosen: readonly ChosenModel[]
   /** 실험 기본 실행 방법. 다시 들어왔을 때 축이 여기서 시작한다. */
   preferredRuntime: string
+  /**
+   * 마법사인가 (`open-decisions.md` 125). **모델 카드는 누르면 추가, 다시 누르면 제거다** — [추가]가
+   * 없다. 칠해진 것은 지금 학습 환경으로 추가한 모델이다.
+   */
+  tap?: boolean
 }>()
 
 const emit = defineEmits<{
-  pickTaskType: [taskType: TaskType]
+  changeTaskType: []
   add: [algorithm: string, runtime: string]
+  remove: [index: number]
 }>()
 
 const { t, locale } = useI18n()
@@ -73,7 +79,7 @@ const runtime = computed(() => {
   return fallback?.runtime.id ?? props.preferredRuntime
 })
 
-/** 세 축의 재료. **판정과 잠금이 같은 재료를 본다** — 카드와 [담기]의 잠금이 이것으로 선다. */
+/** 두 축의 재료. **판정과 잠금이 같은 재료를 본다** — 카드와 [담기]의 잠금이 이것으로 선다. */
 const axesInput = computed(() => ({
   options: props.options,
   algorithm: algorithm.value,
@@ -107,27 +113,18 @@ function withReason(axis: 'algorithms' | 'runtimes', choice: AxisChoice, label: 
 }
 
 /**
- * 유형 축. **아무것도 꺼지지 않는다** (architecture.md §10.5).
- *
- * 알고리즘이 하나도 없는 유형은 등록부가 애초에 목록에서 빼므로(`supportedTaskTypes`),
- * 여기 있는 것은 전부 고를 수 있다.
- *
- * **지금 데이터로 못 하는 유형도 꺼지지 않는다.** 잠금이 여기 있었던 적이 있고
- * (2026-09-02~09-03), 그때 사진만 올리고 군집을 고른 학생의 화면이 반대말을 했다 —
- * 데이터 화면의 체크리스트에서는 `범주 지정하기`가 **면제되어 사라지는데**(고른 유형이
- * 군집이므로) 분류 카드는 바로 그 범주를 요구하며 잠겼다. **잠금을 풀 방법이 화면에서
- * 사라진 채로 잠긴다.**
- *
- * **고르는 것은 묻는 일이지 저지르는 일이 아니다.** 못 하는 조합은 [학습하기]가 사유와
- * 함께 세운다(`ml/training-source.ts`) — 그래야 되돌릴 손잡이가 손에 남는다.
- * `task-type-trap.spec.ts`가 이 축이 다시 잠기지 않는지 지킨다.
+ * 마법사에서 **다른 학습 환경으로만** 추가한 모델들. 말하지 않으면 환경을 바꾼 순간 추가한 것이 전부 풀린 것처럼 보인다.
+ * 카드 안이 아니라 맨 아래 한 줄이다 — 카드에 붙이면 환경을 바꿀 때마다 카드의 높이가 달라진다.
  */
-const taskChoices = computed<Choice[]>(() =>
-  props.taskTypes.map((taskType) => ({
-    id: taskType,
-    label: t(`taskTypes.${taskType}`),
-  })),
-)
+const elsewhere = computed(() => {
+  if (!props.tap) return null
+  const names = axes.value.algorithms
+    .filter(
+      ({ id }) => !added.value.includes(id) && props.chosen.some((one) => one.algorithm === id),
+    )
+    .map(({ id }) => t(`algorithms.${id}`))
+  return names.length === 0 ? null : t('wizard.elsewhere', { models: nameList(names) })
+})
 
 // 줄마다 자기 사유와 자기 숫자를 들고 있다 (modelAxes).
 const modelChoices = computed<Choice[]>(() =>
@@ -171,43 +168,49 @@ const blocked = computed(() => {
     : t(`client.${reason}`, reasonParams(reason, choice?.maxRows))
 })
 
-/** 문자열로 온 것을 유형으로 되돌린다. 목록에 있는 것만 통과하므로 단언이 필요 없다. */
-function onTaskType(id: string): void {
-  const taskType = props.taskTypes.find((one) => one === id)
-  if (taskType) emit('pickTaskType', taskType)
+/** 지금 학습 환경으로 추가한 모델들. */
+const added = computed(() =>
+  props.chosen.filter((one) => one.runtime === runtime.value).map((one) => one.algorithm),
+)
+
+function onModel(id: string): void {
+  // 학습 환경을 먼저 읽는다 — 안 골랐을 때의 환경은 걸린 모델을 따라 바뀔 수 있다.
+  const where = runtime.value
+  pickedAlgorithm.value = id
+  if (!props.tap) return
+  const index = props.chosen.findIndex((one) => one.algorithm === id && one.runtime === where)
+  if (index < 0) emit('add', id, where)
+  else emit('remove', index)
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <AppChoices
-      class="-mt-1"
-      :label="t('train.taskTitle')"
-      :items="taskChoices"
-      :selected="props.taskType"
-      @pick="onTaskType"
-    />
+  <!-- 마법사의 카드는 좁아도 긴 이름이 칸을 안 넘친다. 끈 화면의 배치는 건드리지 않는다. -->
+  <div class="flex flex-col gap-4" :class="props.tap ? 'wrap-anywhere' : ''">
+    <!-- 아래 모델이 왜 잠겼는지가 유형에 달렸다. 바꾸는 카드는 전처리에 있다. -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p class="flex flex-wrap items-baseline gap-x-3">
+        <span class="font-bold text-ink-soft">{{ t('train.taskTitle') }}</span>
+        <span class="text-lg font-bold">
+          {{ props.taskType === undefined ? t('meta.none') : t(`taskTypes.${props.taskType}`) }}
+        </span>
+      </p>
+      <AppButton variant="secondary" @click="emit('changeTaskType')">
+        {{ t('train.changeTaskType') }}
+      </AppButton>
+    </div>
 
     <hr class="border-t border-dashed border-line-strong" />
 
-    <!--
-      유형을 안 골랐으면 아래 두 축이 통째로 뜻이 없다. 회색 줄만 늘어놓지 않는다.
-      **빈 자리는 점선 상자다** (redesign-candidates/APPROVED.md 2026-12-17, 점검·예측의 빈 자리와 같은 모양).
-    -->
-    <div
-      v-if="props.taskType === undefined"
-      class="rounded-panel border-2 border-dashed border-line-strong bg-surface"
-    >
-      <AppEmpty :reason="t('train.noTaskTypeReason')" :next="t('train.noTaskTypeNext')" />
-    </div>
-
-    <template v-else>
+    <template v-if="props.taskType !== undefined">
       <AppChoices
         class="-mt-1"
         :label="t('train.pickModel')"
         :items="modelChoices"
         :selected="algorithm"
-        @pick="pickedAlgorithm = $event"
+        :pressed="props.tap ? added : undefined"
+        :steady="props.tap"
+        @pick="onModel"
       />
 
       <hr class="border-t border-dashed border-line-strong" />
@@ -232,11 +235,13 @@ function onTaskType(id: string): void {
         방법에서는 줄 자체가 없다 — 빈 자리를 비워 두면 축이 실행 방법마다 위아래로 뛴다.
       -->
       <p v-if="preparation" class="text-ink-soft">{{ preparation }}</p>
+      <p v-if="elsewhere" role="status" class="text-ink-soft">{{ elsewhere }}</p>
 
       <!-- [담기]도 같은 선으로 가른다. 고르는 일이 아니라 담는 일이다. -->
-      <hr class="border-t border-dashed border-line-strong" />
+      <hr v-if="!props.tap" class="border-t border-dashed border-line-strong" />
 
       <div
+        v-if="!props.tap"
         class="flex flex-col items-end gap-y-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4"
       >
         <p v-if="blocked" class="min-w-0 text-ink-soft">{{ blocked }}</p>
