@@ -42,7 +42,7 @@
     }
   },
   "dependencies": {
-    "@intlify/core-base": "11.4.12",
+    "@intlify/core-base": "11.5.2",
     "@noble/hashes": "^2.3.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-backend-webgl": "^4.22.0",
